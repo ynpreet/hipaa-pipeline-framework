@@ -4692,6 +4692,57 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   " T%H%M%S" format for the hyphenated month-name shapes, while
   the attached-T colon-less forms govern — for a later run.
 
+- Nov 28, 2026, 15:05 run: a space before the T separator on a
+  hyphenated month-name datetime carrying a colon-less time now
+  normalizes in read_claims_csv — "Mar-15-2026 T103000",
+  "15-Mar-2026 T103000", "March-15-2026 T103000.123",
+  "15-March-2026 T103000.123", two-digit-year "Mar-15-26 T103000"
+  and "15-Mar-26 T103000.123", no-seconds "Mar-15-2026 T1030" and
+  "15-Mar-2026 T1030", AM/PM "Mar-15-2026 T103000 AM" and
+  "15-Mar-2026 T103000.123 PM", weekday-prefixed "Sunday,
+  Mar-15-2026 T103000" and "Sunday, 15-Mar-2026 T103000.123",
+  timezone-suffixed "Mar-15-2026 T103000Z" and "Mar-15-2026
+  T103000.123+05:30" now govern as 2026-03-15 instead of
+  quarantining as unparseable_date, and one- and six-digit
+  fractions ("10:30:00.1", "10:30:00.123456" colon-less
+  "T103000.1", "T103000.123456") govern too. Cause: the
+  hyphenated month-name shapes carried attached-T and
+  space-separated colon-less formats but no " T%H%M%S" /
+  " T%H%M" / " T%H%M%S.%f" space-T colon-less formats, while the
+  attached-T colon-less forms govern. Fix: 24 new formats — 12
+  four-digit-year and 12 two-digit-year, space-T no-seconds,
+  seconds, and fractional seconds, abbreviated and full month
+  names, month-first and day-first hyphenated shapes — placed
+  after the colon-less space %H%M%S.%f blocks of each year width.
+  Probe before the fix: 0 of 26 valid forms governed; after: all
+  26 govern, plus all 9 bad forms probed (impossible date,
+  out-of-range hour/minute/second, five-digit time, seven-digit
+  fraction, bogus weekday, unknown zone, malformed offset) still
+  quarantine. The marker, timezone, weekday, and period rewrites
+  are time-agnostic, so no candidate change was needed and the
+  colon-less guard is untouched (no guard arm matches a space-T
+  colon-less time, so the candidates pass through to the new
+  formats). 2 new tests (suite now 312, all passing). Demo
+  re-verified same run (10,000 in → 1,589 governed, 8,411
+  quarantined, reasons unchanged; runtime 0.393s; governed,
+  quarantine, and summary.json outputs byte-identical to pre-run
+  outputs; audit.csv 10,001 lines and audit.jsonl 10,000 lines,
+  identical across two runs ignoring the timestamp column, trail
+  1,589 governed + 8,411 quarantined; zero raw member IDs, zero
+  patient names in all outputs; CLI smoke-tested on a 3-row CSV:
+  3 in, 2 governed, 1 quarantined — the "Mar-15-2026 T103000"
+  and "15-Mar-2026 T103000.123" rows governed as 2026-03-15 and
+  the "February 30, 2026" row quarantined as unparseable_date).
+  README test count corrected 310 → 312; module docstring
+  documents the space-T colon-less hyphenated month-name forms.
+  Next gap noted (verified by probe this run): a space before
+  the T separator on a comma or space month-name datetime
+  carrying a colon-less time ("Mar 15, 2026 T103000",
+  "15 Mar 2026 T103000.123") still quarantines — there is no
+  " T%H%M%S" format for the comma and space month-name shapes,
+  while the attached-T colon-less form ("Mar 15, 2026T103000")
+  governs — for a later run.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

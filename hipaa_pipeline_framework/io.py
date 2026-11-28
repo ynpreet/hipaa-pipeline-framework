@@ -405,7 +405,13 @@ some exports write hyphenated month-name datetimes with a spaced T
 separator) normalizes to its date part, so it governs, with the
 same two-digit-year, timezone-suffix, and weekday-prefixed handling
 as the attached-T form, while an impossible "Feb-30-2026 T10:30:00"
-date or a malformed marker still quarantines — and
+date or a malformed marker still quarantines — and the same spaced-T
+hyphenated form carrying a colon-less time such as "Mar-15-2026
+T103000" or "15-Mar-2026 T103000.123" (the way compact-timestamp
+exports write hyphenated month-name datetimes) normalizes to its
+date part the same way, with the same no-seconds, AM/PM,
+timezone-suffix, and weekday-prefixed handling, while an impossible
+date or a five-digit time still quarantines — and
 two-digit-year month-name dates such as "Mar 15, 26" (a legacy export
 convention; the two-digit year follows Python's %y pivot, 00-68 read as
 2000-2068 and 69-99 as 1969-1999, with the same forms as the
@@ -3447,6 +3453,18 @@ def read_claims_csv(path):
                                 "%b-%d-%Y %H%M%S.%f",
                                 "%d-%B-%Y %H%M%S.%f",
                                 "%B-%d-%Y %H%M%S.%f",
+                                "%d-%b-%Y T%H%M%S",
+                                "%b-%d-%Y T%H%M%S",
+                                "%d-%B-%Y T%H%M%S",
+                                "%B-%d-%Y T%H%M%S",
+                                "%d-%b-%Y T%H%M",
+                                "%b-%d-%Y T%H%M",
+                                "%d-%B-%Y T%H%M",
+                                "%B-%d-%Y T%H%M",
+                                "%d-%b-%Y T%H%M%S.%f",
+                                "%b-%d-%Y T%H%M%S.%f",
+                                "%d-%B-%Y T%H%M%S.%f",
+                                "%B-%d-%Y T%H%M%S.%f",
                                 "%b %d, %yT%H%M%S",
                                 "%B %d, %yT%H%M%S",
                                 "%b %d %yT%H%M%S",
@@ -3506,7 +3524,19 @@ def read_claims_csv(path):
                                 "%d-%b-%y %H%M%S.%f",
                                 "%b-%d-%y %H%M%S.%f",
                                 "%d-%B-%y %H%M%S.%f",
-                                "%B-%d-%y %H%M%S.%f"):
+                                "%B-%d-%y %H%M%S.%f",
+                                "%d-%b-%y T%H%M%S",
+                                "%b-%d-%y T%H%M%S",
+                                "%d-%B-%y T%H%M%S",
+                                "%B-%d-%y T%H%M%S",
+                                "%d-%b-%y T%H%M",
+                                "%b-%d-%y T%H%M",
+                                "%d-%B-%y T%H%M",
+                                "%B-%d-%y T%H%M",
+                                "%d-%b-%y T%H%M%S.%f",
+                                "%b-%d-%y T%H%M%S.%f",
+                                "%d-%B-%y T%H%M%S.%f",
+                                "%B-%d-%y T%H%M%S.%f"):
                         try:
                             cleaned["service_date"] = datetime.strptime(
                                 candidate, fmt).strftime("%Y-%m-%d")
