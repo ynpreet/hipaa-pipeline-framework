@@ -615,7 +615,27 @@ def read_claims_csv(path):
     digits ("03/15/2026 T103000.1234567"), a bogus weekday label
     ("Funday, 03/15/2026 T103000"), or an unknown zone
     ("03/15/2026 T103000 XYZ") is left untouched so the gates
-    quarantine it normally.
+    quarantine it normally. A space-T colon-time slash datetime
+    ("03/15/2026 T10:30:00", "15/03/2026 T10:30:00.123",
+    "2026/03/15 T10:30", or the two-digit-year "03/15/26
+    T10:30:00", the way exports write slash datetimes with a
+    space before the T separator and colons in the time)
+    normalizes to its date part the same way: the
+    " T%H:%M:%S" / " T%H:%M" / " T%H:%M:%S.%f" formats
+    parse the space-T colon time, seconds and no-seconds, with
+    fractional-second, timezone-suffixed, AM/PM, and
+    weekday-prefixed forms included. Until now the slash
+    datetime formats had no space-T colon-time alternative, so
+    every such form quarantined (verified by probe before the
+    fix: 0 of 39 forms governed). An impossible space-T
+    colon-time slash datetime ("02/30/2026 T10:30:00"), an
+    out-of-range space-T colon time ("03/15/2026 T25:30:00"),
+    a malformed time ("03/15/2026 T10:30:00:00"), a
+    fractional second longer than six digits ("03/15/2026
+    T10:30:00.1234567"), a bogus weekday label ("Funday,
+    03/15/2026 T10:30:00"), or an unknown zone ("03/15/2026
+    T10:30:00 XYZ") is left untouched so the gates quarantine
+    it normally.
     A service_date carrying a time stamp
     (a space- or "T"-separated datetime such as "2026-03-15
     10:30:00" or "2026-03-15T09:00:00", the way spreadsheet
@@ -648,7 +668,23 @@ def read_claims_csv(path):
     colon-less time ("2026-03-15 T253000"), a wrong-length time
     ("2026-03-15 T10300"), or a fractional second longer than
     six digits ("2026-03-15 T103000.1234567") is left untouched
-    so the gates quarantine it normally.
+    so the gates quarantine it normally. A space-T colon-time
+    ISO datetime ("2026-03-15 T10:30:00", "2026-03-15
+    T10:30:00.123", or the no-seconds "2026-03-15 T10:30",
+    the way exports write ISO datetimes with a space before the
+    T separator and colons in the time) normalizes to its date
+    part the same way: the " T%H:%M:%S" / " T%H:%M" /
+    " T%H:%M:%S.%f" formats parse the space-T colon time,
+    seconds and no-seconds, with fractional-second,
+    timezone-suffixed, AM/PM, and weekday-prefixed forms
+    included. Until now the ISO datetime formats had no
+    space-T colon-time alternative, so every such form
+    quarantined. An impossible space-T colon-time ISO datetime
+    ("2026-02-30 T10:30:00"), an out-of-range space-T colon
+    time ("2026-03-15 T25:30:00"), a wrong-length time
+    ("2026-03-15 T10:30:00:00"), or a fractional second
+    longer than six digits ("2026-03-15 T10:30:00.1234567")
+    is left untouched so the gates quarantine it normally.
     An AM/PM ISO datetime ("2026-03-15 10:30:00 AM" or
     "2026-03-15T09:00:00 PM", the way exports write ISO
     datetimes on a 12-hour clock) has its marker dropped on read
@@ -827,7 +863,25 @@ def read_claims_csv(path):
     ("2026.03.15 T103000.1234567"), a bogus weekday label
     ("Funday, 2026.03.15 T103000"), or an unknown zone
     ("2026.03.15 T103000 XYZ") is left untouched so the gates
-    quarantine it normally.
+    quarantine it normally. A space-T colon-time dot datetime
+    ("2026.03.15 T10:30:00", "03.15.2026 T10:30:00.123",
+    "03.15.26 T10:30", or the day-first "15.03.2026
+    T10:30:00", the way exports write dot datetimes with a
+    space before the T separator and colons in the time)
+    normalizes to its date part the same way: the
+    " T%H:%M:%S" / " T%H:%M" / " T%H:%M:%S.%f" formats
+    parse the space-T colon time, seconds and no-seconds, with
+    fractional-second, timezone-suffixed, AM/PM, and
+    weekday-prefixed forms included. Until now the dot datetime
+    formats had no space-T colon-time alternative, so every
+    such form quarantined. An impossible space-T colon-time dot
+    datetime ("2026.02.30 T10:30:00"), an out-of-range
+    space-T colon time ("03.15.2026 T10:60:00"), a malformed
+    time ("2026.03.15 T10:30:00:00"), a fractional second
+    longer than six digits ("2026.03.15 T10:30:00.1234567"),
+    a bogus weekday label ("Funday, 2026.03.15 T10:30:00"),
+    or an unknown zone ("2026.03.15 T10:30:00 XYZ") is left
+    untouched so the gates quarantine it normally.
     A service_date in weekday-prefixed dot-separated
     form ("Sunday, 2026.03.15" or "Mon, 2026.03.16", the way
     email-style timestamps write dates) has its weekday label
@@ -1095,7 +1149,26 @@ def read_claims_csv(path):
     T103000.1234567"), a bogus weekday label ("Funday,
     03-15-2026 T103000"), or a malformed suffix ("03-15-2026
     T103000+99:99") is left untouched so the gates quarantine it
-    normally.
+    normally. A space-T colon-time numeric hyphen datetime
+    ("03-15-2026 T10:30:00", "15-03-2026 T10:30:00.123",
+    or the two-digit-year "03-15-26 T10:30", the way
+    compact-timestamp exports write hyphen datetimes with a
+    space before the T separator and colons in the time)
+    normalizes to its date part the same way: the guard arms
+    above admit a space followed by T and a colon time,
+    and the " T%H:%M:%S" / " T%H:%M" / " T%H:%M:%S.%f"
+    formats below parse it, seconds and no-seconds, with
+    fractional-second, timezone-suffixed, AM/PM, and
+    weekday-prefixed forms included. Until now the format list
+    had no space-T colon-time alternative, so every such form
+    quarantined. An impossible space-T colon-time hyphen
+    datetime ("02-30-2026 T10:30:00"), an out-of-range
+    space-T colon time ("03-15-2026 T25:30:00"), a malformed
+    time ("03-15-2026 T10:30:00:00"), a fractional second
+    longer than six digits ("03-15-2026 T10:30:00.1234567"),
+    a bogus weekday label ("Funday, 03-15-2026 T10:30:00"),
+    or a malformed suffix ("03-15-2026 T10:30:00+99:99") is
+    left untouched so the gates quarantine it normally.
     A service_date in underscore-separated form (YYYY_MM_DD,
     the way some exports and file-naming conventions write
     dates) normalizes the same way, so "2026_03_15" governs;
@@ -1207,7 +1280,25 @@ def read_claims_csv(path):
     fractional part follows a seconds-bearing time only, the same
     rule the colon forms already carry), or a malformed suffix
     ("2026_03_15 T103000+99:99") is left untouched so the gates
-    quarantine it normally.
+    quarantine it normally. A space-T colon-time underscore
+    datetime ("2026_03_15 T10:30:00", "03_15_2026
+    T10:30:00.123", "03_15_26 T10:30", or the day-first
+    "15_03_2026 T10:30:00", the way exports write underscore
+    datetimes with a space before the T separator and colons in
+    the time) normalizes to its date part the same way: the
+    " T%H:%M:%S" / " T%H:%M" / " T%H:%M:%S.%f" formats
+    parse the space-T colon time, seconds and no-seconds, with
+    fractional-second, timezone-suffixed, AM/PM, and
+    weekday-prefixed forms included. Until now the guard and the
+    format lists had no space-T colon-time alternative, so every
+    such form quarantined. An impossible space-T colon-time underscore
+    datetime ("2026_02_30 T10:30:00"), an out-of-range
+    space-T colon time ("2026_03_15 T10:60:00"), a malformed
+    time ("2026_03_15 T10:30:00:00"), a fractional second
+    longer than six digits ("2026_03_15 T10:30:00.1234567"),
+    a bogus weekday label ("Funday, 2026_03_15 T10:30:00"),
+    or a malformed suffix ("2026_03_15 T10:30:00+99:99") is
+    left untouched so the gates quarantine it normally.
     An AM/PM
     underscore datetime ("2026_03_15 10:30:00 AM",
     "2026_03_15T09:00:00 PM", or a fractional-second
@@ -1677,7 +1768,22 @@ def read_claims_csv(path):
                                 "%m/%d/%y T%H%M%S.%f",
                                 "%d/%m/%y T%H%M%S",
                                 "%d/%m/%y T%H%M",
-                                "%d/%m/%y T%H%M%S.%f"):
+                                "%d/%m/%y T%H%M%S.%f",
+                                "%m/%d/%Y T%H:%M:%S",
+                                "%m/%d/%Y T%H:%M",
+                                "%m/%d/%Y T%H:%M:%S.%f",
+                                "%Y/%m/%d T%H:%M:%S",
+                                "%Y/%m/%d T%H:%M",
+                                "%Y/%m/%d T%H:%M:%S.%f",
+                                "%d/%m/%Y T%H:%M:%S",
+                                "%d/%m/%Y T%H:%M",
+                                "%d/%m/%Y T%H:%M:%S.%f",
+                                "%m/%d/%y T%H:%M:%S",
+                                "%m/%d/%y T%H:%M",
+                                "%m/%d/%y T%H:%M:%S.%f",
+                                "%d/%m/%y T%H:%M:%S",
+                                "%d/%m/%y T%H:%M",
+                                "%d/%m/%y T%H:%M:%S.%f"):
                         try:
                             cleaned["service_date"] = datetime.strptime(
                                 slash_date, fmt).strftime("%Y-%m-%d")
@@ -1818,7 +1924,22 @@ def read_claims_csv(path):
                                         "%m/%d/%y T%H%M%S.%f",
                                         "%d/%m/%y T%H%M%S",
                                         "%d/%m/%y T%H%M",
-                                        "%d/%m/%y T%H%M%S.%f"):
+                                        "%d/%m/%y T%H%M%S.%f",
+                                        "%m/%d/%Y T%H:%M:%S",
+                                        "%m/%d/%Y T%H:%M",
+                                        "%m/%d/%Y T%H:%M:%S.%f",
+                                        "%Y/%m/%d T%H:%M:%S",
+                                        "%Y/%m/%d T%H:%M",
+                                        "%Y/%m/%d T%H:%M:%S.%f",
+                                        "%d/%m/%Y T%H:%M:%S",
+                                        "%d/%m/%Y T%H:%M",
+                                        "%d/%m/%Y T%H:%M:%S.%f",
+                                        "%m/%d/%y T%H:%M:%S",
+                                        "%m/%d/%y T%H:%M",
+                                        "%m/%d/%y T%H:%M:%S.%f",
+                                        "%d/%m/%y T%H:%M:%S",
+                                        "%d/%m/%y T%H:%M",
+                                        "%d/%m/%y T%H:%M:%S.%f"):
                                 try:
                                     cleaned["service_date"] = (
                                         datetime.strptime(
@@ -2085,7 +2206,22 @@ def read_claims_csv(path):
                                 "%m.%d.%Y T%H%M%S.%f",
                                 "%d.%m.%Y T%H%M%S",
                                 "%d.%m.%Y T%H%M",
-                                "%d.%m.%Y T%H%M%S.%f"):
+                                "%d.%m.%Y T%H%M%S.%f",
+                                "%Y.%m.%d T%H:%M:%S",
+                                "%Y.%m.%d T%H:%M",
+                                "%Y.%m.%d T%H:%M:%S.%f",
+                                "%m.%d.%y T%H:%M:%S",
+                                "%m.%d.%y T%H:%M",
+                                "%m.%d.%y T%H:%M:%S.%f",
+                                "%d.%m.%y T%H:%M:%S",
+                                "%d.%m.%y T%H:%M",
+                                "%d.%m.%y T%H:%M:%S.%f",
+                                "%m.%d.%Y T%H:%M:%S",
+                                "%m.%d.%Y T%H:%M",
+                                "%m.%d.%Y T%H:%M:%S.%f",
+                                "%d.%m.%Y T%H:%M:%S",
+                                "%d.%m.%Y T%H:%M",
+                                "%d.%m.%Y T%H:%M:%S.%f"):
                         try:
                             cleaned["service_date"] = datetime.strptime(
                                 dot_date, fmt).strftime("%Y-%m-%d")
@@ -2225,7 +2361,22 @@ def read_claims_csv(path):
                                         "%m.%d.%Y T%H%M%S.%f",
                                         "%d.%m.%Y T%H%M%S",
                                         "%d.%m.%Y T%H%M",
-                                        "%d.%m.%Y T%H%M%S.%f"):
+                                        "%d.%m.%Y T%H%M%S.%f",
+                                        "%Y.%m.%d T%H:%M:%S",
+                                        "%Y.%m.%d T%H:%M",
+                                        "%Y.%m.%d T%H:%M:%S.%f",
+                                        "%m.%d.%y T%H:%M:%S",
+                                        "%m.%d.%y T%H:%M",
+                                        "%m.%d.%y T%H:%M:%S.%f",
+                                        "%d.%m.%y T%H:%M:%S",
+                                        "%d.%m.%y T%H:%M",
+                                        "%d.%m.%y T%H:%M:%S.%f",
+                                        "%m.%d.%Y T%H:%M:%S",
+                                        "%m.%d.%Y T%H:%M",
+                                        "%m.%d.%Y T%H:%M:%S.%f",
+                                        "%d.%m.%Y T%H:%M:%S",
+                                        "%d.%m.%Y T%H:%M",
+                                        "%d.%m.%Y T%H:%M:%S.%f"):
                                 try:
                                     cleaned["service_date"] = (
                                         datetime.strptime(
@@ -2275,6 +2426,37 @@ def read_claims_csv(path):
                         r"\d{4}_\d{2}_\d{2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2} T\d{2}:\d{2}"
+                        r"(?::\d{2}(?:\.\d+)?)?"
+                        r"(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\s+"
+                        r"(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))"
                         r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
@@ -2354,6 +2536,37 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4} T\d{2}:\d{2}"
+                        r"(?::\d{2}(?:\.\d+)?)?"
+                        r"(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\s+"
+                        r"(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"\d{1,2}_\d{1,2}_\d{4} T\d{4}(?:\d{2}(?:\.\d+)?)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
                         r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
@@ -2421,6 +2634,37 @@ def read_claims_csv(path):
                         r"\d{1,2}_\d{1,2}_\d{2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2} T\d{2}:\d{2}"
+                        r"(?::\d{2}(?:\.\d+)?)?"
+                        r"(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\s+"
+                        r"(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))"
                         r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
@@ -2681,7 +2925,10 @@ def read_claims_csv(path):
                                 "%Y_%m_%dT%H%M",
                                 "%Y_%m_%d T%H%M%S.%f",
                                 "%Y_%m_%d T%H%M%S",
-                                "%Y_%m_%d T%H%M"):
+                                "%Y_%m_%d T%H%M",
+                                "%Y_%m_%d T%H:%M:%S.%f",
+                                "%Y_%m_%d T%H:%M:%S",
+                                "%Y_%m_%d T%H:%M"):
                         try:
                             cleaned["service_date"] = datetime.strptime(
                                 underscore_date, fmt).strftime("%Y-%m-%d")
@@ -2725,6 +2972,10 @@ def read_claims_csv(path):
                                     "%m_%d_%Y T%H%M%S", "%m_%d_%Y T%H%M",
                                     "%d_%m_%Y T%H%M%S.%f",
                                     "%d_%m_%Y T%H%M%S", "%d_%m_%Y T%H%M",
+                                    "%m_%d_%Y T%H:%M:%S.%f",
+                                    "%m_%d_%Y T%H:%M:%S", "%m_%d_%Y T%H:%M",
+                                    "%d_%m_%Y T%H:%M:%S.%f",
+                                    "%d_%m_%Y T%H:%M:%S", "%d_%m_%Y T%H:%M",
                                     "%m_%d_%Y", "%d_%m_%Y"):
                             try:
                                 cleaned["service_date"] = (
@@ -2774,6 +3025,10 @@ def read_claims_csv(path):
                                     "%m_%d_%y T%H%M%S", "%m_%d_%y T%H%M",
                                     "%d_%m_%y T%H%M%S.%f",
                                     "%d_%m_%y T%H%M%S", "%d_%m_%y T%H%M",
+                                    "%m_%d_%y T%H:%M:%S.%f",
+                                    "%m_%d_%y T%H:%M:%S", "%m_%d_%y T%H:%M",
+                                    "%d_%m_%y T%H:%M:%S.%f",
+                                    "%d_%m_%y T%H:%M:%S", "%d_%m_%y T%H:%M",
                                     "%m_%d_%y", "%d_%m_%y"):
                             try:
                                 cleaned["service_date"] = (
@@ -3897,6 +4152,37 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2}) T\d{2}:\d{2}"
+                        r"(?::\d{2}(?:\.\d+)?)?"
+                        r"(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2}) T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2}) T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?\s*(?:AM|PM)\s+"
+                        r"(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2}) T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"(?:\.\d+)?(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2})T\d{6}"
                         r"(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
@@ -4376,6 +4662,10 @@ def read_claims_csv(path):
                             "%d-%m-%Y T%H%M%S.%f",
                             "%m-%d-%Y T%H%M%S", "%d-%m-%Y T%H%M%S",
                             "%m-%d-%Y T%H%M", "%d-%m-%Y T%H%M",
+                            "%m-%d-%Y T%H:%M:%S.%f",
+                            "%d-%m-%Y T%H:%M:%S.%f",
+                            "%m-%d-%Y T%H:%M:%S", "%d-%m-%Y T%H:%M:%S",
+                            "%m-%d-%Y T%H:%M", "%d-%m-%Y T%H:%M",
                             "%m-%d-%Y", "%d-%m-%Y",
                             "%m-%d-%y %H:%M:%S.%f",
                             "%m-%d-%yT%H:%M:%S.%f",
@@ -4397,6 +4687,10 @@ def read_claims_csv(path):
                             "%d-%m-%y T%H%M%S.%f",
                             "%m-%d-%y T%H%M%S", "%d-%m-%y T%H%M%S",
                             "%m-%d-%y T%H%M", "%d-%m-%y T%H%M",
+                            "%m-%d-%y T%H:%M:%S.%f",
+                            "%d-%m-%y T%H:%M:%S.%f",
+                            "%m-%d-%y T%H:%M:%S", "%d-%m-%y T%H:%M:%S",
+                            "%m-%d-%y T%H:%M", "%d-%m-%y T%H:%M",
                             "%m-%d-%y", "%d-%m-%y"):
                     try:
                         cleaned["service_date"] = datetime.strptime(
@@ -6775,6 +7069,8 @@ def read_claims_csv(path):
                             "%Y-%m-%dT%H:%M:%S.%f",
                             "%Y-%m-%d T%H%M%S.%f",
                             "%Y-%m-%d T%H%M%S", "%Y-%m-%d T%H%M",
+                            "%Y-%m-%d T%H:%M:%S.%f",
+                            "%Y-%m-%d T%H:%M:%S", "%Y-%m-%d T%H:%M",
                             "%Y-%m-%d"):
                     try:
                         parsed = datetime.strptime(candidate, fmt)

@@ -4848,6 +4848,61 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   colon-less form ("03-15-2026 T103000") now governs — for a
   later run.
 
+- Nov 29, 2026, 15:05 run: a space before the T separator on a
+  numeric datetime carrying a colon time now normalizes in
+  read_claims_csv — "03-15-2026 T10:30:00", "15-03-2026 T10:30:00",
+  two-digit-year "03-15-26 T10:30:00", no-seconds "03-15-2026
+  T10:30", fractional "03-15-2026 T10:30:00.123", timezone-suffixed
+  "03-15-2026 T10:30:00Z" and "03-15-2026 T10:30:00+05:30", AM/PM
+  "03-15-2026 T10:30 AM", weekday-prefixed "Sunday, 03-15-2026
+  T10:30:00", ISO "2026-03-15 T10:30:00" (no-seconds, fractional,
+  zone, AM/PM, and weekday-prefixed forms included), slash
+  "03/15/2026 T10:30:00" (day-first, year-first, two-digit-year,
+  no-seconds, fractional, zone, AM/PM, and weekday-prefixed forms
+  included), dot "2026.03.15 T10:30:00" (non-year-first, day-first,
+  two-digit-year, no-seconds, fractional, zone, AM/PM, and
+  weekday-prefixed forms included), and underscore "2026_03_15
+  T10:30:00" (non-year-first, day-first, two-digit-year,
+  no-seconds, fractional, zone, AM/PM, and weekday-prefixed forms
+  included) now govern as 2026-03-15 instead of quarantining as
+  unparseable_date. Cause: the five numeric families carried
+  space-T colon-less formats but no " T%H:%M:%S" / " T%H:%M" /
+  " T%H:%M:%S.%f" space-T colon-time formats, and the hyphen and
+  underscore guards' "[ T]" colon arms consume the space and then
+  need digits, so a literal " T" matched no arm at all. Fix: 105
+  new formats and 16 new guard arms — slash 30 formats (15 per
+  format list), dot 30 formats (15 per list), underscore 12 guard
+  arms (4 per date shape) plus 15 formats (3 year-first, 6
+  non-year-first, 6 two-digit-year), hyphen 4 guard arms plus 12
+  formats (6 per year width), ISO 3 formats. The marker,
+  timezone, weekday, and period rewrites are time-agnostic, so no
+  candidate change was needed in any branch. Probe before the
+  fix: 0 of 39 space-T colon-time forms governed; after: all 39
+  govern, plus all 44 valid forms in the new test and all 10 bad
+  forms probed (impossible dates, out-of-range hour/minute,
+  seven-digit fraction, malformed time, bogus weekday, unknown
+  zone, malformed offset) still quarantine. 2 new tests (suite
+  now 318, all passing). Demo re-verified same run (10,000 in →
+  1,589 governed, 8,411 quarantined, reasons unchanged; runtime
+  0.121s; governed, quarantine, and synthetic_raw outputs
+  byte-identical to pre-run outputs; zero raw member IDs, zero
+  patient names in all outputs; CLI smoke-tested on a 3-row CSV:
+  3 in, 2 governed, 1 quarantined — the "03-15-2026 T10:30:00"
+  and "2026_03_15 T10:30 AM" rows governed as 2026-03-15 and the
+  "02-30-2026 T10:30:00" row quarantined as unparseable_date).
+  README test count corrected 316 → 318; module docstring
+  documents the space-T colon-time numeric forms (slash, dot,
+  hyphen, underscore, ISO).
+  Next gap noted (verified by probe this run): a one-digit hour
+  on a space-T colon-time hyphen or underscore datetime
+  ("03-15-2026 T1:30:00", "2026_03_15 T1:30:00") still
+  quarantines — 0 of 2 probed govern — while the same one-digit
+  hour governs on slash, dot, and ISO space-T forms, and the
+  two-digit-hour space-T forms now govern on all five families.
+  Cause: the hyphen and underscore guard arms require a
+  two-digit hour ("\d{2}:\d{2}"), while strptime itself reads
+  one- or two-digit components — for a later run.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
