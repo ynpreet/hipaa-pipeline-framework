@@ -4787,12 +4787,66 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   documents the space-T colon-less comma/space month-name forms.
   Next gap noted (verified by probe this run): a space before
   the T separator on a numeric datetime carrying a colon-less
-  time ("03-15-2026 T103000", "2026-03-15 T103000",
-  "03/15/2026 T103000", "03.15.2026 T103000",
-  "2026_03_15 T103000") still quarantines — 0 of 8 such forms
-  probed govern — while the space-separated colon-less form
-  ("03-15-2026 103000") and the attached-T no-seconds form
-  ("03-15-2026T1030") govern — for a later run.
+  time is now closed — see the Nov 29, 2026, 03:05 run below.
+
+- Nov 29, 2026, 03:05 run: a space before the T separator on a
+  numeric datetime carrying a colon-less time now normalizes in
+  read_claims_csv — "03-15-2026 T103000", "15-03-2026 T103000",
+  two-digit-year "03-15-26 T103000", fractional "03-15-2026
+  T103000.123" (one- and six-digit fractions too), no-seconds
+  "03-15-2026 T1030", timezone-suffixed "03-15-2026 T103000Z"
+  and "03-15-2026 T103000.123+05:30", AM/PM "03-15-2026 T103000
+  AM" and "03-15-2026 T103000.123 PM", weekday-prefixed "Sunday,
+  03-15-2026 T103000", ISO "2026-03-15 T103000" (fractional,
+  no-seconds, zone, AM/PM, and weekday-prefixed forms included),
+  slash "03/15/2026 T103000" (day-first "15/03/2026 T103000",
+  year-first "2026/03/15 T103000", two-digit-year "03/15/26
+  T103000", fractional, no-seconds, zone, AM/PM, and
+  weekday-prefixed forms included), dot "2026.03.15 T103000"
+  (non-year-first, day-first, two-digit-year, fractional,
+  no-seconds, zone, AM/PM, and weekday-prefixed forms included),
+  and underscore "2026_03_15 T103000" (non-year-first,
+  day-first, two-digit-year, fractional, no-seconds, zone, AM/PM,
+  and weekday-prefixed forms included) now govern as 2026-03-15
+  instead of quarantining as unparseable_date. Cause: the five
+  numeric families carried attached-T and space-separated
+  colon-less formats but no " T%H%M%S" / " T%H%M" /
+  " T%H%M%S.%f" space-T colon-less formats, and the hyphen and
+  underscore guards had no " T" colon-less arms, while the
+  attached-T colon-less forms govern. Fix: 90 new formats and 20
+  new guard arms — slash 30 formats (15 per format list),
+  dot 30 formats (15 per list), underscore 12 guard arms (4 per
+  date shape) plus 15 formats (3 year-first, 6 non-year-first,
+  6 two-digit-year), hyphen 8 guard arms (four six-digit, four
+  no-seconds) plus 12 formats (6 per year width), ISO 3 formats.
+  The marker, timezone, weekday, and period rewrites are
+  time-agnostic, so no candidate change was needed in the slash,
+  dot, or ISO branches. Probe before the fix: 0 of 17 colon-less
+  space-T forms governed (11 hyphen, 6 ISO); after: all 17
+  govern, plus all 48 valid forms in the new test and all 10 bad
+  forms probed (impossible dates, out-of-range hour/minute/
+  second, five-digit time, seven-digit fraction, bogus weekday,
+  unknown zone, malformed offset) still quarantine. 2 new tests
+  (suite now 316, all passing). Demo re-verified same run (10,000
+  in → 1,589 governed, 8,411 quarantined, reasons unchanged;
+  runtime 0.404s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines and
+  audit.jsonl 10,000 lines, identical across two runs ignoring
+  the timestamp column, trail 1,589 governed + 8,411 quarantined;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a 3-row CSV: 3 in, 2 governed, 1 quarantined —
+  the "03-15-2026 T103000" and "2026-03-15 T103000.123" rows
+  governed as 2026-03-15 and the "2026-02-30 T103000" row
+  quarantined as unparseable_date). README test count corrected
+  314 → 316; module docstring documents the space-T colon-less
+  numeric forms (slash, dot, hyphen, underscore, ISO).
+  Next gap noted (verified by probe this run): a space before
+  the T separator on a numeric datetime carrying a colon time
+  ("03-15-2026 T10:30:00", "2026-03-15 T10:30:00",
+  "03-15-2026 T10:30", "2026-03-15 T10:30") still quarantines
+  — 0 of 4 such forms probed govern — while the space-T
+  colon-less form ("03-15-2026 T103000") now governs — for a
+  later run.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)

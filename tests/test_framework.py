@@ -6430,6 +6430,87 @@ class TestCli(unittest.TestCase):
             self.assertEqual(result["reasons"],
                              {QuarantineReason.BAD_DATE: 9})
 
+    def test_read_claims_csv_normalizes_space_t_colonless_numeric_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,03-15-2026 T103000,120.50\n"
+                            "M-100002,15-03-2026 T103000,130.50\n"
+                            "M-100003,03-15-26 T103000,140.50\n"
+                            "M-100004,03-15-2026 T103000.123,150.50\n"
+                            "M-100005,15-03-2026 T103000.1,160.50\n"
+                            "M-100006,03-15-2026 T103000.123456,170.50\n"
+                            "M-100007,03-15-2026 T1030,180.50\n"
+                            "M-100008,15-03-2026 T1030,190.50\n"
+                            "M-100009,03-15-26 T1030,200.50\n"
+                            "M-100010,03-15-2026 T103000Z,210.50\n"
+                            "M-100011,03-15-2026 T103000.123+05:30,220.50\n"
+                            "M-100012,03-15-2026 T103000 AM,230.50\n"
+                            "M-100013,03-15-2026 T103000.123 PM,240.50\n"
+                            "M-100014,\"Sunday, 03-15-2026 T103000\",250.50\n"
+                            "M-100015,2026-03-15 T103000,260.50\n"
+                            "M-100016,2026-03-15 T103000.123,270.50\n"
+                            "M-100017,2026-03-15 T1030,280.50\n"
+                            "M-100018,2026-03-15 T103000Z,290.50\n"
+                            "M-100019,2026-03-15 T103000.123+05:30,300.50\n"
+                            "M-100020,2026-03-15 T103000 AM,310.50\n"
+                            "M-100021,\"Sunday, 2026-03-15 T103000\",320.50\n"
+                            "M-100022,03/15/2026 T103000,330.50\n"
+                            "M-100023,15/03/2026 T103000,340.50\n"
+                            "M-100024,2026/03/15 T103000,350.50\n"
+                            "M-100025,03/15/26 T103000,360.50\n"
+                            "M-100026,03/15/2026 T103000.123,370.50\n"
+                            "M-100027,03/15/2026 T1030,380.50\n"
+                            "M-100028,03/15/2026 T103000Z,390.50\n"
+                            "M-100029,03/15/2026 T103000 AM,400.50\n"
+                            "M-100030,\"Sunday, 03/15/2026 T103000\",410.50\n"
+                            "M-100031,2026.03.15 T103000,420.50\n"
+                            "M-100032,03.15.2026 T103000,430.50\n"
+                            "M-100033,15.03.2026 T103000,440.50\n"
+                            "M-100034,03.15.26 T103000,450.50\n"
+                            "M-100035,2026.03.15 T103000.123,460.50\n"
+                            "M-100036,2026.03.15 T1030,470.50\n"
+                            "M-100037,2026.03.15 T103000Z,480.50\n"
+                            "M-100038,2026.03.15 T103000 AM,490.50\n"
+                            "M-100039,\"Sunday, 2026.03.15 T103000\",500.50\n"
+                            "M-100040,2026_03_15 T103000,510.50\n"
+                            "M-100041,03_15_2026 T103000,520.50\n"
+                            "M-100042,15_03_2026 T103000,530.50\n"
+                            "M-100043,03_15_26 T103000,540.50\n"
+                            "M-100044,2026_03_15 T103000.123,550.50\n"
+                            "M-100045,2026_03_15 T1030,560.50\n"
+                            "M-100046,2026_03_15 T103000Z,570.50\n"
+                            "M-100047,2026_03_15 T103000 AM,580.50\n"
+                            "M-100048,\"Sunday, 2026_03_15 T103000\",590.50\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 48)
+            for row in rows:
+                self.assertEqual(row["service_date"], "2026-03-15")
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 48)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_space_t_colonless_numeric_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,02-30-2026 T103000,120.50\n"
+                            "M-100002,2026-02-30 T103000,200.00\n"
+                            "M-100003,03/15/2026 T253000,310.00\n"
+                            "M-100004,03.15.2026 T106000,410.00\n"
+                            "M-100005,2026_03_15 T103060,510.00\n"
+                            "M-100006,03-15-2026 T10300,610.00\n"
+                            "M-100007,2026-03-15 T103000.1234567,710.00\n"
+                            "M-100008,\"Funday, 03-15-2026 T103000\",810.00\n"
+                            "M-100009,03/15/2026 T103000 XYZ,910.00\n"
+                            "M-100010,2026_03_15 T103000+99:99,1010.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 10)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 10)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 10})
+
     def test_cli_without_summary_json_flag_writes_none(self):
         with tempfile.TemporaryDirectory() as tmp:
             inp = self._write_input(tmp)
