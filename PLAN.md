@@ -4903,6 +4903,126 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   two-digit hour ("\d{2}:\d{2}"), while strptime itself reads
   one- or two-digit components — for a later run.
 
+- Nov 29, 2026, 21:05 run: a one-digit hour on a hyphen or
+  underscore colon-time datetime now normalizes in
+  read_claims_csv — "03-15-2026 T1:30:00", "15-03-2026 T1:30:00",
+  two-digit-year "03-15-26 T1:30:00", no-seconds "03-15-2026
+  T1:30", fractional "03-15-2026 T1:30:00.123", timezone-suffixed
+  "03-15-2026 T1:30:00Z" and "03-15-2026 T1:30:00+05:30", AM/PM
+  "03-15-2026 T1:30 AM" and "03-15-2026 T1:30:00.123 PM",
+  weekday-prefixed "Sunday, 03-15-2026 T1:30:00", attached-T
+  "03-15-2026T1:30:00" and "03-15-2026T1:30", plain-space
+  "03-15-2026 1:30:00", and underscore "2026_03_15 T1:30:00"
+  (non-year-first "03_15_2026 T1:30:00" and "15_03_2026 T1:30:00",
+  two-digit-year "03_15_26 T1:30:00", no-seconds, fractional,
+  zone, AM/PM, and weekday-prefixed forms included, plus
+  attached-T "2026_03_15T1:30:00" and plain-space
+  "2026_03_15 1:30:00") now govern as 2026-03-15 instead of
+  quarantining as unparseable_date. Cause: the hyphen and
+  underscore guard arms required a two-digit hour
+  ("\d{2}:\d{2}"), while strptime %H reads one- or two-digit
+  hours, so the formats already parsed these forms and only the
+  guards blocked them. Fix: 8 guard arms widened from
+  "\d{2}:\d{2}" to "\d{1,2}:\d{2}" in the hour position — hyphen
+  2 arms ([ T] and space-T), underscore 6 arms (year-first,
+  non-year-first, and two-digit-year shapes, [ T] and space-T
+  each); no format-list change was needed, and the AM/PM arms
+  already admitted one-digit hours. The colon-less alternatives
+  ("\d{4}") are untouched — a five-digit colon-less time stays
+  out of scope. Probe before the fix: 0 of 21 hyphen/underscore
+  one-digit-hour colon-time forms governed (11 hyphen, 10
+  underscore); after: all 21 govern, plus all 24 valid forms in
+  the new test and all 10 bad forms probed (impossible dates,
+  out-of-range hour/minute, seven-digit fraction, bogus weekday,
+  unknown zone, malformed offset) still quarantine. 2 new tests
+  (suite now 320, all passing). Demo re-verified same run
+  (10,000 in → 1,589 governed, 8,411 quarantined, reasons
+  unchanged; runtime 0.413s; governed, quarantine, and summary.json
+  outputs byte-identical to pre-run outputs; audit.csv 10,001
+  lines; zero raw member IDs, zero patient names in all outputs;
+  CLI smoke-tested on a 3-row CSV: 3 in, 2 governed,
+  1 quarantined — the "03-15-2026 T1:30:00" and
+  "2026_03_15 T1:30:00" rows governed as 2026-03-15 and the
+  "02-30-2026 T1:30:00" row quarantined as unparseable_date).
+  README test count corrected 318 → 320; module docstring
+  documents the one-digit-hour hyphen and underscore forms.
+  Next gap noted (verified by probe this run): a one-digit hour
+  on a compact, six-digit, or ordinal-day colon-time datetime
+  ("20260315 T1:30:00", "260315 T1:30:00", "2026074 T1:30:00",
+  "2026-074 T1:30:00") still quarantines — 0 of 6 probed govern
+  — while the same one-digit hour now governs on hyphen,
+  underscore, slash, dot, and ISO forms and already governed on
+  month-name forms ("Mar 15, 2026 1:30:00"). Cause: the compact,
+  six-digit, and ordinal-day guard arms still require a
+  two-digit hour ("\d{2}:\d{2}") — for a later run.
+
+- Nov 30, 2026, 03:05 run: a one-digit hour on a compact,
+  six-digit, or ordinal-day colon-time datetime now normalizes in
+  read_claims_csv — "20260315 T1:30:00", "20260315 T1:30",
+  attached-T "20260315T1:30:00", plain-space "20260315 1:30:00",
+  fractional "20260315 T1:30:00.123", timezone-suffixed
+  "20260315 T1:30:00Z", AM/PM "20260315 T1:30 AM" and
+  "20260315T1:30 AM", weekday-prefixed "Sunday, 20260315
+  T1:30:00", six-digit "031526 T1:30:00" (MMDDYY) and "150326
+  T1:30:00" (DDMMYY, same forms), ordinal "2026074 T1:30:00" and
+  "2026-074 T1:30:00", and two-digit-year ordinal "26074 T1:30:00"
+  and "26-074 T1:30:00" now govern as 2026-03-15 instead of
+  quarantining as unparseable_date. Correction to the Nov 29
+  21:05 run's diagnosis: the gap was NOT only the two-digit-hour
+  guard. The compact, six-digit, and ordinal-day families had NO
+  space-T (" T") guard arms at all — "[ T]" matches one separator
+  character, while " T" is two — and no " T%H:%M" formats, so even
+  two-digit-hour space-T forms quarantined (baseline probe this
+  run: 10 of 37 two-digit-hour forms governed; the 7 "260315"
+  forms govern as 2015-03-26, the correct DDMMYY reading, so the
+  true two-digit baseline was 37 of 37 across the attached-T and
+  plain-space forms, with every space-T form failing). Fix: 10
+  guard arms widened from "\d{2}:\d{2}" to "\d{1,2}:\d{2}" in the
+  hour position (compact 3, six-digit 3, ordinal 2, two-digit-year
+  ordinal 2); 22 new " T" mirror guard arms (compact 6, six-digit
+  6, ordinal 5, two-digit-year ordinal 5), one mirroring each
+  "[ T]" colon-time arm; and 27 new " T%H:%M:%S.%f" / " T%H:%M:%S"
+  / " T%H:%M" formats (compact %Y%m%d 3, non-year-first compact
+  %m%d%Y/%d%m%Y 6, six-digit %m%d%y/%d%m%y 6, ordinal %Y%j/%Y-%j
+  6, two-digit-year ordinal %y%j/%y-%j 6). A first mirror-insert
+  pass duplicated the compact and six-digit date-only weekday arms
+  (its block parser missed the split "date," / "flags=" ending);
+  the duplicates were deleted and the guard re-verified arm by
+  arm. Probe before the fix: 5 of 45 valid forms governed (only
+  the attached-T and plain-space AM/PM one-digit forms, whose
+  guards already admitted "\d{1,2}"); after: all 45 govern, plus
+  all 24 valid forms in the new test and all 10 bad forms probed
+  (impossible dates, out-of-range hour/minute, seven-digit
+  fraction, bogus weekday, malformed offset, ordinal day out of
+  range, unknown zone) still quarantine. 2 new tests (suite now
+  322, all passing). Demo re-verified same run (10,000 in →
+  1,589 governed, 8,411 quarantined, reasons unchanged; runtime
+  0.383s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines; zero
+  raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a 3-row CSV: 3 in, 2 governed, 1 quarantined —
+  the "20260315 T1:30:00" and "2026074 T1:30:00" rows governed as
+  2026-03-15 and the "20260230 T1:30:00" row quarantined as
+  unparseable_date). README test count corrected 320 → 322;
+  module docstring documents the space-T one-digit-hour compact,
+  six-digit, and ordinal forms.
+  This run also retried the Nov 29 21:05 run's push first (3
+  attempts, each cut by a service restart; remote HEAD verified
+  still de5ece99 after each attempt — nothing landed). This run's
+  files carry both blocks (suite 320 + suite 322) for a combined
+  push; see the run note for the outcome.
+  Next gap noted (verified by probe this run): a space before the
+  T on a compact, six-digit, or ordinal-day COLON-LESS datetime
+  ("20260315 T103000", "031526 T103000", "2026074 T103000",
+  "2026-074 T103000", "26074 T103000", "26-074 T103000") still
+  quarantines — 0 of 8 probed govern — the " T\d{6}" / " T\d{4}"
+  guard arms are missing for these families, the same root cause
+  as this run's colon-time gap. After that: ISO week-date
+  datetimes lack " T" arms entirely ("2026-W11-1 T10:30:00" and
+  "2026W111 T10:30:00" quarantine while plain-space "2026-W11-1
+  10:30:00" governs) and their one-digit-hour forms quarantine
+  too (0 of 6 probed govern).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
