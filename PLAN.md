@@ -5062,6 +5062,72 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   T10:30:00" and "2026W111 T10:30:00" quarantine while
   plain-space "2026-W11-1 10:30:00" governs) and their
   one-digit-hour forms quarantine too (0 of 6 probed govern).
+- Nov 30, 2026, 15:05 run: a space before the T, and a one-digit
+  hour, on an ISO week-date datetime now normalizes in
+  read_claims_csv — "2026-W11-1 T10:30:00", "2026W111 T10:30:00",
+  "2026-W11-1 T10:30", fractional "2026-W11-1 T10:30:00.123",
+  timezone-suffixed "2026-W11-1 T10:30:00Z" and "2026-W11-1
+  T10:30:00+05:30", named zone "2026-W11-1 T10:30:00 GMT",
+  weekday-prefixed "Sunday, 2026-W11-1 T10:30:00", week-only
+  "2026-W11 T10:30:00" and "2026W11 T10:30:00" (its Monday),
+  two-digit-year "26-W11-1 T10:30:00", "26W111 T10:30:00",
+  "26-W11 T10:30:00", and "26W11 T10:30:00", one-digit-hour
+  "2026-W11-1 1:30:00" and "2026-W11-1 T1:30:00" (plain-space and
+  space-T, both year lengths, week-date and week-only),
+  "2026-W11-1 1:30:00Z", colon-less "2026-W11-1 T103000",
+  "2026W111 T103000", "2026-W11-1 T1030", "2026-W11-1
+  T103000.123", "2026-W11-1 T103000Z", "2026-W11-1 T103000 AM",
+  week-only "2026-W11 T103000", two-digit-year "26-W11-1
+  T103000", "26W111 T103000", "26-W11 T103000", AM/PM "2026-W11-1
+  T10:30:00 AM", "2026-W11-1 T10:30 AM", one-digit AM/PM
+  "2026-W11-1 T1:30 AM", "2026-W11-1 T10:30:00 AM GMT",
+  "2026-W11-1 T10:30:00Z AM", week-only AM/PM "2026-W11
+  T10:30:00 AM", and lowercase-w "2026-w11-1 T10:30:00" and
+  "26-w11-1 T1:30:00" now govern as 2026-03-09 (2026-W11-3
+  T10:30:00 governs as 2026-03-11) instead of quarantining as
+  unparseable_date. Same root cause as the 03:05 and 09:05 runs'
+  gaps: the week-date families had no " T" guard arms at all —
+  "[ T]" matches one separator character, while " T" is two — and
+  no " T%H:%M" formats, and the plain colon-time arms admitted a
+  two-digit hour only. Fix: 40 new " T" mirror guard arms (20 per
+  year-length block: week-date 10 + week-only 10, colon-time,
+  zone-suffixed, AM/PM in all three zone orders, colon-less in
+  the same shapes); 8 plain colon-time arms widened from
+  "\\d{2}:\\d{2}" to "\\d{1,2}:\\d{2}" in the hour position (the
+  AM/PM arms already admitted "\\d{1,2}"); 12 new " T%H:%M:%S.%f"
+  / " T%H:%M:%S" / " T%H:%M" / " T%H%M%S.%f" / " T%H%M%S" /
+  " T%H%M" strptime formats (four-digit year, both spellings);
+  and the 5 week separator regexes widened from "[ T]" to
+  "(?:[ T]| T)" (four-digit week-only, two-digit-year week-date
+  x2, two-digit-year week-only x2). The mirror-insert edit script
+  asserted every anchor count before writing (a first draft's
+  arm-count assertion tripped on the date-only arms' split
+  "date,\\n flags=" ending and was fixed before any write, and a
+  docstring anchor with a stray backslash was fixed the same
+  way). Probe before the fix: 0 of 41 valid forms governed (the
+  plain-space baseline governed 8 of 8); after: all 41 govern,
+  plus all 12 bad forms probed (nonexistent week, out-of-range
+  hour/minute, seven-digit fraction, bogus weekday, unknown zone,
+  malformed offset, weekday 8, malformed marker, bad hour on a
+  plain-space form) still quarantine. 2 new tests (suite now 326,
+  all passing). Demo re-verified same run (10,000 in → 1,589
+  governed, 8,411 quarantined, reasons unchanged; runtime
+  0.391s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines and
+  audit.jsonl 10,000 lines, differing only in their timestamp
+  columns; zero raw member IDs, zero patient names in all
+  outputs; CLI smoke-tested on a 3-row CSV: 3 in, 2 governed, 1
+  quarantined — the "2026-W11-1 T10:30:00" and "2026-W11-1
+  T103000" rows governed as 2026-03-09 and the "2025-W53-1
+  T10:30:00" row quarantined as unparseable_date). README test
+  count corrected 324 → 326; module docstring documents the
+  space-T and one-digit-hour week-date forms.
+  Next gap noted (verified by probe this run, still open):
+  comma month-name datetimes lack " T" arms ("March 15, 2026
+  T10:30:00" and "March 15, 2026 T103000" quarantine while the
+  day-first "15 Mar 2026 T10:30:00" governs; numeric hyphen,
+  slash, dot, underscore, and ISO families with " T" already
+  govern).
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)

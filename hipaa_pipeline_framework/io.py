@@ -200,7 +200,15 @@ space-separated timezone-suffixed week-date datetimes
 AM/PM week-date datetimes ("2026-W11-1 10:30:00 AM", with or
 without a trailing named zone such as "2026-W11-1 10:30:00 PM
 GMT", and with the zone before the marker such as
-"2026-W11-1 10:30:00Z AM"); a colon-less basic ISO week-date
+"2026-W11-1 10:30:00Z AM"); a space-T week-date datetime
+("2026-W11-1 T10:30:00", with a space before the T, the way some
+exports separate the date and the marker) normalizes the same way,
+as do its timezone-suffixed, AM/PM, and colon-less forms
+("2026-W11-1 T103000"), in both week-date spellings and for a
+week-only date carrying a time ("2026-W11 T10:30:00", its Monday),
+in both year lengths; a one-digit-hour week-date datetime
+("2026-W11-1 1:30:00", with or without the space before the T)
+normalizes the same way; a colon-less basic ISO week-date
 datetime ("2026-W11-1T103000", the basic ISO 8601 form on a week
 date, the way some API exports write week-date datetimes with no
 colons in the time) normalizes the same way — the time part is
@@ -6016,14 +6024,30 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
                         date, flags=re.IGNORECASE)
@@ -6033,6 +6057,14 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
@@ -6050,7 +6082,27 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)",
@@ -6067,7 +6119,23 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
                         date, flags=re.IGNORECASE)
@@ -6084,7 +6152,25 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
                         r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
@@ -6103,15 +6189,41 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r"(?:\d{4}-W\d{2}-[1-7]|\d{4}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
                         date, flags=re.IGNORECASE)
@@ -6121,6 +6233,14 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
@@ -6138,7 +6258,27 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)",
@@ -6155,6 +6295,13 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
@@ -6164,7 +6311,24 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
@@ -6182,7 +6346,27 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)",
@@ -6362,7 +6546,7 @@ def read_claims_csv(path):
                 # the fix).
                 if parsed is None:
                     week_time = re.fullmatch(
-                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})[ T]"
+                        r"(?:\d{4}-W\d{2}|\d{4}W\d{2})(?:[ T]| T)"
                         r"(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|"
                         r"\d{4,6}(?:\.\d+)?)",
                         week_date, flags=re.IGNORECASE)
@@ -6424,7 +6608,19 @@ def read_claims_csv(path):
                                 "%GW%V%uT%H%M%S",
                                 "%GW%V%u %H%M%S",
                                 "%GW%V%uT%H%M",
-                                "%GW%V%u %H%M"):
+                                "%GW%V%u %H%M",
+                                "%G-W%V-%u T%H:%M:%S.%f",
+                                "%GW%V%u T%H:%M:%S.%f",
+                                "%G-W%V-%u T%H:%M:%S",
+                                "%GW%V%u T%H:%M:%S",
+                                "%G-W%V-%u T%H:%M",
+                                "%GW%V%u T%H:%M",
+                                "%G-W%V-%u T%H%M%S.%f",
+                                "%GW%V%u T%H%M%S.%f",
+                                "%G-W%V-%u T%H%M%S",
+                                "%GW%V%u T%H%M%S",
+                                "%G-W%V-%u T%H%M",
+                                "%GW%V%u T%H%M"):
                         try:
                             candidate_parsed = datetime.strptime(
                                 week_date, fmt)
@@ -6456,14 +6652,30 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
                         date, flags=re.IGNORECASE)
@@ -6480,7 +6692,25 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
                         r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
@@ -6500,6 +6730,16 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{4,6}(?:\.\d+)?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
@@ -6507,7 +6747,23 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
                         date, flags=re.IGNORECASE)
@@ -6524,7 +6780,25 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
                         r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
@@ -6543,15 +6817,41 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
-                        r"[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
                         date, flags=re.IGNORECASE)
@@ -6568,7 +6868,25 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
                         r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
@@ -6588,7 +6906,24 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -6604,7 +6939,24 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
@@ -6622,7 +6974,27 @@ def read_claims_csv(path):
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
+                        r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
+                        r" T\d{4,6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)",
@@ -6725,13 +7097,13 @@ def read_claims_csv(path):
                 # two-digit-year week date quarantined until now
                 # (verified by probe before the fix).
                 week_datetime = re.fullmatch(
-                    r"\d{2}-W\d{2}-[1-7][ T]"
+                    r"\d{2}-W\d{2}-[1-7](?:[ T]| T)"
                     r"(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|"
                     r"\d{4,6}(?:\.\d+)?)",
                     week_date, flags=re.IGNORECASE)
                 if week_datetime is None:
                     week_datetime = re.fullmatch(
-                        r"\d{2}W\d{2}[1-7][ T]"
+                        r"\d{2}W\d{2}[1-7](?:[ T]| T)"
                         r"(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|"
                         r"\d{4,6}(?:\.\d+)?)",
                         week_date, flags=re.IGNORECASE)
@@ -6760,13 +7132,13 @@ def read_claims_csv(path):
                             parsed = None
                 if parsed is None:
                     week_only_datetime = re.fullmatch(
-                        r"\d{2}-W\d{2}[ T]"
+                        r"\d{2}-W\d{2}(?:[ T]| T)"
                         r"(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|"
                         r"\d{4,6}(?:\.\d+)?)",
                         week_date, flags=re.IGNORECASE)
                     if week_only_datetime is None:
                         week_only_datetime = re.fullmatch(
-                            r"\d{2}W\d{2}[ T]"
+                            r"\d{2}W\d{2}(?:[ T]| T)"
                             r"(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|"
                             r"\d{4,6}(?:\.\d+)?)",
                             week_date, flags=re.IGNORECASE)
