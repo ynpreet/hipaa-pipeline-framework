@@ -5011,17 +5011,57 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   still de5ece99 after each attempt — nothing landed). This run's
   files carry both blocks (suite 320 + suite 322) for a combined
   push; see the run note for the outcome.
-  Next gap noted (verified by probe this run): a space before the
-  T on a compact, six-digit, or ordinal-day COLON-LESS datetime
-  ("20260315 T103000", "031526 T103000", "2026074 T103000",
-  "2026-074 T103000", "26074 T103000", "26-074 T103000") still
-  quarantines — 0 of 8 probed govern — the " T\d{6}" / " T\d{4}"
-  guard arms are missing for these families, the same root cause
-  as this run's colon-time gap. After that: ISO week-date
-  datetimes lack " T" arms entirely ("2026-W11-1 T10:30:00" and
-  "2026W111 T10:30:00" quarantine while plain-space "2026-W11-1
-  10:30:00" governs) and their one-digit-hour forms quarantine
-  too (0 of 6 probed govern).
+- Nov 30, 2026, 09:05 run: a space before the T on a compact,
+  six-digit, or ordinal-day COLON-LESS datetime now normalizes in
+  read_claims_csv — "20260315 T103000", "20260315 T1030",
+  fractional "20260315 T103000.123", timezone-suffixed "20260315
+  T103000Z", "20260315 T103000+05:30", colon-less offset "20260315
+  T103000+0530", named zone "20260315 T103000 GMT", AM/PM "20260315
+  T103000 AM", weekday-prefixed "Sunday, 20260315 T103000",
+  six-digit "031526 T103000" (MMDDYY) and "150326 T103000"
+  (DDMMYY, same forms), ordinal "2026074 T103000" and "2026-074
+  T103000", two-digit-year ordinal "26074 T103000" and "26-074
+  T103000", and four-digit-year non-year-first compact "03152026
+  T103000" and "15032026 T103000" now govern as 2026-03-15 instead
+  of quarantining as unparseable_date. Same root cause as the
+  03:05 run's colon-time gap: the families had no " T" guard arms
+  for colon-less times at all — "[T ]" matches one separator
+  character, while " T" is two — and no " T%H%M" formats, so even
+  the plain space-T colon-less forms quarantined (probe before the
+  fix: 0 of 31 valid forms governed; the plain-space colon-less
+  baseline governed 7 of 7). Fix: 20 new " T" mirror guard arms
+  (compact 5, six-digit 5, ordinal 5, two-digit-year ordinal 5),
+  one mirroring each plain-space colon-less arm and each "[T ]"
+  colon-less AM/PM arm; and 27 new " T%H%M%S.%f" / " T%H%M%S" /
+  " T%H%M" formats (compact %Y%m%d 3, non-year-first compact
+  %m%d%Y/%d%m%Y 6, six-digit %m%d%y/%d%m%y 6, ordinal %Y%j/%Y-%j
+  6, two-digit-year ordinal %y%j/%y-%j 6). The mirror-insert edit
+  script asserted every anchor count before writing (a first
+  draft's too-naive "already present" check tripped on the
+  colon-time arms sharing the " T" prefix and was fixed before
+  any write). Probe after the fix: all 31 valid forms govern
+  ("260315 T103000" governs as 2015-03-26, the correct DDMMYY
+  reading, as does "26032015 T103000"), plus all 7 extra
+  four-digit-year non-year-first forms; all 10 bad forms probed
+  (impossible date, out-of-range hour/minute/second,
+  seven-digit fraction, bogus weekday, unknown zone, malformed
+  offset, ordinal day out of range) still quarantine. 2 new tests
+  (suite now 324, all passing). Demo re-verified same run (10,000
+  in → 1,589 governed, 8,411 quarantined, reasons unchanged;
+  runtime 0.453s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines; zero
+  raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a 3-row CSV: 3 in, 2 governed, 1 quarantined —
+  the "20260315 T103000" and "2026074 T103000" rows governed as
+  2026-03-15 and the "20260230 T103000" row quarantined as
+  unparseable_date). README test count corrected 322 → 324;
+  module docstring documents the space-T colon-less compact,
+  six-digit, and ordinal forms.
+  Next gap noted (verified by probe in the 03:05 run, still open):
+  ISO week-date datetimes lack " T" arms entirely ("2026-W11-1
+  T10:30:00" and "2026W111 T10:30:00" quarantine while
+  plain-space "2026-W11-1 10:30:00" governs) and their
+  one-digit-hour forms quarantine too (0 of 6 probed govern).
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
