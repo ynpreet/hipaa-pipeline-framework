@@ -321,7 +321,13 @@ fractional-second month-name datetimes such as
 "Mar 15, 2026 10:30:00.123Z" (the fractional seconds are dropped
 with the time part, only the date part governs), and
 AM/PM month-name datetimes such as "Mar 15, 2026 10:30:00 AM" (the
-marker is dropped, only the date part governs), and
+marker is dropped, only the date part governs), and hour-only
+AM/PM month-name datetimes such as "Mar 15, 2026 10 AM" (the
+hour is rewritten to a minutes-bearing time first, "10:00 AM",
+so the marker strip and the %H:%M formats govern it the same
+way; a suffix before the marker, "10Z AM", is kept with the
+hour, while the marker-before-suffix order, "10 AM Z", reaches
+the rewrite already stripped by the marker-suffix step), and
 AM/PM timezone-suffixed month-name datetimes such as
 "Mar 15, 2026 10:30:00 AM Z" (the suffix trailing the marker is
 dropped first, then the marker, only the date part governs), and
@@ -3290,6 +3296,38 @@ def read_claims_csv(path):
                     if (marker_suffix_stripped != base
                             and marker_suffix_stripped not in candidates):
                         candidates.append(marker_suffix_stripped)
+                # Hour-only AM/PM month-name datetime: "Mar 15, 2026
+                # 10 AM" or "15 Mar 2026 2 PM", the way human-written
+                # exports write a month-name datetime with only the
+                # hour on a 12-hour clock — the hour is rewritten to
+                # a minutes-bearing time ("10:00 AM") so the marker
+                # strip below and the %H:%M formats then govern it
+                # the same way; only the date part governs, so the
+                # hour itself needs no conversion. The separator
+                # before the hour must be a space or a T, so a
+                # minutes component ("10:30 AM") is never rewritten
+                # — the digits there follow a colon, not a space or
+                # T — and a timezone suffix before the marker ("10Z
+                # AM", "10 +05:30 AM", "10 GMT AM") is kept with
+                # the hour, with its spacing preserved, so the
+                # timezone strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time ("Feb 30,
+                # 2026 10 AM").
+                for base in list(candidates):
+                    hour_only = re.sub(
+                        r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                        r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                        r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                        r"\1\2:00\3\4\5\6", base, flags=re.IGNORECASE)
+                    if (hour_only != base
+                            and hour_only not in candidates):
+                        candidates.append(hour_only)
                 # AM/PM form: "Mar 15, 2026 10:30:00 AM" or
                 # "15 Mar 2026 02:30 PM", the way exports write
                 # month-name datetimes on a 12-hour clock — the

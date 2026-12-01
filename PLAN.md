@@ -5129,6 +5129,72 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   slash, dot, underscore, and ISO families with " T" already
   govern).
 
+- Nov 30, 2026 build block (9:05 PM run):
+  hour-only AM/PM month-name datetimes (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — a service_date written as
+  a month-name date carrying only an hour on a 12-hour clock
+  ("Mar 15, 2026 10 AM", "15 Mar 2026 2 PM", or a T- or
+  space-T-separated "Mar 15, 2026T10 AM" / "Mar 15, 2026 T10
+  AM", the way human-written exports write month-name
+  datetimes) now has the hour rewritten to a minutes-bearing
+  time ("10:00 AM") before the marker strip, so it governs
+  instead of quarantining as unparseable_date, across the
+  comma month-first, no-comma month-first, day-first, and
+  hyphenated shapes and both year widths, with the same
+  weekday-prefix, ordinal, day-of, "Sept", period, and
+  timezone-suffix handling (marker-before-suffix "10 AM Z"
+  reaches the rewrite already stripped; suffix-before-marker
+  "10Z AM", "10 +05:30 AM", "10 GMT AM" is kept with the
+  hour, spacing preserved); the separator before the hour must
+  be a space or a T, so a minutes component ("10:30 AM") is
+  never rewritten, and an impossible hour-only datetime ("Feb
+  30, 2026 10 AM", "March 15, 2026 25 AM") or a malformed
+  marker ("10 XM") or suffix ("10 AM +99:99") is left
+  untouched so the gates quarantine it normally; the quality
+  gates stay strict and see only the normalized value; no new
+  formats were needed — the existing %H:%M formats parse the
+  rewritten time; 2 new tests (suite now 328, all passing).
+  Demo re-verified same run (10,000 in → 1,589 governed,
+  8,411 quarantined, reasons unchanged; runtime 0.384s;
+  governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines
+  and audit.jsonl 10,000 entries, differing only in their
+  timestamp columns — verified by stripping timestamps and
+  comparing across two runs; zero raw member IDs, zero patient
+  names in all outputs; CLI smoke-tested on an hour-only
+  month-name-datetime 2-row CSV: 2 in, 1 governed, 1
+  quarantined — the "Mar 15, 2026 10 AM" row governed as
+  2026-03-15 and the "Feb 30, 2026 10 AM" row quarantined as
+  unparseable_date). README test count corrected 326 → 328;
+  module docstring documents the hour-only AM/PM forms.
+  Correction (verified by probe this run): the Nov 30 15:05
+  run's "next gap" is CLOSED, not open — comma month-name
+  space-T datetimes govern already (28/28 valid forms and
+  31/31 edge combos govern, all bad forms still quarantine;
+  one-digit-hour space-T also governs 22/22 across the slash,
+  dot, underscore, numeric-hyphen, ISO, compact, and
+  month-name families, and colon-less space-T governs 24/24
+  across the numeric families). No code changed for those
+  families this run; the 15:05 probe note must have run
+  against a stale read.
+  Note (verified by probe this run, not a bug fixed): the
+  slash family's five-digit colon-less time ("03/15/2026
+  T10300") governs through strptime %S leniency, as its code
+  comment already documents — the month-name and hyphen
+  families refuse the same form by design via their strict
+  guards, so the difference is intentional, not a defect.
+  Next gap noted (verified by probe this run, still open): a
+  trailing period after an AM/PM marker in the month-name
+  family ("March 15, 2026 10:30:00 AM.", "Mar 15, 2026 10
+  AM.") quarantines while the slash family ("03/15/2026
+  10:30 AM.") governs — the month-name trailing-period
+  rewrite runs after the marker strip, so the stripped
+  candidate never gets its marker removed; hour-only AM/PM
+  also still quarantines in the ISO (space/T-attached),
+  underscore, numeric-hyphen, and compact families (the
+  slash, dot, and ISO space-T forms that govern do so only
+  through strptime %H%M leniency misreading the hour).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
