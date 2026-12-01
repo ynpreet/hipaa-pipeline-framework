@@ -5332,6 +5332,50 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   already strip one; the hour-only compact forms without
   a period govern.
 
+- Dec 1, 2026 build block (3:05 PM run):
+  trailing period after an AM/PM marker in the compact
+  family (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — a service_date written
+  as a compact datetime carrying a sentence-final period
+  after the AM/PM marker ("20260315 10:30:00 AM.",
+  "20260315 10 AM.", or a marker-suffix form "20260315
+  10:30:00 AM Z.", "20260315 10:30:00 AM +05:30.", the way
+  a datetime copied out of a sentence carries its period)
+  now has the single trailing period dropped before the
+  marker-suffix strip and governs instead of quarantining
+  as unparseable_date, as do a basic ISO form
+  ("20260315T103000 AM."), a fractional-second form
+  ("20260315 10:30:00.123 AM."), a no-seconds form
+  ("20260315 10:30 AM."), a lowercase marker
+  ("20260315 10:30:00 am."), and a weekday-prefixed form
+  ("Sunday, 20260315 10:30:00 AM."); 16 compact AM/PM
+  guard arms widened with an optional trailing period;
+  while a double period ("20260315 10:30:00 AM.."), a
+  period after an unknown zone ("20260315 10:30:00 AM
+  XYZ."), a malformed marker ("20260315 10:30:00 XM."),
+  or an impossible date carrying a valid marker period
+  ("20260230 10:30:00 AM.") is left untouched so the
+  gates quarantine it normally; a period after the year
+  or the time ("20260315.", "20260315 10:30:00.") is
+  also left untouched (a separate gap); the quality gates
+  stay strict and see only the normalized value; 2 new
+  tests (suite now 340, all passing). Demo re-verified
+  same run (10,000 in → 1,589 governed, 8,411 quarantined,
+  reasons unchanged; runtime 0.384s; governed, quarantine,
+  and summary.json outputs byte-identical to pre-run
+  outputs; audit.csv 10,001 lines and audit.jsonl 10,000
+  entries, identical modulo timestamps; zero raw member
+  IDs, zero patient names in all outputs; CLI smoke-tested
+  on a trailing-period 2-row CSV: 2 in, 1 governed,
+  1 quarantined).
+  Next gap noted (verified by probe this run, still open):
+  trailing period after the year or the time in the compact
+  family ("20260315.", "20260315 10:30:00." — verified 0 of 3
+  govern, including a zone-suffixed "20260315 10:30:00 Z.");
+  the two-digit-year compact family has the same AM/PM-period
+  gap ("031526 10:30 AM.", "031526 10 AM." — verified 0 of 2
+  govern).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

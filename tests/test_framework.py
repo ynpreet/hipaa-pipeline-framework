@@ -7078,6 +7078,29 @@ class TestCli(unittest.TestCase):
             self.assertEqual(result["reasons"],
                              {QuarantineReason.BAD_DATE: 9})
 
+    def test_read_claims_csv_normalizes_trailing_period_ampm_compact_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"                            "M-100001,20260315 10:30:00 AM.,120.50\n"                            "M-100002,20260315 10 AM.,130.50\n"                            "M-100003,20260315 10:30:00 AM Z.,140.50\n"                            "M-100004,20260315T103000 AM.,150.50\n"                            "M-100005,20260315 10:30:00.123 AM.,160.50\n"                            "M-100006,20260315 10:30:00 AM +05:30.,170.50\n"                            "M-100007,20260315 10:30 AM.,180.50\n"                            "M-100008,\"Sunday, 20260315 10:30:00 AM.\",190.50\n"                            "M-100009,20260315T10 AM.,200.50\n"                            "M-100010,20260315 103000 AM.,210.50\n"                            "M-100011,20260315 10:30:00 am.,220.50\n"                            "M-100012,20260315 10:30:00 AM GMT.,230.50\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 12)
+            for row in rows:
+                self.assertEqual(row["service_date"], "2026-03-15")
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 12)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_trailing_period_ampm_compact_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"                            "M-100001,20260315 10:30:00 AM..,120.50\n"                            "M-100002,20260315 10:30:00 AM XYZ.,130.50\n"                            "M-100003,20260230 10:30:00 AM.,140.50\n"                            "M-100004,20260315 10:30:00 XM.,150.50\n"                            "M-100005,20260315 10 AM..,160.50\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 5)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 5)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 5})
+
     def test_cli_without_summary_json_flag_writes_none(self):
         with tempfile.TemporaryDirectory() as tmp:
             inp = self._write_input(tmp)
