@@ -321,7 +321,13 @@ fractional-second month-name datetimes such as
 "Mar 15, 2026 10:30:00.123Z" (the fractional seconds are dropped
 with the time part, only the date part governs), and
 AM/PM month-name datetimes such as "Mar 15, 2026 10:30:00 AM" (the
-marker is dropped, only the date part governs), and hour-only
+marker is dropped, only the date part governs), a trailing period
+after the marker such as "Mar 15, 2026 10:30 AM." (the way a
+datetime copied out of a sentence carries its sentence-final
+period — the period is dropped first, before the marker strip,
+so the marker strips normally, whether the period trails the
+marker or its zone suffix ("10:30 AM Z."); a double period still
+quarantines), and hour-only
 AM/PM month-name datetimes such as "Mar 15, 2026 10 AM" (the
 hour is rewritten to a minutes-bearing time first, "10:00 AM",
 so the marker strip and the %H:%M formats govern it the same
@@ -3271,6 +3277,42 @@ def read_claims_csv(path):
                     flags=re.IGNORECASE)
                 if weekday_stripped != date:
                     candidates.append(weekday_stripped)
+                # Trailing period after the AM/PM marker:
+                # "Mar 15, 2026 10:30 AM." or "15 Mar 2026
+                # 10 AM.", the way a datetime copied out of a
+                # sentence carries its sentence-final period —
+                # the marker strip below anchors on AM/PM at
+                # the end of the string, so the period blocks
+                # it and every such form quarantined until
+                # now (verified by probe before the fix: 0 of
+                # 30 valid forms governed). The single trailing
+                # period is dropped here, before the
+                # marker-suffix step — the period may trail
+                # the marker itself or its zone suffix, so
+                # the stripped candidate
+                # flows through the marker-suffix, hour-only,
+                # and marker strips normally — including a
+                # marker-suffix form ("10:30 AM Z.") and an
+                # hour-only form ("10 AM."), which reaches the
+                # hour-only rewrite as "10 AM". A double period
+                # ("10:30 AM..") drops to a single-period form
+                # that still fails the marker strip and
+                # quarantines, and a period after anything
+                # other than the marker ("10:30 AM XYZ.") is
+                # left untouched. Only AM/PM is matched, so a
+                # trailing period after the year or the time
+                # ("March 15, 2026.", "10:30:00.") is left
+                # for the trailing-period step further down.
+                for base in list(candidates):
+                    marker_period_stripped = re.sub(
+                        r"((?:AM|PM)(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?"
+                        r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                        r"MDT|PST|PDT))?)\.$", r"\1", base,
+                        flags=re.IGNORECASE)
+                    if (marker_period_stripped != base
+                            and marker_period_stripped
+                            not in candidates):
+                        candidates.append(marker_period_stripped)
                 # AM/PM timezone-suffixed month-name datetime:
                 # "Mar 15, 2026 10:30:00 AM Z" or "15 Mar
                 # 2026T09:00:00 PM -04:00", the way exports

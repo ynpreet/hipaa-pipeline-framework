@@ -5195,6 +5195,65 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   slash, dot, and ISO space-T forms that govern do so only
   through strptime %H%M leniency misreading the hour).
 
+- Dec 1, 2026 build block (3:05 AM run):
+  trailing period after an AM/PM marker in month-name
+  datetimes (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — a service_date written
+  as a month-name datetime carrying a sentence-final period
+  after the 12-hour marker ("Mar 15, 2026 10:30 AM.",
+  "March 15, 2026 10:30:00 AM.", or an hour-only "Mar 15,
+  2026 10 AM.") now has the single trailing period dropped
+  before the marker-suffix step, so the stripped candidate
+  flows through the marker-suffix, hour-only, and marker
+  strips normally instead of quarantining as
+  unparseable_date, across the comma month-first, no-comma
+  month-first, day-first, and hyphenated shapes and both
+  year widths, with the same weekday-prefix, ordinal,
+  day-of, "Sept", period, and timezone-suffix handling
+  (the period may trail the marker or its zone suffix,
+  "10:30 AM Z.", "10:30 AM +05:30.", "10:30 AM GMT."; a
+  suffix before the marker, "10Z AM.", is kept with the
+  hour); a double period ("10:30 AM.."), a malformed
+  marker ("10:30 XM."), an unknown zone ("10:30 AM XYZ."),
+  or a malformed offset ("10:30 AM +99:99.") is left
+  untouched so the gates quarantine it normally, as does
+  an impossible date carrying a valid trailing period
+  ("Feb 30, 2026 10:30 AM."); the quality gates stay
+  strict and see only the normalized value; no new formats
+  were needed — the existing %H:%M formats parse the
+  stripped time; 2 new tests (suite now 330, all passing).
+  Demo re-verified same run (10,000 in → 1,589 governed,
+  8,411 quarantined, reasons unchanged; runtime 0.388s;
+  governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines
+  and audit.jsonl 10,000 entries, differing only in their
+  timestamp columns — verified by stripping timestamps and
+  comparing across two runs; zero raw member IDs, zero
+  patient names in all outputs; CLI smoke-tested on a
+  trailing-period month-name-datetime 2-row CSV: 2 in, 1
+  governed, 1 quarantined — the "Mar 15, 2026 10:30 AM."
+  row governed as 2026-03-15 and the "Feb 30, 2026 10:30
+  AM." row quarantined as unparseable_date). README test
+  count corrected 328 → 330; module docstring documents
+  the trailing-period-after-marker forms. Correction
+  (caught by the suite this run, not a probe): the first
+  pass stripped a period only directly after the marker,
+  so a period trailing the zone suffix ("10:30 AM Z.")
+  still quarantined — one valid test failed, and the strip
+  was extended to the marker's optional zone suffix (same
+  zone list as the marker-suffix step) before re-running;
+  a malformed suffix still does not match and still
+  quarantines.
+  Next gap noted (verified by probe this run, still open):
+  hour-only AM/PM still quarantines in the ISO
+  (space/T-attached), underscore, numeric-hyphen, and
+  compact families ("2026-03-15 10 AM", "2026-03-15T10
+  AM", "2026_03_15 10 AM", "03-15-2026 10 AM", "20260315
+  10 AM" — verified 0 of 5 govern, while the slash and dot
+  forms "03/15/2026 10 AM" and "2026.03.15 10 AM" govern
+  only through strptime %H%M leniency misreading the hour,
+  as the earlier note already records).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
