@@ -5254,6 +5254,84 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   only through strptime %H%M leniency misreading the hour,
   as the earlier note already records).
 
+- Dec 1, 2026 build block (9:05 AM run):
+  hour-only AM/PM datetimes in the ISO, underscore,
+  numeric-hyphen, and compact families (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — a service_date written
+  with only the hour on a 12-hour clock ("2026-03-15 10
+  AM", "2026-03-15T10 AM", "2026_03_15 10 AM",
+  "03-15-2026 10 AM", "20260315 10 AM") now has the hour
+  rewritten to a minutes-bearing time ("10:00 AM") between
+  the marker-suffix strip and the marker strip, so the
+  marker strips and the existing %H:%M formats govern it
+  the same way; only the date part governs, so the hour
+  itself needs no conversion. The gate admits the new forms
+  with two arms per date shape and separator (a combined
+  marker-suffix arm covering the plain and
+  marker-before-suffix orders, and a suffix-before-marker
+  arm) — 12 arms for underscore (year-first, month-first,
+  and two-digit-year shapes), 4 for numeric hyphen, 4 for
+  compact; the ISO family needs no gate change (it is the
+  fallback branch). Probe before the fix: ISO 2 of 20
+  governed (the space-T "T10 AM" form and the colon-time
+  regression form only), underscore 1 of 25, numeric
+  hyphen 1 of 23, compact 1 of 20; after: 20 of 20, 25 of
+  25, 23 of 23, 20 of 20, all with the correct date, across
+  space- and T-separated, space-T, weekday-prefixed,
+  attached-marker, lowercase-marker, single-digit-hour,
+  month-first, day-first, and two-digit-year shapes, and
+  the marker-suffix and suffix-before-marker orders
+  (a suffix before the marker, "10Z AM", is kept with the
+  hour, while the marker-before-suffix order, "10 AM Z",
+  reaches the rewrite already stripped by the
+  marker-suffix step); a malformed marker ("10 XM"), an
+  unknown zone ("10 AM XYZ"), a malformed offset ("10 AM
+  +99:99"), an impossible hour ("25 AM", rewritten to
+  "25:00 AM" and then failing %H), or a double period
+  ("10 AM..") is left untouched so the gates quarantine it
+  normally, as does an impossible date carrying a valid
+  hour-only time ("Feb 30, 2026 10 AM") — all 36 bad forms
+  still quarantine. Fixed in the same run, caught by the
+  probe: a numeric offset before the marker in the ISO
+  branch ("2026-03-15 10 +05:30 AM", and its colon-time
+  twin "2026-03-15 10:30:00 +05:30 AM") quarantined while
+  the named-zone order governed — the second timezone
+  strip dropped the offset without rstripping, leaving a
+  trailing space that strptime rejects ("unconverted data
+  remains"); the strip now rstrips, matching its sibling
+  strip and the underscore/hyphen/compact bodies, and the
+  colon-time twins ("10:30:00 +05:30 AM", "10:30 +05:30
+  AM", "10:30:00 +0530 AM", "10:30:00 -04:00 AM") were
+  verified governing; 8 new tests (suite now 338, all
+  passing). Demo re-verified same run (10,000 in → 1,589
+  governed, 8,411 quarantined, reasons unchanged;
+  runtime 0.387s; governed, quarantine, and summary.json
+  outputs byte-identical to pre-run outputs; audit.csv
+  10,001 lines and audit.jsonl 10,000 entries, differing
+  only in their timestamp columns — verified by stripping
+  timestamps and comparing across two runs; zero raw member
+  IDs, zero patient names in all outputs; CLI smoke-tested
+  on an hour-only ISO-datetime 2-row CSV: 2 in, 1 governed,
+  1 quarantined — the "2026-03-15 10 AM" row governed as
+  2026-03-15 and the "2026-02-30 10 AM" row quarantined
+  as unparseable_date). README test count corrected 330 →
+  338; module and function docstrings document the
+  hour-only forms. Correction (caught during the edit,
+  not a probe): the gate insertion first landed before
+  each gate's closing line, which also closes the old
+  last arm's fullmatch call — the three gates were repaired
+  (missing close restored after the old last arm,
+  redundant close removed before the closing line) before
+  the suite ran; no other code changed.
+  Next gap noted (verified by probe this run, still open):
+  trailing period after an AM/PM marker in the compact
+  family ("20260315 10:30:00 AM.", "20260315 10 AM." —
+  verified 0 of 3 govern) — the compact gate admits no
+  trailing period and the compact body has no period strip,
+  while the ISO, underscore, and numeric-hyphen families
+  already strip one; the hour-only compact forms without
+  a period govern.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

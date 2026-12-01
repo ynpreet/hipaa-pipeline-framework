@@ -35,7 +35,13 @@ convention; the two-digit year follows Python's %y pivot,
 US-first order), and
 datetime-stamped dates such as "2026-03-15 10:30:00",
 AM/PM ISO datetimes such as "2026-03-15 10:30:00 AM" (the
-marker is dropped, only the date part governs), and
+marker is dropped, only the date part governs), and hour-only
+AM/PM ISO datetimes such as "2026-03-15 10 AM" (the hour is
+rewritten to a minutes-bearing time first, "10:00 AM", so the
+marker strip and the %H:%M formats govern it the same way; a
+suffix before the marker, "10Z AM", is kept with the hour,
+while the marker-before-suffix order, "10 AM Z", reaches the
+rewrite already stripped by the marker-suffix step), and
 timezone-suffixed datetimes such as "2026-03-15T09:00:00Z" or
 "2026-03-15 10:30:00+05:30" (a lowercase "t" separator and "z"
 designator, as in "2026-03-15t10:30:00z", read the same way),
@@ -81,6 +87,13 @@ fractional-second underscore datetimes such as
 with the time part, only the date part governs), and
 AM/PM underscore datetimes such as "2026_03_15 10:30:00 AM"
 (the marker is dropped, only the date part governs), and
+hour-only AM/PM underscore datetimes such as
+"2026_03_15 10 AM" (the hour is rewritten to a
+minutes-bearing time first, "10:00 AM", so the marker strip
+and the %H:%M formats govern it the same way; a suffix before
+the marker, "10Z AM", is kept with the hour, while the
+marker-before-suffix order, "10 AM Z", reaches the rewrite
+already stripped by the marker-suffix step), and
 AM/PM timezone-suffixed underscore datetimes such as
 "2026_03_15 10:30:00 AM Z" (the suffix trailing the marker is
 dropped first, then the marker, only the date part governs), and
@@ -98,6 +111,12 @@ with the time part, only the date part governs), and
 AM/PM timezone-suffixed compact datetimes such as
 "20260315 10:30:00 AM Z" (the suffix trailing the marker is
 dropped first, then the marker, only the date part governs), and
+hour-only AM/PM compact datetimes such as "20260315 10 AM"
+(the hour is rewritten to a minutes-bearing time first,
+"10:00 AM", so the marker strip and the %H:%M formats govern
+it the same way; a suffix before the marker, "10Z AM", is kept
+with the hour, while the marker-before-suffix order, "10 AM Z",
+reaches the rewrite already stripped by the marker-suffix step), and
 space-T one-digit-hour compact datetimes such as "20260315 T1:30:00"
 (the hour may be one or two digits; no-seconds, fractional,
 timezone-suffixed, AM/PM, and weekday-prefixed forms included,
@@ -294,6 +313,13 @@ fractional-second numeric hyphen datetimes such as
 with the time part, only the date part governs), and
 AM/PM numeric hyphen datetimes such as "03-15-2026 10:30:00 AM"
 (the marker is dropped, only the date part governs), and
+hour-only AM/PM numeric hyphen datetimes such as
+"03-15-2026 10 AM" (the hour is rewritten to a minutes-bearing
+time first, "10:00 AM", so the marker strip and the %H:%M
+formats govern it the same way; a suffix before the marker,
+"10Z AM", is kept with the hour, while the
+marker-before-suffix order, "10 AM Z", reaches the rewrite
+already stripped by the marker-suffix step), and
 month-name datetimes such as "Mar 15, 2026 10:30:00" (the date part
 governs, the time part is dropped), and
 lowercase month names such as "mar 15, 2026" or "15 march 2026"
@@ -738,6 +764,22 @@ def read_claims_csv(path):
     malformed marker ("2026-03-15 10:30:00 XM") is left
     untouched so the gates quarantine it normally; the quality
     gates stay strict and see only the normalized value.
+    An hour-only AM/PM ISO datetime ("2026-03-15 10 AM" or
+    "2026-03-15T10 AM", the way human-written exports write
+    an ISO datetime with only the hour on a 12-hour clock)
+    has its hour rewritten to a minutes-bearing time
+    ("10:00 AM") before the marker strips, so it governs the
+    same way, with the same timezone-suffix, space-T, and
+    weekday-prefixed handling; while an impossible hour-only
+    AM/PM ISO datetime ("2026-03-15 25 AM") or a malformed
+    marker ("2026-03-15 10 XM") is left untouched so the
+    gates quarantine it normally. A numeric offset before the
+    marker ("2026-03-15 10:30:00 +05:30 AM") strips the same
+    way, and its separating space goes with it — the offset
+    alone left a trailing space that strptime rejects, so the
+    space-separated numeric-offset form quarantined until now
+    while the named-zone order governed (verified by probe
+    before the fix).
     A datetime-stamped date carrying a timezone suffix — a trailing
     "Z" (UTC), a numeric offset such as "+05:30" or "-0500", or a
     named RFC 2822 zone such as "GMT" or "EST" (the way email headers
@@ -1038,7 +1080,17 @@ def read_claims_csv(path):
     ("20260230 10:00:00 AM") or a malformed marker ("20260315
     10:30:00 XM") is left untouched so the gates quarantine it
     normally; the quality gates stay strict and see only the
-    normalized value. An AM/PM timezone-suffixed compact datetime
+    normalized value. An hour-only AM/PM compact datetime
+    ("20260315 10 AM" or "20260315T10 AM", the way
+    human-written exports write a compact datetime with only
+    the hour on a 12-hour clock) has its hour rewritten to a
+    minutes-bearing time ("10:00 AM") before the marker
+    strips, so it governs the same way, with the same
+    timezone-suffix, space-T, and weekday-prefixed handling;
+    while an impossible hour-only AM/PM compact datetime
+    ("20260315 25 AM") or a malformed marker ("20260315 10
+    XM") is left untouched so the gates quarantine it
+    normally. An AM/PM timezone-suffixed compact datetime
     ("20260315 10:30:00 AM Z", "20260315T09:00:00 PM -04:00",
     or a weekday-prefixed "Sunday, 20260316 10:30:00 am
     +05:30", the way exports write zoned 12-hour compact
@@ -1129,6 +1181,16 @@ def read_claims_csv(path):
     same holds for a named zone trailing the AM/PM marker
     ("03-15-2026 10:30:00 AM GMT") and for the
     suffix-before-marker order ("03-15-2026 10:30:00 GMT AM").
+    An hour-only AM/PM numeric hyphen datetime ("03-15-2026
+    10 AM" or "03-15-2026T10 AM", the way human-written
+    exports write a hyphen datetime with only the hour on a
+    12-hour clock) has its hour rewritten to a minutes-bearing
+    time ("10:00 AM") before the marker strips, so it governs
+    the same way, with the same timezone-suffix, space-T, and
+    weekday-prefixed handling; while an impossible hour-only
+    AM/PM numeric hyphen datetime ("03-15-2026 25 AM") or a
+    malformed marker ("03-15-2026 10 XM") is left untouched so
+    the gates quarantine it normally.
     Only the RFC 2822 obsolete-zone list plus UTC is accepted
     (UT, GMT, UTC, EST, EDT, CST, CDT, MST, MDT, PST, PDT), so
     an unknown zone (e.g. "03-15-2026 10:30:00 XYZ") is left in
@@ -1369,8 +1431,18 @@ def read_claims_csv(path):
     datetime ("2026_02_30 10:00:00 AM") or a malformed marker
     ("2026_03_15 10:30:00 XM") is left untouched so the gates
     quarantine it normally; the quality gates stay strict and
-    see only the normalized value. A named RFC 2822 zone on an
-    underscore datetime ("2026_03_15 10:30:00 GMT",
+    see only the normalized value. An hour-only AM/PM
+    underscore datetime ("2026_03_15 10 AM" or
+    "2026_03_15T10 AM", the way human-written exports write
+    an underscore datetime with only the hour on a 12-hour
+    clock) has its hour rewritten to a minutes-bearing time
+    ("10:00 AM") before the marker strips, so it governs the
+    same way, with the same timezone-suffix, space-T, and
+    weekday-prefixed handling; while an impossible hour-only
+    AM/PM underscore datetime ("2026_02_30 10 AM") or a
+    malformed marker ("2026_03_15 10 XM") is left untouched
+    so the gates quarantine it normally. A named RFC 2822
+    zone on an underscore datetime ("2026_03_15 10:30:00 GMT",
     "2026_03_15T09:00:00 EST", or a weekday-prefixed "Sunday,
     2026_03_15 10:30:00 GMT", the way email headers write zoned
     underscore timestamps) has the zone stripped on read and
@@ -2754,6 +2826,96 @@ def read_claims_csv(path):
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2}[ T]\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2}[ T]\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2} T\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{4}_\d{2}_\d{2} T\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4}[ T]\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4}[ T]\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4} T\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{4} T\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2}[ T]\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2}[ T]\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2} T\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}_\d{1,2}_\d{2} T\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)):
                 # Underscore-separated form: YYYY_MM_DD (the way
                 # some exports and file-naming conventions write
@@ -2922,6 +3084,35 @@ def read_claims_csv(path):
                     r"((?:AM|PM))\s+(Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                     r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)$",
                     r"\1", underscore_date, flags=re.IGNORECASE)
+                # Hour-only AM/PM underscore datetime: "2026_03_15 10 AM"
+                # or "2026_03_15T10 AM", the way human-written
+                # exports write a underscore datetime with only the
+                # hour on a 12-hour clock — the hour is rewritten to
+                # a minutes-bearing time ("10:00 AM") so the marker
+                # strip below and the %H:%M formats then govern it
+                # the same way; only the date part governs, so the
+                # hour itself needs no conversion. The separator
+                # before the hour must be a space or a T, so a
+                # minutes component ("10:30 AM") is never rewritten
+                # — the digits there follow a colon, not a space or
+                # T — and a timezone suffix before the marker ("10Z
+                # AM", "10 +05:30 AM", "10 GMT AM") is kept with
+                # the hour, with its spacing preserved, so the
+                # timezone strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time ("2026_02_30
+                # 10 AM").
+                underscore_date = re.sub(
+                    r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                    r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                    r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                    r"\1\2:00\3\4\5\6", underscore_date,
+                    flags=re.IGNORECASE)
                 # AM/PM underscore datetime: "2026_03_15 10:30:00 AM"
                 # or "2026_03_15 10:30:00.123 AM", the way
                 # exports write underscore datetimes on a 12-hour
@@ -4502,6 +4693,36 @@ def read_claims_csv(path):
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2})[ T]\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2})[ T]\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2}) T\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{1,2}-\d{1,2}-(?:\d{4}|\d{2}) T\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)):
                 # Numeric hyphen form: "03-15-2026" (US) or an
                 # unambiguous day-first "15-03-2026", or the
@@ -4702,6 +4923,35 @@ def read_claims_csv(path):
                 # "03-15-2026." is claimed here instead of
                 # falling through to quarantine.
                 hyphen_date = re.sub(r"\.$", "", hyphen_date)
+                # Hour-only AM/PM numeric hyphen datetime: "03-15-2026 10 AM"
+                # or "03-15-2026T10 AM", the way human-written
+                # exports write a numeric hyphen datetime with only the
+                # hour on a 12-hour clock — the hour is rewritten to
+                # a minutes-bearing time ("10:00 AM") so the marker
+                # strip below and the %H:%M formats then govern it
+                # the same way; only the date part governs, so the
+                # hour itself needs no conversion. The separator
+                # before the hour must be a space or a T, so a
+                # minutes component ("10:30 AM") is never rewritten
+                # — the digits there follow a colon, not a space or
+                # T — and a timezone suffix before the marker ("10Z
+                # AM", "10 +05:30 AM", "10 GMT AM") is kept with
+                # the hour, with its spacing preserved, so the
+                # timezone strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time ("02-30-2026
+                # 10 AM").
+                hyphen_date = re.sub(
+                    r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                    r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                    r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                    r"\1\2:00\3\4\5\6", hyphen_date,
+                    flags=re.IGNORECASE)
                 # AM/PM numeric hyphen datetime: "03-15-2026
                 # 10:30:00 AM" or "03-15-2026 10:30:00.123 AM",
                 # the way exports write hyphen datetimes on a
@@ -5019,6 +5269,36 @@ def read_claims_csv(path):
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{8}[ T]\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{8}[ T]\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{8} T\d{1,2}\s*(?:AM|PM)"
+                        r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"\d{8} T\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
                         date, flags=re.IGNORECASE)):
                 # Compact form: YYYYMMDD (basic ISO 8601, the way
                 # some EHR and API exports write dates), or the
@@ -5194,6 +5474,35 @@ def read_claims_csv(path):
                     r"((?:AM|PM))\s+(Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                     r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)$",
                     r"\1", compact_date, flags=re.IGNORECASE)
+                # Hour-only AM/PM compact datetime: "20260315 10 AM"
+                # or "20260315T10 AM", the way human-written
+                # exports write a compact datetime with only the
+                # hour on a 12-hour clock — the hour is rewritten to
+                # a minutes-bearing time ("10:00 AM") so the marker
+                # strip below and the %H:%M formats then govern it
+                # the same way; only the date part governs, so the
+                # hour itself needs no conversion. The separator
+                # before the hour must be a space or a T, so a
+                # minutes component ("10:30 AM") is never rewritten
+                # — the digits there follow a colon, not a space or
+                # T — and a timezone suffix before the marker ("10Z
+                # AM", "10 +05:30 AM", "10 GMT AM") is kept with
+                # the hour, with its spacing preserved, so the
+                # timezone strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time ("20260230
+                # 10 AM").
+                compact_date = re.sub(
+                    r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                    r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                    r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                    r"\1\2:00\3\4\5\6", compact_date,
+                    flags=re.IGNORECASE)
                 # AM/PM compact datetime: "20260315 10:30:00 AM"
                 # or "20260315 10:30:00.123 AM", the way
                 # exports write compact datetimes on a 12-hour
@@ -7888,6 +8197,35 @@ def read_claims_csv(path):
                         if _ampm_named is not None:
                             candidate = candidate[
                                 :-len(_ampm_named.group(0))].rstrip()
+                # Hour-only AM/PM ISO datetime: "2026-03-15 10 AM"
+                # or "2026-03-15T10 AM", the way human-written
+                # exports write a ISO datetime with only the
+                # hour on a 12-hour clock — the hour is rewritten to
+                # a minutes-bearing time ("10:00 AM") so the marker
+                # strip below and the %H:%M formats then govern it
+                # the same way; only the date part governs, so the
+                # hour itself needs no conversion. The separator
+                # before the hour must be a space or a T, so a
+                # minutes component ("10:30 AM") is never rewritten
+                # — the digits there follow a colon, not a space or
+                # T — and a timezone suffix before the marker ("10Z
+                # AM", "10 +05:30 AM", "10 GMT AM") is kept with
+                # the hour, with its spacing preserved, so the
+                # timezone strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time ("2026-02-30
+                # 10 AM").
+                candidate = re.sub(
+                    r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                    r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                    r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                    r"\1\2:00\3\4\5\6", candidate,
+                    flags=re.IGNORECASE)
                 # AM/PM ISO datetime: "2026-03-15 10:30:00 AM" or
                 # "2026-03-15T09:00:00 PM", the way exports write
                 # ISO datetimes on a 12-hour clock — the marker
@@ -7910,7 +8248,15 @@ def read_claims_csv(path):
                 # same way — this step is what catches the
                 # suffix-before-marker order ("2026-03-15
                 # 10:30:00 GMT AM"), where the marker strip above
-                # runs first and leaves the zone at the end. Only
+                # runs first and leaves the zone at the end. A
+                # numeric offset in the same order ("2026-03-15
+                # 10:30:00 +05:30 AM") strips the same way, and
+                # its separating space goes with it — stripping
+                # the offset alone leaves a trailing space that
+                # strptime rejects, so the space-separated
+                # numeric-offset form quarantined until now while
+                # the attached form governed (verified by probe
+                # before the fix). Only
                 # the RFC 2822 obsolete-zone list plus UTC is
                 # accepted, so an unknown zone ("2026-03-15
                 # 10:30:00 XYZ") is left in place so parsing
@@ -7926,7 +8272,8 @@ def read_claims_csv(path):
                     suffix = re.search(
                         r"([+-](?:0\d|1[0-4]):?[0-5]\d)$", candidate)
                     if suffix is not None:
-                        candidate = candidate[:-len(suffix.group(1))]
+                        candidate = candidate[:-len(
+                            suffix.group(1))].rstrip()
                     else:
                         named = re.search(
                             r"\s+(?:UT|GMT|UTC|EST|EDT|CST|CDT|"
