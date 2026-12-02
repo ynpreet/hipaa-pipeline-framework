@@ -5557,6 +5557,66 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   quarantine — the Dec 1 9:05 PM plain-period strip already
   covers it through the shared compact branch.
 
+- Dec 2, 2026 build block (3:05 PM run):
+  hour-only AM/PM in the two-digit-year ordinal family
+  (read_claims_csv in hipaa_pipeline_framework/io.py) — a
+  service_date written as a two-digit-year ordinal datetime
+  with only the hour on a 12-hour clock ("26074 10 AM",
+  "26074 2 PM", "26074 12 AM", "26074 12 PM", a lowercase
+  "26074 10 am", an attached marker "26074 10AM", a
+  T-separated "26074T10 AM", a space-T "26074 T10 AM", a
+  weekday-prefixed "Sunday, 26074 10 AM", a marker-suffix
+  form "26074 10 AM Z", "26074 10 AM +05:30", "26074 10 AM
+  GMT", a suffix-before-marker form "26074 10Z AM",
+  "26074 10z AM", "26074 10 +05:30 AM", "26074 10 GMT AM",
+  a one-digit hour "26074 9 AM", a hyphen spelling
+  "26-074 10 AM", and a T-separated hyphen spelling
+  "26-074T10 AM") now has the hour rewritten to a
+  minutes-bearing time ("10:00 AM") in the two-digit-year
+  ordinal branch, between the marker-suffix strip and the
+  marker strip, so the marker strip and the %H:%M formats
+  govern it the same way; only the date part governs. 6
+  two-digit-year ordinal guard arms added (plain and
+  space-T, each in plain, marker-suffix, and
+  suffix-before-marker order); while a malformed marker
+  ("26074 10 XM"), an unknown zone ("26074 10 AM XYZ"), a
+  malformed offset ("26074 10 AM +99:99", "26074 10+99:99
+  AM"), an impossible hour ("26074 25 AM", "26074 24 AM"),
+  a bogus weekday ("Funday, 26074 10 AM"), a double period
+  ("26074 10 AM.."), or an impossible date carrying a valid
+  hour-only time ("26366 10 AM") is left untouched so the
+  gates quarantine it normally; the quality gates stay
+  strict and see only the normalized value; 2 new tests
+  (suite now 350, all passing). Probe before the fix: 1 of
+  20 valid forms governed (only the colon-time control
+  "26074 10:30 AM"), 9 of 9 bad forms quarantined; after
+  the fix 20 of 20 govern, 9 of 9 still quarantine. Demo
+  re-verified same run (10,000 in → 1,589 governed, 8,411
+  quarantined, reasons unchanged; runtime 0.394s; governed,
+  quarantine, and summary.json outputs byte-identical to
+  pre-run outputs; audit.csv 10,001 lines and audit.jsonl
+  10,000 entries, 1,589 governed + 8,411 quarantined,
+  identical modulo timestamps; zero raw member IDs, zero
+  patient names in all outputs; CLI smoke-tested on an
+  hour-only two-digit-year ordinal 2-row CSV: 2 in,
+  1 governed, 1 quarantined — the "26074 10 AM" row governed
+  as 2026-03-15 and the "26366 10 AM" row quarantined as
+  unparseable_date). README test count corrected 348 → 350;
+  module and function docstrings document the hour-only
+  two-digit-year ordinal forms. Correction (caught during
+  the edit, not a probe): the function-docstring edit's
+  anchor quoted the line-start wording of the paragraph —
+  the sentence continues a prior line — fixed to the full
+  continuation wording before applying; no other code
+  changed.
+  Next gap noted (verified by probe this run, still open):
+  trailing period in the two-digit-year ordinal family
+  ("26074 10 AM." — verified 0 of 1 govern; the ordinal
+  branch has no trailing-period strip, so the period blocks
+  both the guard and the marker strip). The hour-only
+  trailing-period form quarantines the same way until a
+  trailing-period block lands for this family.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

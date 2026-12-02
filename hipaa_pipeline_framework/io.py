@@ -216,7 +216,8 @@ date with a bogus label ("Funday, 26074"); two-digit-year
 ordinal datetimes ("26-074 10:30:00", "26074T103000",
 fractional-second, timezone-suffixed, named RFC 2822 zone,
 space-T one-digit-hour, space-T colon-less, and AM/PM forms in both
-orders, attached markers and
+orders (including hour-only forms such as "26074 10 AM", whose
+hour is rewritten to a minutes-bearing time first), attached markers and
 weekday-prefixed forms included) normalize to their date part
 the same way; the quality gates stay strict and see only the
 normalized value, and
@@ -1705,7 +1706,11 @@ def read_claims_csv(path):
     timezone-suffixed, named RFC 2822 zone, and AM/PM forms in
     both orders, attached markers and weekday-prefixed forms
     included) normalizes to its date part the same way, so it
-    governs; an impossible two-digit-year ordinal datetime
+    governs; an hour-only AM/PM two-digit-year ordinal datetime
+    ("26074 10 AM", "26074T10 AM", "26-074 10 AM", in both suffix
+    orders and weekday-prefixed) has its hour rewritten to a
+    minutes-bearing time ("10:00 AM") first, so it governs the
+    same way; an impossible two-digit-year ordinal datetime
     ("26366 10:00:00 AM"), an out-of-range time ("26-074
     25:60:00"), a malformed suffix ("26074 10:30:00+99:99"), an
     unknown zone ("26074 10:30:00 XYZ"), or a malformed marker
@@ -7902,6 +7907,56 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}"
+                        r"\s*(?:AM|PM)\s+"
+                        r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
+                        r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}"
+                        r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
+                        r"\s*(?:AM|PM)",
+                        date, flags=re.IGNORECASE)
+                    or re.fullmatch(
+                        r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
+                        r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
+                        r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3})T\d{6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
@@ -8072,6 +8127,36 @@ def read_claims_csv(path):
                     r"((?:AM|PM))\s+(Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                     r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)$",
                     r"\1", ordinal_date, flags=re.IGNORECASE)
+                # Hour-only AM/PM two-digit-year ordinal datetime:
+                # "26074 10 AM" or "26074T10 AM", the way
+                # human-written exports write an ordinal datetime
+                # with only the hour on a 12-hour clock — the hour
+                # is rewritten to a minutes-bearing time ("10:00
+                # AM") so the marker strip below and the %H:%M
+                # formats then govern it the same way; only the
+                # date part governs, so the hour itself needs no
+                # conversion. The separator before the hour must
+                # be a space or a T, so a minutes component
+                # ("10:30 AM") is never rewritten — the digits
+                # there follow a colon, not a space or T — and a
+                # timezone suffix before the marker ("10Z AM",
+                # "10 +05:30 AM", "10 GMT AM") is kept with the
+                # hour, with its spacing preserved, so the
+                # timezone strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time ("26366
+                # 10 AM").
+                ordinal_date = re.sub(
+                    r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                    r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                    r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                    r"\1\2:00\3\4\5\6", ordinal_date,
+                    flags=re.IGNORECASE)
                 # AM/PM two-digit-year ordinal datetime: "26074
                 # 10:30:00 AM" — the marker (spaced or attached,
                 # either case) is dropped and the remainder parses
