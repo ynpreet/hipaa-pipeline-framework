@@ -5493,6 +5493,70 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   trailing-period hour-only forms ("031526 10 AM.") quarantine
   the same way until it lands.
 
+- Dec 2, 2026 build block (9:05 AM run):
+  hour-only AM/PM in the two-digit-year compact family
+  (read_claims_csv in hipaa_pipeline_framework/io.py) — a
+  service_date written as a two-digit-year compact datetime
+  with only the hour on a 12-hour clock ("031526 10 AM",
+  "031526 2 PM", "031526 12 AM", "031526 12 PM", a lowercase
+  "031526 10 am", an attached marker "031526 10AM", a
+  T-separated "031526T10 AM", a space-T "031526 T10 AM", a
+  weekday-prefixed "Sunday, 031526 10 AM", a marker-suffix
+  form "031526 10 AM Z", "031526 10 AM +05:30", "031526 10 AM
+  GMT", a suffix-before-marker form "031526 10Z AM",
+  "031526 10z AM", "031526 10 +05:30 AM", "031526 10 GMT AM",
+  a one-digit hour "031526 9 AM", a day-first "150326 10 AM",
+  and a trailing-period "031526 10 AM.") now has the hour
+  rewritten to a minutes-bearing time ("10:00 AM") in the
+  two-digit-year compact branch, between the marker-suffix
+  strip and the marker strip, so the marker strip and the
+  %H:%M formats govern it the same way; only the date part
+  governs. 4 two-digit-year compact guard arms added (plain
+  and space-T, each in marker-suffix and suffix-before-marker
+  order, each with a single optional trailing period); while
+  a malformed marker ("031526 10 XM"), an unknown zone
+  ("031526 10 AM XYZ"), a malformed offset ("031526 10 AM
+  +99:99", "031526 10+99:99 AM"), an impossible hour
+  ("031526 25 AM", "031526 24 AM"), a bogus weekday
+  ("Funday, 031526 10 AM"), a double period ("031526 10 AM.."),
+  or an impossible date carrying a valid hour-only time
+  ("023026 10 AM") is left untouched so the gates quarantine
+  it normally; the quality gates stay strict and see only the
+  normalized value; 2 new tests (suite now 348, all passing).
+  Probe before the fix: 1 of 20 valid forms governed (only the
+  colon-time control "031526 10:30 AM"), 9 of 9 bad forms
+  quarantined; after the fix 20 of 20 govern, 9 of 9 still
+  quarantine. Demo re-verified same run (10,000 in → 1,589
+  governed, 8,411 quarantined, reasons unchanged; runtime
+  0.398s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines
+  and audit.jsonl 10,000 entries, identical modulo timestamps;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on an hour-only two-digit-year 2-row CSV: 2 in,
+  1 governed, 1 quarantined — the "031526 10 AM" row governed
+  as 2026-03-15 and the "023026 10 AM" row quarantined as
+  unparseable_date). README test count corrected 346 → 348;
+  module and function docstrings document the hour-only
+  two-digit-year forms. Corrections (caught during the edit,
+  not probes): the guard-widening script's module-docstring
+  anchor quoted the function-docstring wording of the
+  trailing-period paragraph — fixed to the shorter module
+  wording before any file was written; and the new tests were
+  first written with doubled backslashes (\\n and \\\") that
+  broke CSV parsing — fixed to single backslashes and both
+  tests re-verified before the full suite ran; no other code
+  changed.
+  Next gap noted (verified by probe this run, still open):
+  hour-only AM/PM in the two-digit-year ordinal family
+  ("26074 10 AM" — verified 1 of 8 govern, only the
+  colon-time control "26074 10:30 AM"; 4 of 4 bad forms
+  quarantine). The four-digit-year non-year-first compact
+  trailing-period family was also probed this run and is NOT
+  a gap: 6 of 6 valid forms govern ("03152026.", "03152026
+  10:30:00.", "15032026." and siblings), 3 of 3 bad
+  quarantine — the Dec 1 9:05 PM plain-period strip already
+  covers it through the shared compact branch.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
