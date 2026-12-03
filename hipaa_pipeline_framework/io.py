@@ -308,7 +308,12 @@ timestamp); an impossible two-digit-year week-date datetime ("25-W53-1
 10:00:00"), an out-of-range time ("26-W11-1 25:60:00"), a malformed suffix
 ("26-W11-1 10:30:00+99:99"), an unknown zone ("26-W11-1 10:30:00 XYZ"), or a
 malformed marker ("26-W11-1 10:30:00 XM") is left untouched so the gates
-quarantine it normally; the quality gates stay strict and
+quarantine it normally; trailing-period two-digit-year week
+dates and datetimes such as "26-W11-1.", "26W111.",
+"26-W11.", "26-W11-1 10:30:00.", or a weekday-prefixed
+"Sunday, 26-W11-7." (whose single trailing period is dropped
+first, in both spellings, with marker or zone suffixes)
+govern the same way; the quality gates stay strict and
 see only the normalized value, and
 lowercase-w week dates such as "2026-w11-1", "2026w111",
 "2026-w11", "26-w11-1", or "26w111" (a lowercase "w" designator,
@@ -7408,33 +7413,33 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                 if parsed is not None:
                     cleaned["service_date"] = parsed.strftime("%Y-%m-%d")
             elif isinstance(date, str) and (
-                    re.fullmatch(r"\d{2}-W\d{2}-[1-7]", date,
+                    re.fullmatch(r"\d{2}-W\d{2}-[1-7]\.?", date,
                                  flags=re.IGNORECASE)
-                    or re.fullmatch(r"\d{2}W\d{2}[1-7]", date,
+                    or re.fullmatch(r"\d{2}W\d{2}[1-7]\.?", date,
                                     flags=re.IGNORECASE)
-                    or re.fullmatch(r"\d{2}-W\d{2}", date,
+                    or re.fullmatch(r"\d{2}-W\d{2}\.?", date,
                                     flags=re.IGNORECASE)
-                    or re.fullmatch(r"\d{2}W\d{2}", date,
+                    or re.fullmatch(r"\d{2}W\d{2}\.?", date,
                                     flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|"
                         r"Saturday|Sunday|Mon|Tues|Tue|Wed|Thurs|Thur|"
                         r"Thu|Fri|Sat|Sun)[,\s]+(?:\d{2}-W\d{2}-[1-7]|"
-                        r"\d{2}W\d{2}[1-7]|\d{2}-W\d{2}|\d{2}W\d{2})",
+                        r"\d{2}W\d{2}[1-7]|\d{2}-W\d{2}|\d{2}W\d{2})\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
-                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
-                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7443,7 +7448,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7452,7 +7457,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7460,7 +7465,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7468,7 +7473,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7478,7 +7483,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7488,7 +7493,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7498,7 +7503,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7508,21 +7513,21 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
-                        r"[ T]\d{4,6}(?:\.\d+)?",
+                        r"[ T]\d{4,6}(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
-                        r" T\d{4,6}(?:\.\d+)?",
+                        r" T\d{4,6}(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7531,7 +7536,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{4,6}(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7540,7 +7545,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r" T\d{4,6}(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7548,7 +7553,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r"[ T]\d{4,6}(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7556,7 +7561,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}-[1-7]|\d{2}W\d{2}[1-7])"
                         r" T\d{4,6}(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7566,7 +7571,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7576,7 +7581,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7586,7 +7591,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{4,6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7596,21 +7601,21 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{4,6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
-                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
-                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?",
+                        r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7619,7 +7624,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7628,7 +7633,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7636,7 +7641,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7644,7 +7649,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7654,7 +7659,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7664,7 +7669,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7674,7 +7679,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7684,21 +7689,21 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
-                        r"[ T]\d{4,6}(?:\.\d+)?",
+                        r"[ T]\d{4,6}(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
-                        r" T\d{4,6}(?:\.\d+)?",
+                        r" T\d{4,6}(?:\.\d+)?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7707,7 +7712,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7716,7 +7721,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r" T\d{4,6}(?:\.\d+)?"
                         r" ?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7724,7 +7729,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r"[ T]\d{4,6}(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7732,7 +7737,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{2}-W\d{2}|\d{2}W\d{2})"
                         r" T\d{4,6}(?:\.\d+)?"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7742,7 +7747,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7752,7 +7757,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{4,6}(?:\.\d+)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7762,7 +7767,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"[ T]\d{4,6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7772,7 +7777,7 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r" T\d{4,6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                         r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)):
                 # Two-digit-year ISO week dates: "26-W11-1" (the
                 # hyphenated week-date form), "26W111" (the compact
@@ -7807,6 +7812,29 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                     r"Saturday|Sunday|Mon|Tues|Tue|Wed|Thurs|Thur|"
                     r"Thu|Fri|Sat|Sun)[,\s]+", "", date,
                     flags=re.IGNORECASE)
+                # Trailing period after the week date (or after
+                # the time): "26-W11-1." or "26-W11-1
+                # 10:30:00.", the way a date copied out of a
+                # sentence carries its sentence-final period —
+                # strptime reads "26-W11-1" but not
+                # "26-W11-1.", so every such form quarantined
+                # until now (verified by probe before the fix: 1
+                # of 8 valid forms governed, only the no-period
+                # control). A single trailing period is dropped;
+                # a double period ("26-W11-1..") is not
+                # admitted by the guard, so it never reaches the
+                # branch and quarantines, and a period followed by
+                # anything else ("26-W11-1.10:30:00") is not
+                # trailing and is left untouched. This runs first
+                # in the two-digit-year ISO week-date branch —
+                # before the AM/PM and timezone strips — so a
+                # period after a marker or a suffix ("26-W11-1
+                # 10:30:00 AM.", "26-W11-1 10:30:00 GMT.") leaves
+                # the marker and the suffix at the end again and
+                # they strip normally; an impossible "25-W53-1."
+                # date still fails every format and quarantines
+                # normally.
+                week_date = re.sub(r"\.$", "", week_date)
                 # A two-digit-year week-date datetime ("26-W11-1
                 # 10:30:00", the colon form, or the colon-less basic
                 # form "26W111T103000", the way legacy exports write

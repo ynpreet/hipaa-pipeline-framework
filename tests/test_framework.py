@@ -2638,6 +2638,54 @@ class TestCsvIO(unittest.TestCase):
             self.assertEqual(result["reasons"],
                              {QuarantineReason.BAD_DATE: 6})
 
+    def test_read_claims_csv_normalizes_trailing_period_two_digit_year_iso_week_dates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,26-W11-1.,120.50\n"
+                            "M-100002,26-W11-7.,200.00\n"
+                            "M-100003,26W111.,310.00\n"
+                            "M-100004,26W117.,410.00\n"
+                            "M-100005,26-W11.,510.00\n"
+                            "M-100006,26W11.,610.00\n"
+                            "M-100007,\"Sunday, 26-W11-7.\",710.00\n"
+                            "M-100008,26-W11-1 10:30:00.,810.00\n"
+                            "M-100009,26-W11-1 10:30:00 AM.,910.00\n"
+                            "M-100010,26W111T103000.,1010.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 10)
+            self.assertEqual(rows[0]["service_date"], "2026-03-09")
+            self.assertEqual(rows[1]["service_date"], "2026-03-15")
+            self.assertEqual(rows[2]["service_date"], "2026-03-09")
+            self.assertEqual(rows[3]["service_date"], "2026-03-15")
+            # Week alone is its Monday, trailing period included.
+            self.assertEqual(rows[4]["service_date"], "2026-03-09")
+            self.assertEqual(rows[5]["service_date"], "2026-03-09")
+            self.assertEqual(rows[6]["service_date"], "2026-03-15")
+            self.assertEqual(rows[7]["service_date"], "2026-03-09")
+            self.assertEqual(rows[8]["service_date"], "2026-03-09")
+            self.assertEqual(rows[9]["service_date"], "2026-03-09")
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 10)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_trailing_period_two_digit_year_iso_week_dates_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,26-W11-1..,120.50\n"
+                            "M-100002,26-W11-8.,200.00\n"
+                            "M-100003,26-W11-0.,310.00\n"
+                            "M-100004,26-W54-1.,410.00\n"
+                            "M-100005,\"Funday, 26-W11-1.\",510.00\n"
+                            "M-100006,26-W11-1.10:30:00,610.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 6)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 6)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 6})
+
     def test_read_claims_csv_normalizes_space_separated_tz_week_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"
