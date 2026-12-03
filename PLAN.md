@@ -5741,6 +5741,52 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   dot-separated, or underscore families (all valid forms govern,
   all bad forms quarantine).
 
+- Dec 3, 2026 build block (9:05 AM run):
+  trailing period in the ISO week-date family (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — closes the gap the 3:05 AM run
+  left open. A service_date written as a four-digit-year ISO week
+  date or datetime carrying a sentence-final period
+  ("2026-W11-1.", "2026W111.", "2026-W11.", "2026W11.",
+  "2026-W11-1 10:30:00.", "2026-W11-1 10:30:00 AM.",
+  "2026-W11-1 10:30:00 GMT.", "2026-W11-1T103000.",
+  "2026-W11 10:30:00.", a weekday-prefixed "Sunday,
+  2026-W11-7.") now has its single trailing period dropped first
+  in the ISO week-date branch, before the AM/PM and timezone
+  strips, so the marker and suffix strips run normally; all 45
+  guard arms widened with an optional trailing period (4
+  single-line date-only arms plus 41 multi-line arms covering
+  both spellings, week-only forms, and every datetime suffix
+  order). 2 new tests (suite now 356, all passing). Probe before
+  the fix: 1 of 8 valid forms governed (only the no-period
+  control), 6 of 6 bad forms quarantined; after the fix 8 of 8
+  govern, 6 of 6 still quarantine; a broader datetime check (20
+  valid forms across marker, zone, fractional-second, colon-less,
+  and week-only datetime arms, both spellings and lowercase-w)
+  also governs 20 of 20, 9 of 9 bad still quarantine. Demo
+  re-verified same run (10,000 in → 1,589 governed, 8,411
+  quarantined, reasons unchanged; runtime 0.382s; governed,
+  quarantine, and summary.json outputs byte-identical to pre-run
+  outputs; audit.csv 10,001 lines and audit.jsonl 10,000 entries,
+  1,589 governed + 8,411 quarantined, identical modulo timestamps;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a trailing-period ISO week-date 2-row CSV: 2 in,
+  1 governed, 1 quarantined — the "2026-W11-1." row governed as
+  2026-03-09 and the "2026-W54-1." row quarantined as
+  unparseable_date). README test count corrected 354 → 356; the
+  module docstring documents the trailing-period ISO week-date
+  forms (the function docstring has no week-date section).
+  Probes saved at
+  ~/workspace/eb1a-open-source/probe-trailing-period-iso-week.py
+  and
+  ~/workspace/eb1a-open-source/probe-trailing-period-iso-week-datetimes.py.
+  Next gap noted (verified by probe this run, still open):
+  trailing period in the two-digit-year ISO week-date family
+  ("26-W11-1.", "26W111.", "26-W11." — verified 1 of 8 govern,
+  only the no-period control; 6 of 6 bad forms quarantine; week
+  11 of 2026 runs Mon Mar 9 to Sun Mar 15, so -1 forms expect
+  2026-03-09 and -7 forms 2026-03-15). Probe saved at
+  ~/workspace/eb1a-open-source/probe-trailing-period-2digit-iso-week.py.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
