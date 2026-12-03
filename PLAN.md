@@ -5672,6 +5672,75 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   quarantine; the four-digit ordinal branch has no
   trailing-period strip either).
 
+- Dec 3, 2026 build block (3:05 AM run):
+  trailing period + hour-only AM/PM in the four-digit-year
+  ordinal family (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — a service_date written as
+  a four-digit-year ordinal date or datetime carrying a
+  sentence-final period ("2026074.", "2026-074.",
+  "2026074 10:30:00.", "2026074 10:30 AM.", "2026074 10 AM.",
+  "2026074T10:30:00.", "2026074 10 AM Z.",
+  "2026074 10:30:00 GMT.", a weekday-prefixed "Sunday,
+  2026074.", a fractional-second "2026074 10:30:00.123.", a
+  colon-less basic "2026074T103000.", and a one-digit hour
+  "2026074 9 AM.") now has its single trailing period dropped
+  first in the four-digit-year ordinal branch, before the AM/PM
+  and timezone strips, so the marker and suffix strips run
+  normally; 23 multi-line guard arms widened with an optional
+  trailing period (22 datetime arms plus the weekday-prefixed
+  bare arm), the hyphen bare arm widened the same way, and a
+  new "\d{7}\." arm for the bare dotted form, plus 6 new
+  hour-only AM/PM guard arms (plain and space-T, each in plain,
+  marker-suffix, and suffix-before-marker order) — the probe's
+  hour-only forms ("2026074 10 AM.", "2026074 9 AM.") needed
+  them, because this branch, unlike the two-digit-year ordinal
+  branch, never had an hour-only rewrite: the hour is now
+  rewritten to a minutes-bearing time ("10:00 AM") in the
+  branch, between the marker-suffix strip and the marker strip,
+  so the marker strip and the %H:%M formats govern it the same
+  way; only the date part governs. While a double period
+  ("2026074..", "2026074 10 AM.."), an impossible date
+  ("2026366.", "2026366 10 AM."), a malformed marker
+  ("2026074 10 XM."), an unknown zone ("2026074 10 AM XYZ."),
+  a bogus weekday ("Funday, 2026074."), a non-trailing period
+  ("2026074.10:30:00"), or an impossible hour ("2026074 25 AM.")
+  is left untouched so the gates quarantine it normally; the
+  quality gates stay strict and see only the normalized value;
+  2 new tests (suite now 354, all passing). Probe before the
+  fix: 0 of 12 valid forms governed, 8 of 8 bad forms
+  quarantined; after the fix 12 of 12 govern, 8 of 8 still
+  quarantine; a broader hour-only check (20 valid forms
+  mirroring the two-digit-year ordinal coverage, both spellings
+  and both suffix orders) also governs 20 of 20, 9 of 9 bad
+  still quarantine. Demo re-verified same run (10,000 in →
+  1,589 governed, 8,411 quarantined, reasons unchanged;
+  runtime 0.380s; governed, quarantine, and summary.json
+  outputs byte-identical to pre-run outputs; audit.csv 10,001
+  lines and audit.jsonl 10,000 entries, 1,589 governed +
+  8,411 quarantined, identical modulo timestamps; zero raw
+  member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a trailing-period four-digit-year ordinal
+  2-row CSV: 2 in, 1 governed, 1 quarantined — the "2026074
+  10 AM." row governed as 2026-03-15 and the "2026366 10 AM."
+  row quarantined as unparseable_date). README test count
+  corrected 352 → 354; module and function docstrings document
+  the trailing-period and hour-only four-digit-year ordinal
+  forms. Correction (caught by the edit script's own
+  assertion, not the suite): the guard region ended one line
+  earlier than assumed (line 6410, not 6411) — fixed before
+  any file was written; no other code changed.
+  Next gap noted (verified by probe this run, still open):
+  trailing period in the ISO week-date family ("2026-W11-1.",
+  "2026W111.", "2026-W11." — verified 1 of 8 govern, only the
+  no-period control; 6 of 6 bad forms quarantine; week 11 of
+  2026 runs Mon Mar 9 to Sun Mar 15, so -1 forms expect
+  2026-03-09 and -7 forms 2026-03-15). Probe saved at
+  ~/workspace/eb1a-open-source/probe-trailing-period-iso-week.py.
+  Trailing period was also probed this run and is NOT a gap in
+  the ISO, month-name, numeric-hyphen, slash, year-first-slash,
+  dot-separated, or underscore families (all valid forms govern,
+  all bad forms quarantine).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
