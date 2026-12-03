@@ -217,8 +217,10 @@ ordinal datetimes ("26-074 10:30:00", "26074T103000",
 fractional-second, timezone-suffixed, named RFC 2822 zone,
 space-T one-digit-hour, space-T colon-less, and AM/PM forms in both
 orders (including hour-only forms such as "26074 10 AM", whose
-hour is rewritten to a minutes-bearing time first), attached markers and
-weekday-prefixed forms included) normalize to their date part
+hour is rewritten to a minutes-bearing time first), attached markers,
+weekday-prefixed forms, and trailing-period forms such as "26074."
+or "26074 10 AM." (whose single trailing period is dropped first)
+included) normalize to their date part
 the same way; the quality gates stay strict and see only the
 normalized value, and
 ISO week dates such as "2026-W11-1" (the ISO 8601 week-date form,
@@ -1710,7 +1712,12 @@ def read_claims_csv(path):
     ("26074 10 AM", "26074T10 AM", "26-074 10 AM", in both suffix
     orders and weekday-prefixed) has its hour rewritten to a
     minutes-bearing time ("10:00 AM") first, so it governs the
-    same way; an impossible two-digit-year ordinal datetime
+    same way; a trailing-period two-digit-year ordinal date or
+    datetime ("26074.", "26074 10:30:00.", "26074 10 AM.",
+    "26-074.", in both spellings, with marker or zone suffixes,
+    and weekday-prefixed) has its single trailing period dropped
+    first, so it governs the same way; an impossible two-digit-year
+    ordinal datetime
     ("26366 10:00:00 AM"), an out-of-range time ("26-074
     25:60:00"), a malformed suffix ("26074 10:30:00+99:99"), an
     unknown zone ("26074 10:30:00 XYZ"), or a malformed marker
@@ -7811,11 +7818,12 @@ def read_claims_csv(path):
                     cleaned["service_date"] = parsed.strftime("%Y-%m-%d")
             elif isinstance(date, str) and (
                     (date.isdigit() and len(date) == 5)
-                    or re.fullmatch(r"\d{2}-\d{3}", date)
+                    or re.fullmatch(r"\d{5}\.", date)
+                    or re.fullmatch(r"\d{2}-\d{3}\.?", date)
                     or re.fullmatch(
                         r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|"
                         r"Saturday|Sunday|Mon|Tues|Tue|Wed|Thurs|Thur|"
-                        r"Thu|Fri|Sat|Sun)[,\s]+(?:\d{5}|\d{2}-\d{3})",
+                        r"Thu|Fri|Sat|Sun)[,\s]+(?:\d{5}|\d{2}-\d{3})\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7824,7 +7832,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}:\d{2}"
                         r"(?::\d{2})?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7833,7 +7841,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}:\d{2}"
                         r"(?::\d{2})?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7841,7 +7849,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}:\d{2}:\d{2}\.\d+"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7849,21 +7857,21 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}:\d{2}:\d{2}\.\d+"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}:\d{2}"
-                        r"(?::\d{2})?(?:\.\d+)?\s*(?:AM|PM)",
+                        r"(?::\d{2})?(?:\.\d+)?\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}:\d{2}"
-                        r"(?::\d{2})?(?:\.\d+)?\s*(?:AM|PM)",
+                        r"(?::\d{2})?(?:\.\d+)?\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7872,7 +7880,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}:\d{2}"
                         r"(?::\d{2})?(?:\.\d+)?\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7881,7 +7889,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}:\d{2}"
                         r"(?::\d{2})?(?:\.\d+)?\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7891,7 +7899,7 @@ def read_claims_csv(path):
                         r"(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7901,21 +7909,21 @@ def read_claims_csv(path):
                         r"(?::\d{2})?(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7924,7 +7932,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7933,7 +7941,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
-                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7942,7 +7950,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3})[ T]\d{1,2}"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7951,7 +7959,7 @@ def read_claims_csv(path):
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{1,2}"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7959,7 +7967,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3})T\d{6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7967,7 +7975,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3})T\d{4}"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7975,7 +7983,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) \d{6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7983,7 +7991,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{6}(?:\.\d+)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7991,7 +7999,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) \d{4}"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7999,7 +8007,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) T\d{4}"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
-                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?",
+                        r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -8007,7 +8015,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3})[T ]"
                         r"(?:\d{6}(?:\.\d+)?|\d{4})"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -8015,7 +8023,7 @@ def read_claims_csv(path):
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
                         r"(?:\d{5}|\d{2}-\d{3}) T"
                         r"(?:\d{6}(?:\.\d+)?|\d{4})"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -8025,7 +8033,7 @@ def read_claims_csv(path):
                         r"(?:\d{6}(?:\.\d+)?|\d{4})"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|"
-                        r"EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -8035,7 +8043,7 @@ def read_claims_csv(path):
                         r"(?:\d{6}(?:\.\d+)?|\d{4})"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|"
-                        r"EST|EDT|CST|CDT|MST|MDT|PST|PDT)",
+                        r"EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -8045,7 +8053,7 @@ def read_claims_csv(path):
                         r"(?:\d{6}(?:\.\d+)?|\d{4})"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -8055,7 +8063,7 @@ def read_claims_csv(path):
                         r"(?:\d{6}(?:\.\d+)?|\d{4})"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
-                        r"\s*(?:AM|PM)",
+                        r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)):
                 # Two-digit-year ordinal (Julian) dates: "26074"
                 # (YYDDD) or "26-074" (the ISO 8601 ordinal form
@@ -8092,7 +8100,14 @@ def read_claims_csv(path):
                 # (attached and space-separated), named RFC 2822
                 # zone, and AM/PM forms (in both orders, attached
                 # markers included), and weekday-prefixed forms, in
-                # both ordinal spellings; an impossible
+                # both ordinal spellings. A trailing-period
+                # two-digit-year ordinal date or datetime ("26074.",
+                # "26074 10:30:00.", "26074 10 AM.", "26-074.", in
+                # both spellings and with marker or zone suffixes,
+                # weekday-prefixed included) has its single trailing
+                # period dropped first, so it governs the same way;
+                # a double period ("26074..") is not admitted by
+                # the guard and quarantines; an impossible
                 # two-digit-year ordinal datetime ("26366 10:00:00
                 # AM"), an out-of-range time ("26-074 25:60:00"),
                 # a malformed suffix ("26074 10:30:00+99:99"), an
@@ -8112,6 +8127,26 @@ def read_claims_csv(path):
                     r"Saturday|Sunday|Mon|Tues|Tue|Wed|Thurs|Thur|"
                     r"Thu|Fri|Sat|Sun)[,\s]+", "", date,
                     flags=re.IGNORECASE)
+                # Trailing period after the year (or after the
+                # time): "26074." or "26074 10:30:00.", the way
+                # a date copied out of a sentence carries its
+                # sentence-final period — strptime reads "26074"
+                # but not "26074.", so every such form
+                # quarantined until now (verified by probe before
+                # the fix: 0 of 16 valid forms governed). A single
+                # trailing period is dropped; a double period
+                # ("26074..") is not admitted by the guard, so it
+                # never reaches the branch and quarantines, and a
+                # period followed by anything else ("26074.10:30:00")
+                # is not trailing and is left untouched. This runs
+                # first in the two-digit-year ordinal branch —
+                # before the AM/PM and timezone strips — so a period
+                # after a marker or a suffix ("26074 10:30:00 AM.",
+                # "26074 10:30:00 GMT.") leaves the marker and the
+                # suffix at the end again and they strip normally;
+                # an impossible "26366." date still fails every
+                # format and quarantines normally.
+                ordinal_date = re.sub(r"\.$", "", ordinal_date)
                 # AM/PM timezone-suffixed two-digit-year ordinal
                 # datetime: "26074 10:30:00 AM Z" or
                 # "26-074T09:00:00 PM -04:00" — the suffix trailing

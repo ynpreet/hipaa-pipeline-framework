@@ -5617,6 +5617,61 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   trailing-period form quarantines the same way until a
   trailing-period block lands for this family.
 
+- Dec 2, 2026 build block (9:05 PM run):
+  trailing period in the two-digit-year ordinal family
+  (read_claims_csv in hipaa_pipeline_framework/io.py) — a
+  service_date written as a two-digit-year ordinal date or
+  datetime carrying a sentence-final period ("26074.",
+  "26-074.", "26074 10:30:00.", "26074 10:30 AM.",
+  "26074 10 AM.", "26074T10:30:00.", "26074 10 AM Z.",
+  "26074 10:30:00 GMT.", a weekday-prefixed "Sunday, 26074.",
+  a fractional-second "26074 10:30:00.123.", a colon-less
+  basic "26074T103000.", a one-digit hour "26074 9 AM.", a
+  marker-suffix "26074 10 AM +05:30.", a hyphen spelling
+  "26-074 10 AM.", a marker-plus-offset
+  "26074 10:30:00 AM +05:30.", and a suffix-before-marker
+  "26074 10Z AM.") now has the single trailing period dropped
+  first in the two-digit-year ordinal branch, before the AM/PM
+  and timezone strips, so the marker and suffix strips run
+  normally; 31 guard arms widened with an optional trailing
+  period (29 multi-line arms, the bare five-digit arm, and
+  the hyphen arm); while a double period ("26074..",
+  "26074 10 AM.."), an impossible date ("26366.",
+  "26366 10 AM."), a malformed marker ("26074 10 XM."),
+  an unknown zone ("26074 10 AM XYZ."), a bogus weekday
+  ("Funday, 26074."), a non-trailing period
+  ("26074.10:30:00"), or an impossible hour ("26074 25 AM.")
+  is left untouched so the gates quarantine it normally; the
+  quality gates stay strict and see only the normalized value;
+  2 new tests (suite now 352, all passing). Probe before the
+  fix: 0 of 16 valid forms governed, 9 of 9 bad forms
+  quarantined; after the fix 16 of 16 govern, 9 of 9 still
+  quarantine. Demo re-verified same run (10,000 in → 1,589
+  governed, 8,411 quarantined, reasons unchanged; runtime
+  0.387s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines
+  and audit.jsonl 10,000 entries, identical modulo
+  timestamps; zero raw member IDs, zero patient names in all
+  outputs; CLI smoke-tested on a trailing-period
+  two-digit-year ordinal 2-row CSV: 2 in, 1 governed,
+  1 quarantined — the "26074 10 AM." row governed as
+  2026-03-15 and the "26366 10 AM." row quarantined as
+  unparseable_date). README test count corrected 350 → 352;
+  module and function docstrings document the trailing-period
+  two-digit-year ordinal forms. Correction (caught by the
+  probe import, not the suite): the guard-widening script's
+  line splice cut one character too few, leaving 29 guard
+  arms syntactically broken — repaired the 29 lines and
+  re-verified before the suite ran; no other code changed.
+  Unlike the compact family, no second marker-specific
+  period strip was added — the single plain strip runs first
+  and already drops a period after a marker or a suffix.
+  Next gap noted (verified by probe this run, still open):
+  trailing period in the four-digit-year ordinal family
+  ("2026074." — verified 0 of 12 govern, 8 of 8 bad forms
+  quarantine; the four-digit ordinal branch has no
+  trailing-period strip either).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
