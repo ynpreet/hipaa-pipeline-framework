@@ -2686,6 +2686,62 @@ class TestCsvIO(unittest.TestCase):
             self.assertEqual(result["reasons"],
                              {QuarantineReason.BAD_DATE: 6})
 
+    def test_read_claims_csv_normalizes_hour_only_ampm_two_digit_year_iso_week_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,26-W11-1 10 AM,120.50\n"
+                            "M-100002,26-W11-7 10 AM,200.00\n"
+                            "M-100003,26W111 10 AM,310.00\n"
+                            "M-100004,26-W11-1 10 PM,410.00\n"
+                            "M-100005,26-W11-1 10 AM GMT,510.00\n"
+                            "M-100006,26-W11-1 10 AM.,610.00\n"
+                            "M-100007,26-W11 10 AM,710.00\n"
+                            "M-100008,\"Sunday, 26-W11-7 10 AM\",810.00\n"
+                            "M-100009,26-W11-1 1 AM,910.00\n"
+                            "M-100010,26W111T10 AM,1010.00\n"
+                            "M-100011,26-W11-1 10Z AM,1110.00\n"
+                            "M-100012,26-W11 10 GMT AM,1210.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 12)
+            # An hour-only AM/PM week-date datetime governs as its
+            # calendar date; a week-only hour-only datetime governs
+            # as its Monday; the hour is rewritten to a
+            # minutes-bearing time first, so the marker strip and
+            # the %H:%M formats govern it the same way.
+            self.assertEqual(rows[0]["service_date"], "2026-03-09")
+            self.assertEqual(rows[1]["service_date"], "2026-03-15")
+            self.assertEqual(rows[2]["service_date"], "2026-03-09")
+            self.assertEqual(rows[3]["service_date"], "2026-03-09")
+            self.assertEqual(rows[4]["service_date"], "2026-03-09")
+            self.assertEqual(rows[5]["service_date"], "2026-03-09")
+            self.assertEqual(rows[6]["service_date"], "2026-03-09")
+            self.assertEqual(rows[7]["service_date"], "2026-03-15")
+            self.assertEqual(rows[8]["service_date"], "2026-03-09")
+            self.assertEqual(rows[9]["service_date"], "2026-03-09")
+            self.assertEqual(rows[10]["service_date"], "2026-03-09")
+            self.assertEqual(rows[11]["service_date"], "2026-03-09")
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 12)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_hour_only_ampm_two_digit_year_iso_week_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,26-W11-1 25 AM,120.50\n"
+                            "M-100002,26-W11-1 10 XM,200.00\n"
+                            "M-100003,26-W11-8 10 AM,310.00\n"
+                            "M-100004,26-W54-1 10 AM,410.00\n"
+                            "M-100005,25-W53-1 10 AM,510.00\n"
+                            "M-100006,26-W11-1 10 AM XYZ,610.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 6)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 6)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 6})
+
     def test_read_claims_csv_normalizes_space_separated_tz_week_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"

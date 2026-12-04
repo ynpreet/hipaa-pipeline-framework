@@ -5834,6 +5834,56 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   2026-03-09 and -7 forms 2026-03-15). Probe saved at
   ~/workspace/eb1a-open-source/probe-hour-only-2digit-iso-week.py.
 
+- Dec 3, 2026 build block (9:05 PM run):
+  hour-only AM/PM in the two-digit-year ISO week-date family
+  (read_claims_csv in hipaa_pipeline_framework/io.py) — closes
+  the gap the 3:05 PM run left open. A service_date written as a
+  two-digit-year ISO week-date or week-only datetime with only
+  the hour on a 12-hour clock ("26-W11-1 10 AM", "26W111 10 AM",
+  "26W111T10 AM", "26-W11 10 AM", "26-W11-1 10 AM GMT",
+  "26-W11-1 10Z AM", "26-W11 10 GMT AM", a weekday-prefixed
+  "Sunday, 26-W11-7 10 AM", a one-digit hour "26-W11-1 1 AM",
+  a trailing-period "26-W11-1 10 AM.") now has its hour
+  rewritten to a minutes-bearing time ("10:00 AM") in the
+  two-digit-year ISO week-date branch, between the marker-suffix
+  strip and the marker strip, so the marker strip and the %H:%M
+  formats govern it the same way; 12 new guard arms (plain and
+  space-T, each in plain, marker-suffix, and suffix-before-marker
+  order, for both the week-date and the week-only shapes). 2 new
+  tests (suite now 360, all passing). Probe before the fix: 2 of
+  11 valid forms governed (only the no-period control and the
+  colon-time "26-W11-1 10:30 AM"), 6 of 6 bad forms quarantined;
+  after the fix 11 of 11 govern, 6 of 6 still quarantine; a
+  broader hour-only check (20 valid forms across T separators,
+  attached markers, lowercase-w, both marker orders, week-only
+  forms, and the %y pivot years 99/69) also governs 20 of 20,
+  9 of 9 bad still quarantine. Correction during the run: the
+  probe's bad form "26-W11-1 13 AM" was replaced with
+  "26-W11-1 25 AM" — an hour of 13 governs in every other
+  hour-only branch (the time is validated as a 24-hour %H
+  value, 0-23), and the ordinal probe's convention is the
+  impossible hour 25, which fails %H. Demo re-verified same run
+  (10,000 in → 1,589 governed, 8,411 quarantined, reasons
+  unchanged; runtime 0.394s; governed, quarantine, and
+  summary.json outputs byte-identical to pre-run outputs;
+  audit.csv 10,001 lines and audit.jsonl 10,000 entries, 1,589
+  governed + 8,411 quarantined, identical modulo timestamps;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on an hour-only two-digit-year ISO week-date
+  2-row CSV: 2 in, 1 governed, 1 quarantined — the "26-W11-1
+  10 AM." row governed as 2026-03-09 and the "26-W54-1 10 AM"
+  row quarantined as unparseable_date). README test count
+  corrected 358 → 360; the module docstring documents the
+  hour-only two-digit-year ISO week-date forms (the function
+  docstring has no week-date section). Probe saved at
+  ~/workspace/eb1a-open-source/probe-hour-only-2digit-iso-week.py.
+  Next gap noted (verified by probe this run, still open):
+  hour-only AM/PM in the four-digit-year ISO week-date family
+  ("2026-W11-1 10 AM", "2026W111 10 AM", "2026-W11 10 AM" —
+  verified 1 of 6 govern, only the colon-time "2026-W11-1
+  10:30 AM"; the four-digit-year week-date branch never had an
+  hour-only rewrite, unlike the ordinal families).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
