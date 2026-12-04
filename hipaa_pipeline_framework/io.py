@@ -16,7 +16,13 @@ fractional-second slash datetimes such as
 "03/15/2026 10:30:00.123Z" (the fractional seconds are dropped
 with the time part, only the date part governs), and
 AM/PM slash datetimes such as "03/15/2026 10:30:00 AM" (the
-marker is dropped, only the date part governs), and
+marker is dropped, only the date part governs), and hour-only
+AM/PM slash datetimes such as "03/15/2026 10 AM" (the hour is
+rewritten to a minutes-bearing time first, "10:00 AM", so the
+marker strip and the %H:%M formats govern it the same way; a
+suffix before the marker, "10Z AM", is kept with the hour,
+while the marker-before-suffix order, "10 AM Z", reaches the
+rewrite already stripped by the marker-suffix step), and
 AM/PM timezone-suffixed slash datetimes such as
 "03/15/2026 10:30:00 AM Z" or a named RFC 2822 zone such as
 "03/15/2026 10:30:00 AM GMT" (the suffix trailing the marker is
@@ -64,6 +70,13 @@ dot-separated datetimes such as "2026.03.15 10:30:00" (the
 date part governs, the time part is dropped), and
 AM/PM dot-separated datetimes such as "2026.03.15 10:30:00 AM"
 (the marker is dropped, only the date part governs), and
+hour-only AM/PM dot-separated datetimes such as
+"2026.03.15 10 AM" (the hour is rewritten to a minutes-bearing
+time first, "10:00 AM", so the marker strip and the %H:%M
+formats govern it the same way; a suffix before the marker,
+"10Z AM", is kept with the hour, while the marker-before-suffix
+order, "10 AM Z", reaches the rewrite already stripped by the
+marker-suffix step), and
 AM/PM timezone-suffixed dot-separated datetimes such as
 "2026.03.15 10:30:00 AM Z" (the suffix trailing the marker is
 dropped first, then the marker, only the date part governs), and
@@ -1852,6 +1865,45 @@ def read_claims_csv(path):
                     r"((?:AM|PM))\s+(Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                     r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)$",
                     r"\1", slash_date, flags=re.IGNORECASE)
+                # Hour-only AM/PM slash datetime: "03/15/2026 10 AM"
+                # or "15/03/2026 2 PM", the way human-written exports
+                # write a slash datetime with only the hour on a
+                # 12-hour clock — the hour is rewritten to a
+                # minutes-bearing time ("10:00 AM") in the slash
+                # branch, between the marker-suffix strip and the
+                # marker strip, so the marker strip and the %H:%M
+                # formats govern it the same way; only the date part
+                # governs, so the hour itself needs no conversion.
+                # Until now there was no rewrite here, so a two-digit
+                # hour-only form governed only by accident — the
+                # colon-less %H%M formats split "10" into hour 1,
+                # minute 0 — and a one-digit hour ("1 AM") had no
+                # format at all and quarantined, while an impossible
+                # hour ("25 AM") split into hour 2, minute 5 and
+                # governed (verified by probe before the fix: 27 of
+                # 29 valid forms governed, 4 of 6 bad forms
+                # quarantined). The separator before the hour must
+                # be a space or a T, so a minutes component
+                # ("10:30 AM") is never rewritten — the digits
+                # there follow a colon, not a space or T — and a
+                # timezone suffix before the marker ("10Z AM",
+                # "10 +05:30 AM", "10 GMT AM") is kept with the
+                # hour, with its spacing preserved, so the timezone
+                # strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time
+                # ("02/30/2026 10 AM").
+                slash_date = re.sub(
+                    r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                    r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                    r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                    r"\1\2:00\3\4\5\6", slash_date,
+                    flags=re.IGNORECASE)
                 # AM/PM slash datetime: "03/15/2026 10:30:00 AM"
                 # or "15/03/2026 02:30 PM", the way exports write
                 # slash datetimes on a 12-hour clock — the marker
@@ -2265,6 +2317,45 @@ def read_claims_csv(path):
                     r"((?:AM|PM))\s+(Z|[+-](?:0\d|1[0-4]):?[0-5]\d|"
                     r"UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)$",
                     r"\1", dot_date, flags=re.IGNORECASE)
+                # Hour-only AM/PM dot datetime: "2026.03.15 10 AM"
+                # or "03.15.2026 2 PM", the way human-written exports
+                # write a dot datetime with only the hour on a
+                # 12-hour clock — the hour is rewritten to a
+                # minutes-bearing time ("10:00 AM") in the dot
+                # branch, between the marker-suffix strip and the
+                # marker strip, so the marker strip and the %H:%M
+                # formats govern it the same way; only the date part
+                # governs, so the hour itself needs no conversion.
+                # Until now there was no rewrite here, so a two-digit
+                # hour-only form governed only by accident — the
+                # colon-less %H%M formats split "10" into hour 1,
+                # minute 0 — and a one-digit hour ("1 AM") had no
+                # format at all and quarantined, while an impossible
+                # hour ("25 AM") split into hour 2, minute 5 and
+                # governed (verified by probe before the fix: 27 of
+                # 29 valid forms governed, 4 of 6 bad forms
+                # quarantined). The separator before the hour must
+                # be a space or a T, so a minutes component
+                # ("10:30 AM") is never rewritten — the digits
+                # there follow a colon, not a space or T — and a
+                # timezone suffix before the marker ("10Z AM",
+                # "10 +05:30 AM", "10 GMT AM") is kept with the
+                # hour, with its spacing preserved, so the timezone
+                # strip further down still drops it; the
+                # marker-before-suffix order ("10 AM Z") already
+                # reaches here stripped by the step above. A
+                # malformed marker ("10 XM"), an unknown zone
+                # ("10 AM XYZ"), or an impossible hour ("25 AM",
+                # rewritten to "25:00 AM" and then failing %H)
+                # still quarantines normally, as does an impossible
+                # date carrying a valid hour-only time
+                # ("2026.02.30 10 AM").
+                dot_date = re.sub(
+                    r"([ T])(\d{1,2})(\s*)(Z|[+-](?:0\d|1[0-4]):?"
+                    r"[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|"
+                    r"MDT|PST|PDT)?(\s*)(AM|PM)$",
+                    r"\1\2:00\3\4\5\6", dot_date,
+                    flags=re.IGNORECASE)
                 # AM/PM dot datetime: "2026.03.15 10:30:00 AM"
                 # or "2026.03.15 10:30:00.123 AM", the way
                 # exports write dot datetimes on a 12-hour

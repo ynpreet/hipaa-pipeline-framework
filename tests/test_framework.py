@@ -2798,6 +2798,96 @@ class TestCsvIO(unittest.TestCase):
             self.assertEqual(result["reasons"],
                              {QuarantineReason.BAD_DATE: 6})
 
+    def test_read_claims_csv_normalizes_hour_only_ampm_slash_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,03/15/2026 10 AM,120.50\n"
+                            "M-100002,03/15/2026 10AM,200.00\n"
+                            "M-100003,03/15/2026 10 am,310.00\n"
+                            "M-100004,03/15/2026 1 AM,410.00\n"
+                            "M-100005,03/15/2026 10 PM,510.00\n"
+                            "M-100006,03/15/2026 10 AM.,610.00\n"
+                            "M-100007,03/15/2026 10 AM Z,710.00\n"
+                            "M-100008,03/15/2026 10 AM GMT,810.00\n"
+                            "M-100009,03/15/2026 10Z AM,910.00\n"
+                            "M-100010,03/15/2026T10 AM,1010.00\n"
+                            "M-100011,15/03/2026 10 AM,1110.00\n"
+                            "M-100012,\"Sunday, 03/15/2026 10 AM\",1210.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 12)
+            # An hour-only AM/PM slash datetime governs as its date;
+            # the hour is rewritten to a minutes-bearing time first,
+            # so the marker strip and the %H:%M formats govern it
+            # the same way.
+            for row in rows:
+                self.assertEqual(row["service_date"], "2026-03-15")
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 12)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_hour_only_ampm_slash_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,02/30/2026 10 AM,120.50\n"
+                            "M-100002,03/15/2026 25 AM,200.00\n"
+                            "M-100003,03/15/2026 10 XM,310.00\n"
+                            "M-100004,03/15/2026 10 AM XYZ,410.00\n"
+                            "M-100005,03/15/2026 10 AM +99:99,510.00\n"
+                            "M-100006,03/15/2026 25:30:00 AM,610.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 6)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 6)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 6})
+
+    def test_read_claims_csv_normalizes_hour_only_ampm_dot_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026.03.15 10 AM,120.50\n"
+                            "M-100002,2026.03.15 10AM,200.00\n"
+                            "M-100003,2026.03.15 1 AM,310.00\n"
+                            "M-100004,2026.03.15 10 AM.,410.00\n"
+                            "M-100005,2026.03.15 10 AM Z,510.00\n"
+                            "M-100006,2026.03.15 10 AM GMT,610.00\n"
+                            "M-100007,2026.03.15 10Z AM,710.00\n"
+                            "M-100008,2026.03.15T10 AM,810.00\n"
+                            "M-100009,03.15.2026 10 AM,910.00\n"
+                            "M-100010,03.15.26 10 AM,1010.00\n"
+                            "M-100011,\"Sunday, 2026.03.15 10 AM\",1110.00\n"
+                            "M-100012,2026.03.15 10 AM +05:00,1210.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 12)
+            # An hour-only AM/PM dot datetime governs as its date;
+            # the hour is rewritten to a minutes-bearing time first,
+            # so the marker strip and the %H:%M formats govern it
+            # the same way.
+            for row in rows:
+                self.assertEqual(row["service_date"], "2026-03-15")
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 12)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_hour_only_ampm_dot_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026.02.30 10 AM,120.50\n"
+                            "M-100002,2026.03.15 25 AM,200.00\n"
+                            "M-100003,2026.03.15 10 XM,310.00\n"
+                            "M-100004,2026.03.15 10 AM XYZ,410.00\n"
+                            "M-100005,2026.03.15 10 AM +99:99,510.00\n"
+                            "M-100006,2026.03.15 25:30:00 AM,610.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 6)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 6)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 6})
+
     def test_read_claims_csv_normalizes_space_separated_tz_week_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"

@@ -5940,17 +5940,58 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   as well. Candidate next build block, unverified: the MIE 2027
   call for papers (paper deadline still to verify before drafting
   to it — see PROFILE-BUILD-PLAN.md item 2).
-  PUSH PENDING (Dec 4 03:05 run): the push to ynpreet/
-  hipaa-pipeline-framework did NOT land this run — `github
-  push-files` was interrupted by a service restart three times in
-  a row (same 4 files, same message); authenticated list_commits
-  confirms main is still at c1e35285 (the Dec 3 9:05 PM run's
-  commit). All four changed files are verified locally (362 tests
-  passing, demo re-verified). Retry the push next run with the
-  existing paths file
-  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-04-0305-nul.txt
-  before starting any new build block; do not re-implement this
-  block.
+  PUSH LANDED (Dec 4 09:05 run): `github push-files` retried with the
+  same paths file; main now at 4892d3c7e3222cb4da67eb8d56bb700f2253b5e5
+  (verified via authenticated list_commits: message, author, parent
+  c1e35285 all match; unauthenticated blob-SHA check blocked by a
+  shared-IP GitHub API rate limit). The hour-only series is now closed
+  in both ISO week-date year lengths.
+
+- Dec 4, 2026 build block (3:05 PM run):
+  hour-only AM/PM in the slash and dot-separated datetime families
+  (read_claims_csv in hipaa_pipeline_framework/io.py) — the last
+  two families without the hour-only rewrite the ISO, underscore,
+  compact, ordinal, numeric hyphen, and ISO week-date families
+  already carry. A service_date written as a slash or dot datetime
+  with only the hour on a 12-hour clock ("03/15/2026 10 AM",
+  "2026.03.15 10 AM", "03/15/2026 1 AM", "2026.03.15 1 AM",
+  attached-marker "10AM", T-separated "03/15/2026T10 AM",
+  day-first "15/03/2026 10 AM", year-first "2026/03/15 10 AM",
+  two-digit-year "03/15/26 10 AM", weekday-prefixed
+  "Sunday, 03/15/2026 10 AM", trailing-period "10 AM.",
+  marker-before-suffix "10 AM Z"/"10 AM GMT", suffix-before-marker
+  "10Z AM"/"10 GMT AM") now has its hour rewritten to a
+  minutes-bearing time ("10:00 AM") in its own branch, between the
+  marker-suffix strip and the marker strip, so the marker strip and
+  the %H:%M formats govern it the same way; 4 new tests (suite now
+  366, all passing). Probe before the fix: 27 of 29 valid forms
+  governed, 4 of 6 bad forms quarantined — the two-digit-hour forms
+  governed only by accident (the colon-less %H%M formats split "10"
+  into hour 1, minute 0), a one-digit hour ("1 AM") had no format at
+  all and quarantined, and an impossible hour ("25 AM") split into
+  hour 2, minute 5 and governed; after the fix 29 of 29 govern, 6 of
+  6 still quarantine; a broader hour-only check (24 valid forms
+  across marker orders, zone-before-marker forms, one-digit-hour
+  zone forms, weekday-prefixed zone forms, and the %y pivot years
+  99/26) also governs 24 of 24, 9 of 9 bad still quarantine. Demo
+  re-verified same run (10,000 in → 1,589 governed, 8,411
+  quarantined, reasons unchanged; runtime 0.439s; governed,
+  quarantine, and summary.json outputs byte-identical to pre-run
+  outputs; audit.csv 10,001 lines and audit.jsonl 10,000 entries,
+  1,589 governed + 8,411 quarantined, identical modulo timestamps;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on an hour-only slash/dot 2-row CSV: 2 in, 1 governed,
+  1 quarantined — the "03/15/2026 1 AM" row governed as 2026-03-15
+  and the "2026.03.15 25 AM" row quarantined as unparseable_date).
+  README test count corrected 362 → 366; the module docstring
+  documents the hour-only slash and dot-separated forms. Probe saved
+  at ~/workspace/eb1a-open-source/probe-hour-only-slash-dot.py.
+  Next gap: none verified this run — the hour-only series is now
+  closed in every date family that carries AM/PM datetimes. Note:
+  the MIE 2027 full-paper route the Dec 4 09:05 run left as a
+  candidate is now verified CLOSED (full-paper deadline Nov 3, 2026;
+  see PROFILE-BUILD-PLAN.md item 2) — the remaining MIE 2027 vehicle
+  is a 3-page workshop/tutorial proposal by Jan 26, 2027.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
