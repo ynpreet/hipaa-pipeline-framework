@@ -5884,6 +5884,74 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   10:30 AM"; the four-digit-year week-date branch never had an
   hour-only rewrite, unlike the ordinal families).
 
+- Dec 4, 2026 build block (3:05 AM run):
+  hour-only AM/PM in the four-digit-year ISO week-date family
+  (read_claims_csv in hipaa_pipeline_framework/io.py) — closes
+  the gap the Dec 3 9:05 PM run left open. A service_date written as a
+  four-digit-year ISO week-date or week-only datetime with only
+  the hour on a 12-hour clock ("2026-W11-1 10 AM", "2026W111 10 AM",
+  "2026W111T10 AM", "2026-W11 10 AM", "2026-W11-1 10 AM GMT",
+  "2026-W11-1 10Z AM", "2026-W11 10 GMT AM", a weekday-prefixed
+  "Sunday, 2026-W11-7 10 AM", a one-digit hour "2026-W11-1 1 AM",
+  a trailing-period "2026-W11-1 10 AM.") now has its hour
+  rewritten to a minutes-bearing time ("10:00 AM") in the
+  four-digit-year ISO week-date branch, between the marker-suffix
+  strip and the marker strip, so the marker strip and the %H:%M
+  formats govern it the same way; 12 new guard arms (plain and
+  space-T, each in plain, marker-suffix, and suffix-before-marker
+  order, for both the week-date and the week-only shapes). 2 new
+  tests (suite now 362, all passing). Probe before the fix: 2 of
+  11 valid forms governed (only the no-period control and the
+  colon-time "2026-W11-1 10:30 AM"), 6 of 6 bad forms quarantined;
+  after the fix 11 of 11 govern, 6 of 6 still quarantine; a
+  broader hour-only check (20 valid forms across T separators,
+  attached markers, lowercase-w, both marker orders, week-only
+  forms) also governs 20 of 20, 9 of 9 bad still quarantine; a
+  space-T/attached-marker spot check (6 valid forms: "2026-W11-1
+  T10 AM", "2026-W11 T10 AM", "2026-W11-1 10AM", "2026W111 10AM",
+  "2026-W11-1 10 AM GMT.", "2026-W11-1 10AM GMT") governs 6 of 6,
+  and one-digit-hour zone-before-marker forms ("2026-W11-1 1Z AM",
+  "2026-W11-1 1 +05:30 AM"), marker-before-offset forms
+  ("2026-W11-1 10 AM +05:00", "2026-W11-1 10 AM -04:00"), and
+  weekday-prefixed zone forms ("Sunday, 2026-W11-7 10 AM GMT",
+  "Sunday, 2026-W11-7 10Z AM", lowercase-w "2026-w11-1 10 am")
+  all govern as well. Demo re-verified same run
+  (10,000 in → 1,589 governed, 8,411 quarantined, reasons
+  unchanged; runtime 0.399s; governed, quarantine, and
+  summary.json outputs byte-identical to pre-run outputs;
+  audit.csv 10,001 lines and audit.jsonl 10,000 entries, 1,589
+  governed + 8,411 quarantined, identical modulo timestamps;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on an hour-only four-digit-year ISO week-date
+  2-row CSV: 2 in, 1 governed, 1 quarantined — the "2026-W11-1
+  10 AM." row governed as 2026-03-09 and the "2026-W54-1 10 AM"
+  row quarantined as unparseable_date). README test count
+  corrected 360 → 362; the module docstring documents the
+  hour-only four-digit-year ISO week-date forms (the function
+  docstring has no week-date section). Probes saved at
+  ~/workspace/eb1a-open-source/probe-hour-only-4digit-iso-week.py,
+  ~/workspace/eb1a-open-source/probe-hour-only-4digit-iso-week-broad.py,
+  and ~/workspace/eb1a-open-source/probe-hour-only-4digit-iso-week-spacet.py.
+  Next gap: none verified this run — the hour-only series is now
+  closed in both ISO week-date year lengths, and space-T hour-only
+  spot checks in the ordinal and compact/ISO families
+  ("2026068 T10 AM", "2026-068 T10 AM", "26068 T10 AM",
+  "26-068 T10 AM", "20260315 T10 AM", "2026-03-15 T10 AM") govern
+  as well. Candidate next build block, unverified: the MIE 2027
+  call for papers (paper deadline still to verify before drafting
+  to it — see PROFILE-BUILD-PLAN.md item 2).
+  PUSH PENDING (Dec 4 03:05 run): the push to ynpreet/
+  hipaa-pipeline-framework did NOT land this run — `github
+  push-files` was interrupted by a service restart three times in
+  a row (same 4 files, same message); authenticated list_commits
+  confirms main is still at c1e35285 (the Dec 3 9:05 PM run's
+  commit). All four changed files are verified locally (362 tests
+  passing, demo re-verified). Retry the push next run with the
+  existing paths file
+  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-04-0305-nul.txt
+  before starting any new build block; do not re-implement this
+  block.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
