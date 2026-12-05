@@ -262,7 +262,10 @@ the way scheduling exports write dates) or "2026W111" (the compact
 form) or "2026-W11" (the week alone, its Monday) or "2026W11" (the compact
 week-only form, the way some scheduling exports write a bare week) — the ISO week
 and weekday convert to their calendar date (YYYY-MM-DD) and govern
-instead of quarantining as unparseable_date; a week that does not
+instead of quarantining as unparseable_date; a short week such as
+"2026-W1" or "2026W1" (a one-digit week number, the way some exports
+drop the leading zero) governs as the Monday of that week the same way;
+a week that does not
 exist in that year ("2025-W53-1", a 52-week year) or a weekday
 outside 1-7 ("2026-W11-8") is left untouched so the gates
 quarantine it normally, as is a weekday-prefixed week date with a
@@ -326,9 +329,11 @@ does a weekday-prefixed form ("Sunday, 26-W11-1"); the two-digit year follows
 Python's %y pivot (00-68 read as 2000-2068, 69-99 as 1969-1999), so "99-W01-1"
 governs as 1999-01-04 and "69W111" as 1969-03-10, while a week that does not
 exist in that year ("25-W53-1", a 52-week year), a weekday outside 1-7
-("26-W11-8"), a week outside 1-53 ("26-W00", "26-W54"), a short week ("26-W1"),
-or a weekday-prefixed week date with a bogus label ("Funday, 26-W11-1") is left
-untouched so the gates quarantine it normally; two-digit-year week-date
+("26-W11-8"), a week outside 1-53 ("26-W00", "26-W54"), or a
+weekday-prefixed week date with a bogus label ("Funday, 26-W11-1") is left
+untouched so the gates quarantine it normally; a short week ("26-W1" or
+"26W1", a one-digit week number) governs as the Monday of that week the
+same way; two-digit-year week-date
 datetimes ("26-W11-1 10:30:00", the colon form, or the colon-less basic form
 "26W111T103000", the way legacy exports write week-date datetimes with a
 two-digit year) normalize the same way — the time part is dropped and only the
@@ -6919,15 +6924,15 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                                  flags=re.IGNORECASE)
                     or re.fullmatch(r"\d{4}W\d{2}[1-7]\.?", date,
                                     flags=re.IGNORECASE)
-                    or re.fullmatch(r"\d{4}-W\d{2}\.?", date,
+                    or re.fullmatch(r"\d{4}-W\d{1,2}\.?", date,
                                     flags=re.IGNORECASE)
-                    or re.fullmatch(r"\d{4}W\d{2}\.?", date,
+                    or re.fullmatch(r"\d{4}W\d{1,2}\.?", date,
                                     flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|"
                         r"Saturday|Sunday|Mon|Tues|Tue|Wed|Thurs|Thur|"
                         r"Thu|Fri|Sat|Sun)[,\s]+(?:\d{4}-W\d{2}-[1-7]|"
-                        r"\d{4}W\d{2}[1-7]|\d{4}-W\d{2}|\d{4}W\d{2})\.?",
+                        r"\d{4}W\d{2}[1-7]|\d{4}-W\d{1,2}|\d{4}W\d{1,2})\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -7584,10 +7589,17 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                 # reads the same way — the designator matches either
                 # case here — so it governs, while every lowercase-w
                 # bare week date quarantined until now (verified by
-                # probe before the fix).
-                if (re.fullmatch(r"\d{4}-W\d{2}", week_date,
+                # probe before the fix). A short week ("2026-W1" or
+                # "2026W1", a one-digit week number, the way some
+                # exports drop the leading zero) governs as the
+                # Monday of that week the same way — the week is
+                # read as an integer, so the one-digit form needs
+                # no padding, and a week outside 1-53 ("2026-W0",
+                # "2026-W54") still fails fromisocalendar and
+                # quarantines normally.
+                if (re.fullmatch(r"\d{4}-W\d{1,2}", week_date,
                                  flags=re.IGNORECASE)
-                        or re.fullmatch(r"\d{4}W\d{2}", week_date,
+                        or re.fullmatch(r"\d{4}W\d{1,2}", week_date,
                                         flags=re.IGNORECASE)):
                     try:
                         parsed = datetime.fromisocalendar(
@@ -7714,15 +7726,15 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                                  flags=re.IGNORECASE)
                     or re.fullmatch(r"\d{2}W\d{2}[1-7]\.?", date,
                                     flags=re.IGNORECASE)
-                    or re.fullmatch(r"\d{2}-W\d{2}\.?", date,
+                    or re.fullmatch(r"\d{2}-W\d{1,2}\.?", date,
                                     flags=re.IGNORECASE)
-                    or re.fullmatch(r"\d{2}W\d{2}\.?", date,
+                    or re.fullmatch(r"\d{2}W\d{1,2}\.?", date,
                                     flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|"
                         r"Saturday|Sunday|Mon|Tues|Tue|Wed|Thurs|Thur|"
                         r"Thu|Fri|Sat|Sun)[,\s]+(?:\d{2}-W\d{2}-[1-7]|"
-                        r"\d{2}W\d{2}[1-7]|\d{2}-W\d{2}|\d{2}W\d{2})\.?",
+                        r"\d{2}W\d{2}[1-7]|\d{2}-W\d{1,2}|\d{2}W\d{1,2})\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
@@ -8202,9 +8214,13 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                 # weekday outside 1-7 ("26-W11-8") is left untouched
                 # so the gates quarantine it normally, as is a
                 # weekday-prefixed week date with a bogus label
-                # ("Funday, 26-W11-1"), a week outside 1-53
-                # ("26-W00", "26-W54"), or a short week ("26-W1"),
-                # which the guard does not match. fromisocalendar
+                # ("Funday, 26-W11-1") or a week outside 1-53
+                # ("26-W00", "26-W54"). A short week ("26-W1" or
+                # "26W1", a one-digit week number, the way some
+                # exports drop the leading zero) governs as the
+                # Monday of that week the same way — the week is
+                # read as an integer, so the one-digit form needs
+                # no padding. fromisocalendar
                 # raises on a week that does not exist, and the
                 # week-only form has no weekday, so it parses as
                 # the Monday of that week.
@@ -8404,9 +8420,9 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                                      flags=re.IGNORECASE)
                         or re.fullmatch(r"\d{2}W\d{2}[1-7]", week_date,
                                         flags=re.IGNORECASE)
-                        or re.fullmatch(r"\d{2}-W\d{2}", week_date,
+                        or re.fullmatch(r"\d{2}-W\d{1,2}", week_date,
                                         flags=re.IGNORECASE)
-                        or re.fullmatch(r"\d{2}W\d{2}", week_date,
+                        or re.fullmatch(r"\d{2}W\d{1,2}", week_date,
                                         flags=re.IGNORECASE)):
                     # Date-only forms only: a datetime whose time
                     # failed validation above ("26-W11-1 25:60:00")

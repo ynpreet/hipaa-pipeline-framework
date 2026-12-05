@@ -6057,7 +6057,60 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   space-separated, ordinal, and week-only forms were all probed
   and govern; single-digit forms now govern in every year-first
   family (slash, dot, ISO, underscore) and in the month-name
-  family. PUSH: [to be filled after push attempt]
+  family.
+  PUSH LANDED (Dec 4 9:05 PM run): `github push-files` (first
+  attempt, no restart); main now at
+  4485d5d5a5426dcc7158171972072e00641c06d3 (verified via
+  authenticated list_commits: message and author match; all four
+  remote blob SHAs match local `git hash-object` output). Sync
+  record advanced to the new commit (prior entries had stopped at
+  c99aaf98, Dec 1 — the Dec 2–4 pushes were never recorded).
+
+- Dec 5, 2026 build block (3:05 AM run): single-digit week
+  number in bare ISO week-only dates, both year lengths
+  (read_claims_csv in hipaa_pipeline_framework/io.py) — a
+  service_date written as a short week ("2026-W1", "2026W1",
+  "26-W1", "26W1", a one-digit week number, the way some
+  exports drop the leading zero) now governs as the Monday of
+  that week instead of quarantining as unparseable_date, in
+  both spellings, with a lowercase "w" designator ("2026-w1",
+  "26-w1"), a trailing period ("2026-W1.", "26-W1."), and
+  weekday-prefixed ("Sunday, 2026-W1", "Sunday, 26-W1")
+  included; the week is read as an integer, so no padding is
+  needed, and fromisocalendar still rejects a week outside
+  1-53 ("2026-W0", "2026-W54", "26-W0", "26-W54") and a week
+  that does not exist in that year ("2025-W54") so the gates
+  quarantine them normally, as does a bogus weekday label
+  ("Funday, 2026-W1", "Funday, 26-W1"). The code itself had
+  flagged the gap: the two-digit-year branch comment read 'a
+  short week ("26-W1"), which the guard does not match'. 1 new
+  test (suite now 373, all passing); the two existing bad tests
+  that asserted "2026W1" and "26-W1" quarantine were updated
+  (rows now "2026W0" and "26-W0"), and both bad tests gained a
+  "2026-W1-1" / "26-W1-1" row pinning the remaining gap.
+  Probes: ~/workspace/eb1a-open-source/probe-week-and-more-2026-12-05-0305.py
+  (iso-week 7/7 after the fix; the two "of-forms" mismatches are
+  a separate gap, below), probe-single-digit-2-2026-12-05-0305.py
+  (the two "5.03" mismatches are the documented US-first order,
+  not a bug). Demo re-verified same run (10,000 in → 1,589
+  governed, 8,411 quarantined, reasons unchanged; runtime
+  0.393s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines,
+  audit.jsonl 10,000 entries; zero raw member IDs, zero patient
+  names in all outputs; CLI smoke-tested on a 2-row CSV:
+  "2026-W1" governed to 2025-12-29, "2026-W54" quarantined).
+  Next gap: single-digit week with a weekday digit
+  ("2026-W1-1", "26-W1-1") and week-only single-digit-week
+  datetimes ("2026-W1 10:30:00", "26-W1 10:30:00") still
+  quarantine — the guard's weekday and datetime alternatives
+  still require a two-digit week; also "of" month-name forms
+  ("15th of March, 2026", "March 15th of 2026") still
+  quarantine (probed this run, 0/2 govern).
+  PUSH PENDING (Dec 5 3:05 AM run): `github push-files`
+  interrupted by service restarts 3 times; remote main stayed
+  at 4485d5d5 (Dec 4 9:05 PM run). Paths file ready for the
+  next run's retry:
+  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-05-0305-nul.txt.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
