@@ -5992,6 +5992,72 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   candidate is now verified CLOSED (full-paper deadline Nov 3, 2026;
   see PROFILE-BUILD-PLAN.md item 2) — the remaining MIE 2027 vehicle
   is a 3-page workshop/tutorial proposal by Jan 26, 2027.
+  PUSH LANDED (Dec 4 3:05 PM run): `github push-files` (first
+  attempt interrupted by a service restart — verified via
+  list_commits that it had not landed, then retried with the paths
+  file recreated under ~/workspace after /tmp was wiped); main now
+  at 0acfe2c5afec0a3366978a0b853ed5fc064114f6 (verified via
+  authenticated list_commits: message and author match; all four
+  remote blob SHAs match local `git hash-object` output;
+  unauthenticated commit API check blocked by a shared-IP GitHub API
+  rate limit). The hour-only series is now closed in every date
+  family that carries AM/PM datetimes.
+- Dec 4, 2026 build block (9:05 PM run):
+  single-digit month/day in the year-first ISO and underscore date
+  families, plus year-first hyphenated month-name dates
+  (read_claims_csv in hipaa_pipeline_framework/io.py). A
+  service_date written as a year-first underscore date without
+  zero-padding ("2026_3_15", "2026_03_5", "2026_3_5") quarantined
+  until now — the guard arms required two-digit month and day —
+  while the slash and dot year-first families already read them;
+  all 18 year-first guard arms now accept one- or two-digit month
+  and day, so bare and datetime forms (fractional, timezone-
+  suffixed, AM/PM, hour-only, colon-less, trailing-period, and
+  weekday-prefixed) govern; a bare ISO date with a single-digit
+  month or day ("2026-3-15", "2026-03-5") governed until now but
+  with the unpadded string as its service_date, not the canonical
+  "2026-03-15" every other branch produces — a new branch parses
+  and re-formats it, so the governed value is canonical (ISO
+  datetimes already read single-digit components via strptime);
+  and a year-first hyphenated month-name date ("2026-Mar-15",
+  "2026-March-15") quarantined until now — the format list had
+  only day-first and month-first orders — so "%Y-%b-%d" and
+  "%Y-%B-%d" plus their colon, T, space-T, fractional, and
+  colon-less datetime variants were added; 6 new tests (suite now
+  372, all passing). Probe before the fix: year-first underscore
+  single-digit bare and datetime forms quarantined 0 of 6,
+  year-first hyphenated month-name bare and datetime forms
+  quarantined 0 of 4, bare ISO single-digit forms governed 2 of 2
+  but unpadded; after the fix a 15-form probe with correct
+  expected dates passes 15 of 15, and the full positive/negative
+  test rows (11 underscore, 4 bare ISO, 12 year-first month-name
+  valid; 6 + 3 + 6 bad) all behave. Two probe-2 readings were
+  artifacts, checked, not gaps: single-digit slash forms govern
+  to March 5 ("03/5/2026" -> 2026-03-05) and week-only forms
+  govern to Monday ("2026-W11" -> 2026-03-09) — the probe had
+  expected March 15 for both. Demo re-verified same run (10,000
+  in → 1,589 governed, 8,411 quarantined, reasons unchanged;
+  runtime 0.409s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines and
+  audit.jsonl 10,000 entries, 1,589 governed + 8,411 quarantined,
+  identical modulo timestamps; zero raw member IDs, zero patient
+  names in all outputs; CLI smoke-tested on a single-digit /
+  year-first-month-name 2-row CSV: 2 in, 1 governed,
+  1 quarantined — the "2026-3-15" row governed as 2026-03-15 and
+  the "2026-Mar-15 25 AM" row quarantined as unparseable_date).
+  README test count corrected 366 → 372; the module docstring
+  documents the single-digit year-first underscore dates, the
+  single-digit bare ISO dates, and the year-first hyphenated
+  month-name dates. Probes saved at
+  ~/workspace/eb1a-open-source/probe-next-families-2026-12-04-2105.py,
+  probe-next-families-2-2026-12-04-2105.py, and
+  probe-single-digit-2026-12-04-2105.py.
+  Next gap: none verified this run — month-name, RFC 2822, epoch,
+  24-hour slash/dot, fractional-second, numeric-offset,
+  space-separated, ordinal, and week-only forms were all probed
+  and govern; single-digit forms now govern in every year-first
+  family (slash, dot, ISO, underscore) and in the month-name
+  family. PUSH: [to be filled after push attempt]
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)

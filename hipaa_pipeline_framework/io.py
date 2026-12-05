@@ -48,6 +48,12 @@ marker strip and the %H:%M formats govern it the same way; a
 suffix before the marker, "10Z AM", is kept with the hour,
 while the marker-before-suffix order, "10 AM Z", reaches the
 rewrite already stripped by the marker-suffix step), and
+bare ISO dates with a single-digit month or day such as
+"2026-3-15" or "2026-03-5" (the way exports write an ISO date
+without zero-padding) normalize to zero-padded form and govern
+instead of governing with the unpadded string; an impossible
+single-digit date ("2026-2-30") is left untouched so the gates
+quarantine it normally, and
 timezone-suffixed datetimes such as "2026-03-15T09:00:00Z" or
 "2026-03-15 10:30:00+05:30" (a lowercase "t" separator and "z"
 designator, as in "2026-03-15t10:30:00z", read the same way),
@@ -61,6 +67,12 @@ dropped, only the compact date governs), four-digit-year non-year-first compact 
 "03152026" or "15032026" (the year last, with the same US-first order, so only an
 unambiguous day-first date reads day-first), and
 hyphenated month-name dates such as "15-Mar-2026", and
+year-first hyphenated month-name dates such as "2026-Mar-15"
+(the ISO-order form, abbreviated or full month name; datetime,
+fractional, timezone-suffixed, AM/PM, hour-only, colon-less,
+and weekday-prefixed forms included, only the date part
+governs; an impossible year-first date ("2026-Feb-30") is left
+untouched so the gates quarantine it normally), and
 numeric hyphen dates such as "03-15-2026", and
 two-digit-year numeric hyphen dates such as "03-15-26" (a legacy
 export convention; the two-digit year follows Python's %y pivot,
@@ -81,6 +93,12 @@ AM/PM timezone-suffixed dot-separated datetimes such as
 "2026.03.15 10:30:00 AM Z" (the suffix trailing the marker is
 dropped first, then the marker, only the date part governs), and
 underscore-separated dates such as "2026_03_15", and
+single-digit year-first underscore dates such as "2026_3_15"
+or "2026_03_5" (the way exports write a year-first underscore
+date without zero-padding; bare and datetime forms included,
+only the date part governs; an impossible single-digit date
+("2026_2_30") is left untouched so the gates quarantine it
+normally), and
 two-digit-year underscore-separated dates such as "03_15_26"
 (a legacy export convention; the two-digit year follows
 Python's %y pivot, 00-68 read as 2000-2068 and 69-99 as
@@ -2693,17 +2711,28 @@ def read_claims_csv(path):
                     # else: not a real calendar date in dot form:
                     # left untouched, gates quarantine it
             elif isinstance(date, str) and (
-                    re.fullmatch(r"\d{4}_\d{2}_\d{2}\.?", date)
+                    # Single-digit year-first underscore dates:
+                    # "2026_3_15" or "2026_03_5", the way exports
+                    # write a year-first underscore date without
+                    # zero-padding — the month and day in every
+                    # year-first arm below are one or two digits,
+                    # so bare and datetime forms reach the branch
+                    # and strptime reads them unpadded; an
+                    # impossible single-digit date ("2026_2_30")
+                    # still fails every format and quarantines
+                    # normally. The day-first and two-digit-year
+                    # arms already carried \d{1,2} components.
+                    re.fullmatch(r"\d{4}_\d{1,2}_\d{1,2}\.?", date)
                     or re.fullmatch(
                         r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|"
                         r"Saturday|Sunday|Mon|Tues|Tue|Wed|Thurs|Thur|"
-                        r"Thu|Fri|Sat|Sun)[,\s]+\d{4}_\d{2}_\d{2}\.?",
+                        r"Thu|Fri|Sat|Sun)[,\s]+\d{4}_\d{1,2}_\d{1,2}\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2}[ T](?:\d{1,2}:\d{2}"
+                        r"\d{4}_\d{1,2}_\d{1,2}[ T](?:\d{1,2}:\d{2}"
                         r"(?::\d{2}(?:\.\d+)?)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
                         r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
@@ -2712,14 +2741,14 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
+                        r"\d{4}_\d{1,2}_\d{1,2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
                         r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
+                        r"\d{4}_\d{1,2}_\d{1,2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|"
                         r"EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
@@ -2728,7 +2757,7 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
+                        r"\d{4}_\d{1,2}_\d{1,2}[ T](?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?|\d{4}(?:\d{2}(?:\.\d+)?)?)"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)\.?",
@@ -2737,7 +2766,7 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{1,2}:\d{2}"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{1,2}:\d{2}"
                         r"(?::\d{2}(?:\.\d+)?)?"
                         r"(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))?\.?",
                         date, flags=re.IGNORECASE)
@@ -2745,14 +2774,14 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{1,2}:\d{2}(?::\d{2})?"
                         r"(?:\.\d+)?\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{1,2}:\d{2}(?::\d{2})?"
                         r"(?:\.\d+)?\s*(?:AM|PM)\s+"
                         r"(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))\.?",
                         date, flags=re.IGNORECASE)
@@ -2760,7 +2789,7 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{1,2}:\d{2}(?::\d{2})?"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{1,2}:\d{2}(?::\d{2})?"
                         r"(?:\.\d+)?(?:\s*(?:(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT)))"
                         r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
@@ -2768,7 +2797,7 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|"
                         r"UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
@@ -2776,14 +2805,14 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
                         r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
                         r"\s*(?:AM|PM)\s+"
                         r"(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|"
                         r"EST|EDT|CST|CDT|MST|MDT|PST|PDT)\.?",
@@ -2792,7 +2821,7 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{4}(?:\d{2}(?:\.\d+)?)?"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                         r"GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)\.?",
@@ -3009,14 +3038,14 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2}[ T]\d{1,2}\s*(?:AM|PM)"
+                        r"\d{4}_\d{1,2}_\d{1,2}[ T]\d{1,2}\s*(?:AM|PM)"
                         r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2}[ T]\d{1,2}"
+                        r"\d{4}_\d{1,2}_\d{1,2}[ T]\d{1,2}"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
@@ -3024,14 +3053,14 @@ def read_claims_csv(path):
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{1,2}\s*(?:AM|PM)"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{1,2}\s*(?:AM|PM)"
                         r"(?:\s+(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?\.?",
                         date, flags=re.IGNORECASE)
                     or re.fullmatch(
                         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|"
                         r"Friday|Saturday|Sunday|Mon|Tues|Tue|Wed|"
                         r"Thurs|Thur|Thu|Fri|Sat|Sun)[,\s]+)?"
-                        r"\d{4}_\d{2}_\d{2} T\d{1,2}"
+                        r"\d{4}_\d{1,2}_\d{1,2} T\d{1,2}"
                         r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|GMT|UTC|EST|EDT|CST|CDT|MST|MDT|PST|PDT))"
                         r"\s*(?:AM|PM)\.?",
                         date, flags=re.IGNORECASE)
@@ -4226,6 +4255,37 @@ def read_claims_csv(path):
                                 "%d %b %Y", "%d %B %Y",
                                 "%d-%b-%Y", "%b-%d-%Y",
                                 "%d-%B-%Y", "%B-%d-%Y",
+                                "%Y-%b-%d", "%Y-%B-%d",
+                                "%Y-%b-%d %H:%M:%S",
+                                "%Y-%B-%d %H:%M:%S",
+                                "%Y-%b-%d %H:%M",
+                                "%Y-%B-%d %H:%M",
+                                "%Y-%b-%dT%H:%M:%S",
+                                "%Y-%B-%dT%H:%M:%S",
+                                "%Y-%b-%dT%H:%M",
+                                "%Y-%B-%dT%H:%M",
+                                "%Y-%b-%d T%H:%M",
+                                "%Y-%B-%d T%H:%M",
+                                "%Y-%b-%d T%H:%M:%S",
+                                "%Y-%B-%d T%H:%M:%S",
+                                "%Y-%b-%d %H:%M:%S.%f",
+                                "%Y-%B-%d %H:%M:%S.%f",
+                                "%Y-%b-%dT%H:%M:%S.%f",
+                                "%Y-%B-%dT%H:%M:%S.%f",
+                                "%Y-%b-%d T%H:%M:%S.%f",
+                                "%Y-%B-%d T%H:%M:%S.%f",
+                                "%Y-%b-%dT%H%M%S",
+                                "%Y-%B-%dT%H%M%S",
+                                "%Y-%b-%d %H%M%S",
+                                "%Y-%B-%d %H%M%S",
+                                "%Y-%b-%dT%H%M",
+                                "%Y-%B-%dT%H%M",
+                                "%Y-%b-%d %H%M",
+                                "%Y-%B-%d %H%M",
+                                "%Y-%b-%dT%H%M%S.%f",
+                                "%Y-%B-%dT%H%M%S.%f",
+                                "%Y-%b-%d %H%M%S.%f",
+                                "%Y-%B-%d %H%M%S.%f",
                                 "%b %d, %Y %H:%M:%S",
                                 "%B %d, %Y %H:%M:%S",
                                 "%b %d %Y %H:%M:%S",
@@ -9215,6 +9275,31 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                 try:
                     cleaned["service_date"] = datetime.strptime(
                         date[:-1], "%Y-%m-%d").strftime("%Y-%m-%d")
+                except ValueError:
+                    pass
+            elif isinstance(date, str) and re.fullmatch(
+                    r"\d{4}-\d{1,2}-\d{1,2}", date):
+                # Bare ISO date with a single-digit month or day:
+                # "2026-3-15" or "2026-03-5", the way exports
+                # write an ISO date without zero-padding — the
+                # gates read "%Y-%m-%d" leniently, so every such
+                # form governed until now but with the unpadded
+                # string as its service_date ("2026-3-15"), not
+                # the canonical "2026-03-15" every other branch
+                # produces (verified by probe before the fix).
+                # It is parsed and re-formatted here so the
+                # governed value is canonical; a padded bare ISO
+                # date ("2026-03-15") parses to itself, so it
+                # still governs unchanged. Datetime forms never
+                # reach this branch — a space or "T" sends them
+                # to the branch above, whose strptime formats
+                # already read single-digit components — and an
+                # impossible single-digit date ("2026-2-30")
+                # fails the parse and is left untouched so the
+                # gates quarantine it normally.
+                try:
+                    cleaned["service_date"] = datetime.strptime(
+                        date, "%Y-%m-%d").strftime("%Y-%m-%d")
                 except ValueError:
                     pass
             # strftime("%Y") does not zero-pad years below 1000,
