@@ -6106,11 +6106,73 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   still require a two-digit week; also "of" month-name forms
   ("15th of March, 2026", "March 15th of 2026") still
   quarantine (probed this run, 0/2 govern).
-  PUSH PENDING (Dec 5 3:05 AM run): `github push-files`
-  interrupted by service restarts 3 times; remote main stayed
-  at 4485d5d5 (Dec 4 9:05 PM run). Paths file ready for the
-  next run's retry:
-  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-05-0305-nul.txt.
+  PUSH LANDED (Dec 5 9:05 AM run, retry of the 3:05 AM
+  block): `github push-files` (first attempt, no restart);
+  main now at 33f392c413f9c03b85933a0945e74ad036a59af9
+  (verified via authenticated list_commits: head matched the
+  sync record 4485d5d5 before the push; all four remote blob
+  SHAs match local `git hash-object` output). Sync record
+  advanced to the new commit.
+
+- Dec 5, 2026 build block (9:05 AM run): single-digit week
+  with a weekday digit and week-only single-digit-week
+  datetimes, both year lengths (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — the gap the 3:05 AM run
+  left pinned in two bad tests. A short week with a weekday
+  digit ("2026-W1-1", "26-W1-1", lowercase "w" and trailing
+  period and weekday-prefixed forms included) now governs as
+  that weekday instead of quarantining as unparseable_date,
+  and a short week carrying a time ("2026-W1 10:30:00",
+  "2026W1 10:30:00", the colon-less basic forms
+  "2026-W1T103000" / "2026W1T103000", no-seconds,
+  fractional-second, timezone-suffixed, AM/PM, hour-only,
+  lowercase-"w", weekday-prefixed, and trailing-period forms
+  included) governs as its Monday, as do short-week weekday
+  datetimes ("2026-W1-1 10:30:00", "2026-W1-1T103000",
+  "2026-W1-7 10:30:00 AM", hour-only "2026-W1-1 10 AM",
+  weekday-prefixed included), in both year lengths. The fix
+  is guard widening plus designator-based parsing: 54 guard
+  arms widened in each year-length family (26 hyphenated
+  weekday-datetime arms, 26/25 week-only datetime arms, the
+  bare hyphenated weekday arm, and the weekday-prefixed bare
+  arm), the in-branch week_time / week_datetime /
+  week_only_datetime regexes widened the same way, and the
+  week/weekday extraction switched from fixed-position
+  slicing to a "W" designator search — a short week puts a
+  "-" or a "T" where the second week digit used to sit, so
+  position slicing read "1-" or "1T" and int() raised, and
+  the two-digit-year date-only fallback's length check read
+  a seven-character "26-W1-1" weekday as 1 whatever the
+  digit said. strptime's %G-W%V-%u already parsed a
+  one-digit %V, so no format changes were needed. The compact
+  short-week weekday form ("2026W11") is NOT admitted: it is
+  ambiguous with the week-only reading (week 11), which
+  already governs, so it stays read as the week alone. 6 new
+  tests (suite now 379, all passing); the two bad tests that
+  pinned the gap now assert "2026-W1-8" / "26-W1-8"
+  quarantine instead. Probe before the fix: valid short-week
+  weekday forms governed 0 of 5 in each year length,
+  week-only short-week datetimes 0 of 12, short-week weekday
+  datetimes 0 of 5 (bad-form controls already quarantined);
+  after the fix the 62-form probe passes 62 of 62. Demo
+  re-verified same run (10,000 in -> 1,589 governed, 8,411
+  quarantined, reasons unchanged; runtime 0.393s; governed,
+  quarantine, and summary.json outputs byte-identical to
+  pre-run outputs; audit.csv 10,001 lines and audit.jsonl
+  10,000 entries, identical modulo timestamps; zero raw
+  member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a 2-row CSV: "2026-W1-1" governed as
+  2025-12-29 and "2026-W54-1" quarantined as
+  unparseable_date). README test count corrected 373 -> 379;
+  the module docstring documents the short-week weekday
+  dates, the short-week datetimes, and the compact ambiguity.
+  Probes and edit scripts saved at
+  ~/workspace/eb1a-open-source/probe-short-week-weekday-2026-12-05-0905.py,
+  edit-short-week-weekday-2026-12-05-0905.py, and
+  edit-short-week-weekday-tests-2026-12-05-0905.py.
+  Next gap: "of" month-name forms ("15th of March, 2026",
+  "March 15th of 2026") still quarantine (probed Dec 5
+  3:05 AM run, 0/2 govern).
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)

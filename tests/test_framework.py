@@ -2614,7 +2614,7 @@ class TestCsvIO(unittest.TestCase):
                             "M-100004,2026-W54-1,410.00\n"
                             "M-100005,\"Funday, 2026-W11-1\",510.00\n"
                             "M-100006,2026-W11-1 10:30:00+99:99,610.00\n"
-                            "M-100007,2026-W1-1,710.00\n")
+                            "M-100007,2026-W1-8,710.00\n")
             rows = read_claims_csv(path)
             self.assertEqual(len(rows), 7)
             result = run_pipeline(rows)
@@ -3754,6 +3754,159 @@ class TestCsvIO(unittest.TestCase):
             self.assertEqual(result["governed_count"], 12)
             self.assertEqual(result["quarantined_count"], 0)
 
+    def test_read_claims_csv_normalizes_single_digit_week_dates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026-W1-1,120.50\n"
+                            "M-100002,2026-W1-7,200.00\n"
+                            "M-100003,2026-w1-1,310.00\n"
+                            "M-100004,2026-W1-1.,410.00\n"
+                            "M-100005,\"Sunday, 2026-W1-1\",510.00\n"
+                            "M-100006,26-W1-1,610.00\n"
+                            "M-100007,26-W1-7,710.00\n"
+                            "M-100008,26-w1-1,810.00\n"
+                            "M-100009,26-W1-1.,910.00\n"
+                            "M-100010,\"Sunday, 26-W1-1\",1010.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 10)
+            # A short week with a weekday digit governs as that
+            # weekday, in either year length — ISO week 1 of 2026
+            # runs Mon Dec 29, 2025 to Sun Jan 4, 2026. A compact
+            # short-week weekday ("2026W11") stays ambiguous with
+            # the week-only reading (week 11) and is not admitted.
+            self.assertEqual(
+                [row["service_date"] for row in rows],
+                ["2025-12-29", "2026-01-04", "2025-12-29",
+                 "2025-12-29", "2025-12-29", "2025-12-29",
+                 "2026-01-04", "2025-12-29", "2025-12-29",
+                 "2025-12-29"])
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 10)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_single_digit_week_dates_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026-W1-8,120.50\n"
+                            "M-100002,2026-W0-1,200.00\n"
+                            "M-100003,2026-W54-1,310.00\n"
+                            "M-100004,2025-W54-1,410.00\n"
+                            "M-100005,\"Funday, 2026-W1-1\",510.00\n"
+                            "M-100006,26-W1-8,610.00\n"
+                            "M-100007,26-W0-1,710.00\n"
+                            "M-100008,26-W54-1,810.00\n"
+                            "M-100009,25-W54-1,910.00\n"
+                            "M-100010,\"Funday, 26-W1-1\",1010.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 10)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 10)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 10})
+
+    def test_read_claims_csv_normalizes_single_digit_week_only_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026-W1 10:30:00,120.50\n"
+                            "M-100002,2026W1 10:30:00,200.00\n"
+                            "M-100003,2026-W1T103000,310.00\n"
+                            "M-100004,2026W1T103000,410.00\n"
+                            "M-100005,2026-W1 10:30,510.00\n"
+                            "M-100006,2026-W1 10:30:00.123,610.00\n"
+                            "M-100007,2026-W1 10:30:00Z,710.00\n"
+                            "M-100008,2026-W1 10:30:00 AM,810.00\n"
+                            "M-100009,2026-W1 10 AM,910.00\n"
+                            "M-100010,2026-w1 10:30:00,1010.00\n"
+                            "M-100011,\"Sunday, 2026-W1 10:30:00\",1110.00\n"
+                            "M-100012,2026-W1 10:30:00.,1210.00\n"
+                            "M-100013,26-W1 10:30:00,1310.00\n"
+                            "M-100014,26W1 10:30:00,1410.00\n"
+                            "M-100015,26-W1T103000,1510.00\n"
+                            "M-100016,26W1T103000,1610.00\n"
+                            "M-100017,26-W1 10:30,1710.00\n"
+                            "M-100018,26-W1 10:30:00.123,1810.00\n"
+                            "M-100019,26-W1 10:30:00Z,1910.00\n"
+                            "M-100020,26-W1 10:30:00 AM,2010.00\n"
+                            "M-100021,26-W1 10 AM,2110.00\n"
+                            "M-100022,26-w1 10:30:00,2210.00\n"
+                            "M-100023,\"Sunday, 26-W1 10:30:00\",2310.00\n"
+                            "M-100024,26-W1 10:30:00.,2410.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 24)
+            # A short week carrying a time governs as its Monday,
+            # in either year length and either spelling; only the
+            # date part governs, so the time is dropped.
+            self.assertEqual(
+                [row["service_date"] for row in rows],
+                ["2025-12-29"] * 24)
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 24)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_single_digit_week_only_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026-W1 25:60:00,120.50\n"
+                            "M-100002,2026-W0 10:30:00,200.00\n"
+                            "M-100003,2026-W54 10:30:00,310.00\n"
+                            "M-100004,26-W1 25:60:00,410.00\n"
+                            "M-100005,26-W0 10:30:00,510.00\n"
+                            "M-100006,26-W54 10:30:00,610.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 6)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 6)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 6})
+
+    def test_read_claims_csv_normalizes_single_digit_week_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026-W1-1 10:30:00,120.50\n"
+                            "M-100002,2026-W1-1T103000,200.00\n"
+                            "M-100003,2026-W1-7 10:30:00 AM,310.00\n"
+                            "M-100004,2026-W1-1 10 AM,410.00\n"
+                            "M-100005,\"Sunday, 2026-W1-1 10:30:00\",510.00\n"
+                            "M-100006,26-W1-1 10:30:00,610.00\n"
+                            "M-100007,26-W1-1T103000,710.00\n"
+                            "M-100008,26-W1-7 10:30:00 AM,810.00\n"
+                            "M-100009,26-W1-1 10 AM,910.00\n"
+                            "M-100010,\"Sunday, 26-W1-1 10:30:00\",1010.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 10)
+            # A short-week weekday datetime governs as its
+            # calendar date, in either year length; only the date
+            # part governs, so the time is dropped.
+            self.assertEqual(
+                [row["service_date"] for row in rows],
+                ["2025-12-29", "2025-12-29", "2026-01-04",
+                 "2025-12-29", "2025-12-29", "2025-12-29",
+                 "2025-12-29", "2026-01-04", "2025-12-29",
+                 "2025-12-29"])
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 10)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_single_digit_week_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,2026-W1-1 25:60:00,120.50\n"
+                            "M-100002,2026-W1-8 10:30:00,200.00\n"
+                            "M-100003,26-W1-1 25:60:00,310.00\n"
+                            "M-100004,26-W1-8 10:30:00,410.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 4)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 4)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 4})
+
     def test_read_claims_csv_bad_compact_week_only_dates_still_quarantine(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"
@@ -3808,7 +3961,7 @@ class TestCsvIO(unittest.TestCase):
                             "M-100004,26-W54,410.00\n"
                             "M-100005,26-W0,510.00\n"
                             "M-100006,\"Funday, 26-W11-1\",610.00\n"
-                            "M-100007,26-W1-1,710.00\n")
+                            "M-100007,26-W1-8,710.00\n")
             rows = read_claims_csv(path)
             self.assertEqual(len(rows), 7)
             result = run_pipeline(rows)
