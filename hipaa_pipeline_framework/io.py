@@ -8,6 +8,10 @@ around headers and values, headers in any letter case (so
 "$1,200.50", US slash dates such as "03/15/2026",
 year-first slash dates such as "2026/03/15",
 day-first slash dates such as "15/03/2026" (unambiguous only:
+slash dates carrying a month name such as "15/Mar/2026"
+(the slash branch claims only numeric slash dates, so a
+month-name slash date falls through to the month-name
+forms below),
 the US form keeps priority, so a date whose first component
 could be a month still reads as MM/DD/YYYY),
 slash datetimes such as "03/15/2026 10:30:00" (the date part
@@ -72,6 +76,13 @@ year-first hyphenated month-name dates such as "2026-Mar-15"
 fractional, timezone-suffixed, AM/PM, hour-only, colon-less,
 and weekday-prefixed forms included, only the date part
 governs; an impossible year-first date ("2026-Feb-30") is left
+untouched so the gates quarantine it normally), and
+slash-separated month-name dates such as "15/Mar/2026",
+"Mar/15/2026", and year-first "2026/Mar/15" (abbreviated or
+full month name; two-digit-year, datetime, fractional,
+timezone-suffixed, AM/PM, hour-only, colon-less, and
+weekday-prefixed forms included, only the date part governs;
+an impossible slash month-name date ("30/Feb/2026") is left
 untouched so the gates quarantine it normally), and
 numeric hyphen dates such as "03-15-2026", and
 two-digit-year numeric hyphen dates such as "03-15-26" (a legacy
@@ -651,6 +662,9 @@ def read_claims_csv(path):
     unparseable_date; a slash date that is not a real calendar
     date (e.g. "02/30/2026") is left untouched so the gates
     quarantine it normally. The year-first slash form (YYYY/MM/DD,
+    A slash date carrying a month name ("15/Mar/2026")
+    is not claimed by this form — it falls through to
+    the month-name forms below, which govern it.
     another export convention) normalizes the same way, so
     "2026/03/15" also governs; an impossible year-first date
     (e.g. "2026/02/30") is left untouched for the gates.
@@ -1222,6 +1236,22 @@ def read_claims_csv(path):
     an impossible no-seconds AM/PM hyphenated datetime ("Feb-30-2026
     10:30 AM") or a malformed marker ("Mar-15-2026 10:30 XM") is left
     untouched so the gates quarantine it normally. A service_date in numeric hyphen
+    A service_date in slash-separated month-name form ("15/Mar/2026",
+    "Mar/15/2026", or year-first "2026/Mar/15", abbreviated or full
+    month name, the way some exports write month-name dates with
+    slashes instead of hyphens or spaces) normalizes the same way,
+    so it governs; an impossible slash month-name date (e.g.
+    "30/Feb/2026") is left untouched so the gates quarantine it
+    normally. A slash month-name datetime ("15/Mar/2026 10:30:00",
+    fractional, timezone-suffixed, AM/PM, hour-only, colon-less,
+    and weekday-prefixed forms included) normalizes to its date
+    part the same way; a two-digit-year slash month-name date
+    ("15/Mar/26", "Mar/15/26") governs with the same %y pivot,
+    so "15/Mar/99" governs as 1999-03-15; a malformed colon-less
+    slash month-name time ("15/Mar/2026T10300") is dropped by the
+    colon-less guard, so it quarantines instead of governing on
+    strptime leniency, the same strictness as the hyphenated
+    month-name family.
     form ("03-15-2026", the way some exports write the US date
     with hyphens instead of slashes) normalizes the same way,
     with the US form keeping priority: "03-04-2026" reads as
@@ -1842,7 +1872,25 @@ def read_claims_csv(path):
                 cleaned["claim_amount"] = amount.replace(
                     "$", "").replace(",", "").strip()
             date = cleaned.get("service_date")
-            if isinstance(date, str) and "/" in date:
+            if isinstance(date, str) and "/" in date and not any(
+                    month in date.lower() for month in
+                    ("jan", "feb", "mar", "apr", "may", "jun",
+                     "jul", "aug", "sep", "oct", "nov", "dec")):
+                # A slash date carrying a month name
+                # ("15/Mar/2026", "Mar/15/2026",
+                # "2026/Mar/15") is NOT claimed here:
+                # the numeric regexes below would fail
+                # it, and the elif chain would then
+                # never reach the month-name branch, so
+                # every such form quarantined until now
+                # (verified by probe before the fix:
+                # 0 of 26 valid forms governed). The
+                # exclusion uses the same month test as
+                # the month-name dispatch below, so it
+                # is exact — and no numeric slash form
+                # can contain a month trigram (digits,
+                # separators, AM/PM, zones, and weekday
+                # names only), so nothing is lost.
                 # Weekday-prefixed slash form: "Sunday, 03/15/2026"
                 # or "Mon, 15/03/2026" — the weekday label is
                 # dropped (it is not validated against the date)
@@ -3514,6 +3562,10 @@ def read_claims_csv(path):
                 # Month-name form: "Mar 15, 2026" or "15 Mar 2026",
                 # abbreviated or full month name, including the
                 # hyphenated forms "15-Mar-2026" and "Mar-15-2026",
+                # the slash-separated forms "15/Mar/2026",
+                # "Mar/15/2026", and "2026/Mar/15" (the slash
+                # branch above does not claim dates carrying
+                # a month name, so they reach this branch),
                 # the no-comma month-first form "March 15 2026",
                 # and the day-of form "15th of March 2026" (the
                 # day-first forms governed until now while the
@@ -4247,6 +4299,10 @@ def read_claims_csv(path):
                 # or no-comma month-first date, where the arm
                 # is anchored to the month name so the year
                 # cannot be mistaken for the time itself.
+                # The two-digit-year arms have slash twins, so a
+                # space-separated colon-less time after a
+                # two-digit-year slash month-name date is checked
+                # the same way.
                 for candidate in list(candidates):
                     time_match = re.search(
                         r"T(\d+)(?:\.(\d+))?$", candidate)
@@ -4280,6 +4336,18 @@ def read_claims_csv(path):
                             r"Sep|Oct|Nov|Dec)[a-z]*-\d{1,2}-\d{2} "
                             r"(\d+)(?:\.(\d+))?$", candidate,
                             flags=re.IGNORECASE)
+                    if time_match is None:
+                        time_match = re.search(
+                            r"\d{1,2}/(?:Jan|Feb|Mar|Apr|May|Jun|"
+                            r"Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/\d{2} "
+                            r"(\d+)(?:\.(\d+))?$", candidate,
+                            flags=re.IGNORECASE)
+                    if time_match is None:
+                        time_match = re.search(
+                            r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|"
+                            r"Sep|Oct|Nov|Dec)[a-z]*/\d{1,2}/\d{2} "
+                            r"(\d+)(?:\.(\d+))?$", candidate,
+                            flags=re.IGNORECASE)
                     if time_match is not None:
                         digits, frac = time_match.groups()
                         if not ((len(digits) == 6
@@ -4295,36 +4363,69 @@ def read_claims_csv(path):
                                 "%d-%b-%Y", "%b-%d-%Y",
                                 "%d-%B-%Y", "%B-%d-%Y",
                                 "%Y-%b-%d", "%Y-%B-%d",
+                                "%d/%b/%Y", "%b/%d/%Y",
+                                "%d/%B/%Y", "%B/%d/%Y",
+                                "%Y/%b/%d", "%Y/%B/%d",
                                 "%Y-%b-%d %H:%M:%S",
                                 "%Y-%B-%d %H:%M:%S",
+                                "%Y/%b/%d %H:%M:%S",
+                                "%Y/%B/%d %H:%M:%S",
                                 "%Y-%b-%d %H:%M",
                                 "%Y-%B-%d %H:%M",
+                                "%Y/%b/%d %H:%M",
+                                "%Y/%B/%d %H:%M",
                                 "%Y-%b-%dT%H:%M:%S",
                                 "%Y-%B-%dT%H:%M:%S",
+                                "%Y/%b/%dT%H:%M:%S",
+                                "%Y/%B/%dT%H:%M:%S",
                                 "%Y-%b-%dT%H:%M",
                                 "%Y-%B-%dT%H:%M",
+                                "%Y/%b/%dT%H:%M",
+                                "%Y/%B/%dT%H:%M",
                                 "%Y-%b-%d T%H:%M",
                                 "%Y-%B-%d T%H:%M",
+                                "%Y/%b/%d T%H:%M",
+                                "%Y/%B/%d T%H:%M",
                                 "%Y-%b-%d T%H:%M:%S",
                                 "%Y-%B-%d T%H:%M:%S",
+                                "%Y/%b/%d T%H:%M:%S",
+                                "%Y/%B/%d T%H:%M:%S",
                                 "%Y-%b-%d %H:%M:%S.%f",
                                 "%Y-%B-%d %H:%M:%S.%f",
+                                "%Y/%b/%d %H:%M:%S.%f",
+                                "%Y/%B/%d %H:%M:%S.%f",
                                 "%Y-%b-%dT%H:%M:%S.%f",
                                 "%Y-%B-%dT%H:%M:%S.%f",
+                                "%Y/%b/%dT%H:%M:%S.%f",
+                                "%Y/%B/%dT%H:%M:%S.%f",
                                 "%Y-%b-%d T%H:%M:%S.%f",
                                 "%Y-%B-%d T%H:%M:%S.%f",
+                                "%Y/%b/%d T%H:%M:%S.%f",
+                                "%Y/%B/%d T%H:%M:%S.%f",
                                 "%Y-%b-%dT%H%M%S",
                                 "%Y-%B-%dT%H%M%S",
+                                "%Y/%b/%dT%H%M%S",
+                                "%Y/%B/%dT%H%M%S",
                                 "%Y-%b-%d %H%M%S",
                                 "%Y-%B-%d %H%M%S",
+                                "%Y/%b/%d %H%M%S",
+                                "%Y/%B/%d %H%M%S",
                                 "%Y-%b-%dT%H%M",
                                 "%Y-%B-%dT%H%M",
+                                "%Y/%b/%dT%H%M",
+                                "%Y/%B/%dT%H%M",
                                 "%Y-%b-%d %H%M",
                                 "%Y-%B-%d %H%M",
+                                "%Y/%b/%d %H%M",
+                                "%Y/%B/%d %H%M",
                                 "%Y-%b-%dT%H%M%S.%f",
                                 "%Y-%B-%dT%H%M%S.%f",
+                                "%Y/%b/%dT%H%M%S.%f",
+                                "%Y/%B/%dT%H%M%S.%f",
                                 "%Y-%b-%d %H%M%S.%f",
                                 "%Y-%B-%d %H%M%S.%f",
+                                "%Y/%b/%d %H%M%S.%f",
+                                "%Y/%B/%d %H%M%S.%f",
                                 "%b %d, %Y %H:%M:%S",
                                 "%B %d, %Y %H:%M:%S",
                                 "%b %d %Y %H:%M:%S",
@@ -4371,30 +4472,58 @@ def read_claims_csv(path):
                                 "%b-%d-%Y %H:%M:%S",
                                 "%d-%B-%Y %H:%M:%S",
                                 "%B-%d-%Y %H:%M:%S",
+                                "%d/%b/%Y %H:%M:%S",
+                                "%b/%d/%Y %H:%M:%S",
+                                "%d/%B/%Y %H:%M:%S",
+                                "%B/%d/%Y %H:%M:%S",
                                 "%d-%b-%Y %H:%M",
                                 "%b-%d-%Y %H:%M",
                                 "%d-%B-%Y %H:%M",
                                 "%B-%d-%Y %H:%M",
+                                "%d/%b/%Y %H:%M",
+                                "%b/%d/%Y %H:%M",
+                                "%d/%B/%Y %H:%M",
+                                "%B/%d/%Y %H:%M",
                                 "%d-%b-%YT%H:%M:%S",
                                 "%b-%d-%YT%H:%M:%S",
                                 "%d-%B-%YT%H:%M:%S",
                                 "%B-%d-%YT%H:%M:%S",
+                                "%d/%b/%YT%H:%M:%S",
+                                "%b/%d/%YT%H:%M:%S",
+                                "%d/%B/%YT%H:%M:%S",
+                                "%B/%d/%YT%H:%M:%S",
                                 "%d-%b-%YT%H:%M",
                                 "%b-%d-%YT%H:%M",
                                 "%d-%B-%YT%H:%M",
                                 "%B-%d-%YT%H:%M",
+                                "%d/%b/%YT%H:%M",
+                                "%b/%d/%YT%H:%M",
+                                "%d/%B/%YT%H:%M",
+                                "%B/%d/%YT%H:%M",
                                 "%d-%b-%Y T%H:%M",
                                 "%b-%d-%Y T%H:%M",
                                 "%d-%B-%Y T%H:%M",
                                 "%B-%d-%Y T%H:%M",
+                                "%d/%b/%Y T%H:%M",
+                                "%b/%d/%Y T%H:%M",
+                                "%d/%B/%Y T%H:%M",
+                                "%B/%d/%Y T%H:%M",
                                 "%d-%b-%Y T%H:%M:%S",
                                 "%b-%d-%Y T%H:%M:%S",
                                 "%d-%B-%Y T%H:%M:%S",
                                 "%B-%d-%Y T%H:%M:%S",
+                                "%d/%b/%Y T%H:%M:%S",
+                                "%b/%d/%Y T%H:%M:%S",
+                                "%d/%B/%Y T%H:%M:%S",
+                                "%B/%d/%Y T%H:%M:%S",
                                 "%d-%b-%Y T%H:%M:%S.%f",
                                 "%b-%d-%Y T%H:%M:%S.%f",
                                 "%d-%B-%Y T%H:%M:%S.%f",
                                 "%B-%d-%Y T%H:%M:%S.%f",
+                                "%d/%b/%Y T%H:%M:%S.%f",
+                                "%b/%d/%Y T%H:%M:%S.%f",
+                                "%d/%B/%Y T%H:%M:%S.%f",
+                                "%B/%d/%Y T%H:%M:%S.%f",
                                 "%b %d, %Y %H:%M:%S.%f",
                                 "%B %d, %Y %H:%M:%S.%f",
                                 "%b %d %Y %H:%M:%S.%f",
@@ -4411,15 +4540,25 @@ def read_claims_csv(path):
                                 "%b-%d-%Y %H:%M:%S.%f",
                                 "%d-%B-%Y %H:%M:%S.%f",
                                 "%B-%d-%Y %H:%M:%S.%f",
+                                "%d/%b/%Y %H:%M:%S.%f",
+                                "%b/%d/%Y %H:%M:%S.%f",
+                                "%d/%B/%Y %H:%M:%S.%f",
+                                "%B/%d/%Y %H:%M:%S.%f",
                                 "%d-%b-%YT%H:%M:%S.%f",
                                 "%b-%d-%YT%H:%M:%S.%f",
                                 "%d-%B-%YT%H:%M:%S.%f",
                                 "%B-%d-%YT%H:%M:%S.%f",
+                                "%d/%b/%YT%H:%M:%S.%f",
+                                "%b/%d/%YT%H:%M:%S.%f",
+                                "%d/%B/%YT%H:%M:%S.%f",
+                                "%B/%d/%YT%H:%M:%S.%f",
                                 "%b %d, %y", "%B %d, %y",
                                 "%b %d %y", "%B %d %y",
                                 "%d %b %y", "%d %B %y",
                                 "%d-%b-%y", "%b-%d-%y",
                                 "%d-%B-%y", "%B-%d-%y",
+                                "%d/%b/%y", "%b/%d/%y",
+                                "%d/%B/%y", "%B/%d/%y",
                                 "%b %d, %y %H:%M:%S",
                                 "%B %d, %y %H:%M:%S",
                                 "%b %d %y %H:%M:%S",
@@ -4466,30 +4605,58 @@ def read_claims_csv(path):
                                 "%b-%d-%y %H:%M:%S",
                                 "%d-%B-%y %H:%M:%S",
                                 "%B-%d-%y %H:%M:%S",
+                                "%d/%b/%y %H:%M:%S",
+                                "%b/%d/%y %H:%M:%S",
+                                "%d/%B/%y %H:%M:%S",
+                                "%B/%d/%y %H:%M:%S",
                                 "%d-%b-%y %H:%M",
                                 "%b-%d-%y %H:%M",
                                 "%d-%B-%y %H:%M",
                                 "%B-%d-%y %H:%M",
+                                "%d/%b/%y %H:%M",
+                                "%b/%d/%y %H:%M",
+                                "%d/%B/%y %H:%M",
+                                "%B/%d/%y %H:%M",
                                 "%d-%b-%yT%H:%M:%S",
                                 "%b-%d-%yT%H:%M:%S",
                                 "%d-%B-%yT%H:%M:%S",
                                 "%B-%d-%yT%H:%M:%S",
+                                "%d/%b/%yT%H:%M:%S",
+                                "%b/%d/%yT%H:%M:%S",
+                                "%d/%B/%yT%H:%M:%S",
+                                "%B/%d/%yT%H:%M:%S",
                                 "%d-%b-%yT%H:%M",
                                 "%b-%d-%yT%H:%M",
                                 "%d-%B-%yT%H:%M",
                                 "%B-%d-%yT%H:%M",
+                                "%d/%b/%yT%H:%M",
+                                "%b/%d/%yT%H:%M",
+                                "%d/%B/%yT%H:%M",
+                                "%B/%d/%yT%H:%M",
                                 "%d-%b-%y T%H:%M",
                                 "%b-%d-%y T%H:%M",
                                 "%d-%B-%y T%H:%M",
                                 "%B-%d-%y T%H:%M",
+                                "%d/%b/%y T%H:%M",
+                                "%b/%d/%y T%H:%M",
+                                "%d/%B/%y T%H:%M",
+                                "%B/%d/%y T%H:%M",
                                 "%d-%b-%y T%H:%M:%S",
                                 "%b-%d-%y T%H:%M:%S",
                                 "%d-%B-%y T%H:%M:%S",
                                 "%B-%d-%y T%H:%M:%S",
+                                "%d/%b/%y T%H:%M:%S",
+                                "%b/%d/%y T%H:%M:%S",
+                                "%d/%B/%y T%H:%M:%S",
+                                "%B/%d/%y T%H:%M:%S",
                                 "%d-%b-%y T%H:%M:%S.%f",
                                 "%b-%d-%y T%H:%M:%S.%f",
                                 "%d-%B-%y T%H:%M:%S.%f",
                                 "%B-%d-%y T%H:%M:%S.%f",
+                                "%d/%b/%y T%H:%M:%S.%f",
+                                "%b/%d/%y T%H:%M:%S.%f",
+                                "%d/%B/%y T%H:%M:%S.%f",
+                                "%B/%d/%y T%H:%M:%S.%f",
                                 "%b %d, %y %H:%M:%S.%f",
                                 "%B %d, %y %H:%M:%S.%f",
                                 "%b %d %y %H:%M:%S.%f",
@@ -4506,10 +4673,18 @@ def read_claims_csv(path):
                                 "%b-%d-%y %H:%M:%S.%f",
                                 "%d-%B-%y %H:%M:%S.%f",
                                 "%B-%d-%y %H:%M:%S.%f",
+                                "%d/%b/%y %H:%M:%S.%f",
+                                "%b/%d/%y %H:%M:%S.%f",
+                                "%d/%B/%y %H:%M:%S.%f",
+                                "%B/%d/%y %H:%M:%S.%f",
                                 "%d-%b-%yT%H:%M:%S.%f",
                                 "%b-%d-%yT%H:%M:%S.%f",
                                 "%d-%B-%yT%H:%M:%S.%f",
                                 "%B-%d-%yT%H:%M:%S.%f",
+                                "%d/%b/%yT%H:%M:%S.%f",
+                                "%b/%d/%yT%H:%M:%S.%f",
+                                "%d/%B/%yT%H:%M:%S.%f",
+                                "%B/%d/%yT%H:%M:%S.%f",
                                 "%b %d, %YT%H%M%S",
                                 "%B %d, %YT%H%M%S",
                                 "%b %d %YT%H%M%S",
@@ -4526,10 +4701,18 @@ def read_claims_csv(path):
                                 "%b-%d-%YT%H%M%S",
                                 "%d-%B-%YT%H%M%S",
                                 "%B-%d-%YT%H%M%S",
+                                "%d/%b/%YT%H%M%S",
+                                "%b/%d/%YT%H%M%S",
+                                "%d/%B/%YT%H%M%S",
+                                "%B/%d/%YT%H%M%S",
                                 "%d-%b-%Y %H%M%S",
                                 "%b-%d-%Y %H%M%S",
                                 "%d-%B-%Y %H%M%S",
                                 "%B-%d-%Y %H%M%S",
+                                "%d/%b/%Y %H%M%S",
+                                "%b/%d/%Y %H%M%S",
+                                "%d/%B/%Y %H%M%S",
+                                "%B/%d/%Y %H%M%S",
                                 "%b %d, %YT%H%M",
                                 "%B %d, %YT%H%M",
                                 "%b %d %YT%H%M",
@@ -4546,10 +4729,18 @@ def read_claims_csv(path):
                                 "%b-%d-%YT%H%M",
                                 "%d-%B-%YT%H%M",
                                 "%B-%d-%YT%H%M",
+                                "%d/%b/%YT%H%M",
+                                "%b/%d/%YT%H%M",
+                                "%d/%B/%YT%H%M",
+                                "%B/%d/%YT%H%M",
                                 "%d-%b-%Y %H%M",
                                 "%b-%d-%Y %H%M",
                                 "%d-%B-%Y %H%M",
                                 "%B-%d-%Y %H%M",
+                                "%d/%b/%Y %H%M",
+                                "%b/%d/%Y %H%M",
+                                "%d/%B/%Y %H%M",
+                                "%B/%d/%Y %H%M",
                                 "%b %d, %YT%H%M%S.%f",
                                 "%B %d, %YT%H%M%S.%f",
                                 "%b %d %YT%H%M%S.%f",
@@ -4566,22 +4757,42 @@ def read_claims_csv(path):
                                 "%b-%d-%YT%H%M%S.%f",
                                 "%d-%B-%YT%H%M%S.%f",
                                 "%B-%d-%YT%H%M%S.%f",
+                                "%d/%b/%YT%H%M%S.%f",
+                                "%b/%d/%YT%H%M%S.%f",
+                                "%d/%B/%YT%H%M%S.%f",
+                                "%B/%d/%YT%H%M%S.%f",
                                 "%d-%b-%Y %H%M%S.%f",
                                 "%b-%d-%Y %H%M%S.%f",
                                 "%d-%B-%Y %H%M%S.%f",
                                 "%B-%d-%Y %H%M%S.%f",
+                                "%d/%b/%Y %H%M%S.%f",
+                                "%b/%d/%Y %H%M%S.%f",
+                                "%d/%B/%Y %H%M%S.%f",
+                                "%B/%d/%Y %H%M%S.%f",
                                 "%d-%b-%Y T%H%M%S",
                                 "%b-%d-%Y T%H%M%S",
                                 "%d-%B-%Y T%H%M%S",
                                 "%B-%d-%Y T%H%M%S",
+                                "%d/%b/%Y T%H%M%S",
+                                "%b/%d/%Y T%H%M%S",
+                                "%d/%B/%Y T%H%M%S",
+                                "%B/%d/%Y T%H%M%S",
                                 "%d-%b-%Y T%H%M",
                                 "%b-%d-%Y T%H%M",
                                 "%d-%B-%Y T%H%M",
                                 "%B-%d-%Y T%H%M",
+                                "%d/%b/%Y T%H%M",
+                                "%b/%d/%Y T%H%M",
+                                "%d/%B/%Y T%H%M",
+                                "%B/%d/%Y T%H%M",
                                 "%d-%b-%Y T%H%M%S.%f",
                                 "%b-%d-%Y T%H%M%S.%f",
                                 "%d-%B-%Y T%H%M%S.%f",
                                 "%B-%d-%Y T%H%M%S.%f",
+                                "%d/%b/%Y T%H%M%S.%f",
+                                "%b/%d/%Y T%H%M%S.%f",
+                                "%d/%B/%Y T%H%M%S.%f",
+                                "%B/%d/%Y T%H%M%S.%f",
                                 "%b %d, %Y T%H%M%S",
                                 "%B %d, %Y T%H%M%S",
                                 "%b %d %Y T%H%M%S",
@@ -4616,10 +4827,18 @@ def read_claims_csv(path):
                                 "%b-%d-%yT%H%M%S",
                                 "%d-%B-%yT%H%M%S",
                                 "%B-%d-%yT%H%M%S",
+                                "%d/%b/%yT%H%M%S",
+                                "%b/%d/%yT%H%M%S",
+                                "%d/%B/%yT%H%M%S",
+                                "%B/%d/%yT%H%M%S",
                                 "%d-%b-%y %H%M%S",
                                 "%b-%d-%y %H%M%S",
                                 "%d-%B-%y %H%M%S",
                                 "%B-%d-%y %H%M%S",
+                                "%d/%b/%y %H%M%S",
+                                "%b/%d/%y %H%M%S",
+                                "%d/%B/%y %H%M%S",
+                                "%B/%d/%y %H%M%S",
                                 "%b %d, %yT%H%M",
                                 "%B %d, %yT%H%M",
                                 "%b %d %yT%H%M",
@@ -4636,10 +4855,18 @@ def read_claims_csv(path):
                                 "%b-%d-%yT%H%M",
                                 "%d-%B-%yT%H%M",
                                 "%B-%d-%yT%H%M",
+                                "%d/%b/%yT%H%M",
+                                "%b/%d/%yT%H%M",
+                                "%d/%B/%yT%H%M",
+                                "%B/%d/%yT%H%M",
                                 "%d-%b-%y %H%M",
                                 "%b-%d-%y %H%M",
                                 "%d-%B-%y %H%M",
                                 "%B-%d-%y %H%M",
+                                "%d/%b/%y %H%M",
+                                "%b/%d/%y %H%M",
+                                "%d/%B/%y %H%M",
+                                "%B/%d/%y %H%M",
                                 "%b %d, %yT%H%M%S.%f",
                                 "%B %d, %yT%H%M%S.%f",
                                 "%b %d %yT%H%M%S.%f",
@@ -4656,22 +4883,42 @@ def read_claims_csv(path):
                                 "%b-%d-%yT%H%M%S.%f",
                                 "%d-%B-%yT%H%M%S.%f",
                                 "%B-%d-%yT%H%M%S.%f",
+                                "%d/%b/%yT%H%M%S.%f",
+                                "%b/%d/%yT%H%M%S.%f",
+                                "%d/%B/%yT%H%M%S.%f",
+                                "%B/%d/%yT%H%M%S.%f",
                                 "%d-%b-%y %H%M%S.%f",
                                 "%b-%d-%y %H%M%S.%f",
                                 "%d-%B-%y %H%M%S.%f",
                                 "%B-%d-%y %H%M%S.%f",
+                                "%d/%b/%y %H%M%S.%f",
+                                "%b/%d/%y %H%M%S.%f",
+                                "%d/%B/%y %H%M%S.%f",
+                                "%B/%d/%y %H%M%S.%f",
                                 "%d-%b-%y T%H%M%S",
                                 "%b-%d-%y T%H%M%S",
                                 "%d-%B-%y T%H%M%S",
                                 "%B-%d-%y T%H%M%S",
+                                "%d/%b/%y T%H%M%S",
+                                "%b/%d/%y T%H%M%S",
+                                "%d/%B/%y T%H%M%S",
+                                "%B/%d/%y T%H%M%S",
                                 "%d-%b-%y T%H%M",
                                 "%b-%d-%y T%H%M",
                                 "%d-%B-%y T%H%M",
                                 "%B-%d-%y T%H%M",
+                                "%d/%b/%y T%H%M",
+                                "%b/%d/%y T%H%M",
+                                "%d/%B/%y T%H%M",
+                                "%B/%d/%y T%H%M",
                                 "%d-%b-%y T%H%M%S.%f",
                                 "%b-%d-%y T%H%M%S.%f",
                                 "%d-%B-%y T%H%M%S.%f",
                                 "%B-%d-%y T%H%M%S.%f",
+                                "%d/%b/%y T%H%M%S.%f",
+                                "%b/%d/%y T%H%M%S.%f",
+                                "%d/%B/%y T%H%M%S.%f",
+                                "%B/%d/%y T%H%M%S.%f",
                                 "%b %d, %y T%H%M%S",
                                 "%B %d, %y T%H%M%S",
                                 "%b %d %y T%H%M%S",

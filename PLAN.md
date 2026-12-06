@@ -6226,9 +6226,75 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   fix-of-forms-comma-tests-quoting-2026-12-05-1505.py.
   Next gap: none pinned — the 'of' family is now closed; the
   next run probes a fresh date family.
-  PUSH PENDING (Dec 5 3:05 PM run): `github push-files` with
+  PUSH LANDED (Dec 5 3:05 PM run): `github push-files` (second
+  attempt — the first was interrupted by a service restart and
+  did not apply; remote head was still 79d48855 when checked via
+  the public API before the retry); main now at
+  cc1092cb76ce83954900d73ca7f4258d9d24e0e3 (verified via the
+  public API tree: all four remote blob SHAs match local
+  `git hash-object` output). Sync record advanced to the new
+  commit.
+
+- Dec 5, 2026 build block (9:05 PM run): slash-separated month-name
+  dates, both year lengths (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — the gap the Dec 5 3:05 PM run
+  left unpinned ("next run probes a fresh date family"). A slash
+  month-name date ("15/Mar/2026", "Mar/15/2026", year-first
+  "2026/Mar/15", abbreviated or full month name, two-digit-year
+  "15/Mar/26" / "Mar/15/26", lowercase, "Sept" spelling,
+  single-digit day, ordinal "15th/Mar/2026", and "Mar." period
+  forms included) now governs instead of quarantining as
+  unparseable_date, as do its datetimes ("15/Mar/2026 10:30:00",
+  fractional-second timezone-suffixed, AM/PM, hour-only AM/PM,
+  T-separated, space-T, colon-less "15/Mar/2026T103000" and
+  "15/Mar/2026 103000", weekday-prefixed, and trailing-period
+  forms included). The fix is two parts: new strptime formats for
+  the slash orders (mirroring the hyphenated month-name groups,
+  bare and datetime, both year lengths), and a dispatch fix — the
+  slash branch claimed every date containing "/" and its numeric
+  regexes failed month-name forms, so the elif chain never reached
+  the month-name branch; the branch now excludes dates carrying a
+  month name, using the same trigram test as the month-name
+  dispatch, so the exclusion is exact (no numeric slash form can
+  contain a month trigram). Two new colon-less-guard arms cover
+  space-separated colon-less times after two-digit-year slash
+  month-name dates, mirroring the existing day-first and
+  month-first arms. Bad forms still quarantine: impossible dates
+  ("30/Feb/2026"), bogus months ("15/Foo/2026"), bad times,
+  bogus weekday labels, unknown zones, a seven-digit colon-less
+  time, a five-digit T-separated time, a four-digit time with a
+  fraction, and a five-digit space-separated time after a
+  two-digit-year date. 2 new tests (suite now 383, all passing).
+  Probe before the fix: slash bare 0 of 16, slash datetimes 0 of
+  10 (bad forms already quarantined 9 of 9); after the fix the
+  26-form probe passes 26 of 26 and the 40-form verification
+  probe passes 40 of 40. Two probe lessons from this run: a
+  five-digit space-separated colon-less time quarantines via
+  strptime itself (%H%M%S needs exactly six digits), in the
+  hyphen family too, so the year-first slash form matches it;
+  and a six-digit time with a fraction governs in both families.
+  Demo re-verified same run (10,000 in -> 1,589 governed, 8,411
+  quarantined, reasons unchanged; runtime 0.397s; governed,
+  quarantine, and summary.json outputs byte-identical to pre-run
+  outputs; audit.csv 10,001 lines and audit.jsonl 10,000 entries;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a 3-row CSV: "15/Mar/2026" and "Mar/15/2026"
+  governed to 2026-03-15, "30/Feb/2026" quarantined). README test
+  count corrected 381 -> 383; the module and function docstrings
+  document the slash month-name forms and the dispatch rule.
+  Probe and edit scripts saved at
+  ~/workspace/eb1a-open-source/probe-fresh-families-2026-12-05-2105.py,
+  probe-slash-verify-2026-12-05-2105.py,
+  edit-slash-month-name-2026-12-05-2105.py,
+  edit-slash-dispatch-2026-12-05-2105.py, and
+  edit-slash-month-name-tests-2026-12-05-2105.py.
+  Next gap: dot-separated month-name dates (day-first and
+  year-first still quarantine; month-first "Mar.15.2026" already
+  governs via the missing-space rewrite) and underscore-separated
+  month-name dates (0 of 10) — the next run probes one of those.
+  PUSH PENDING (Dec 5 9:05 PM run): `github push-files` with
   paths file
-  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-05-1505-nul.txt.
+  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-05-2105-nul.txt.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
