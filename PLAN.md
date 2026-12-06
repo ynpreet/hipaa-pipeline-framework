@@ -6174,6 +6174,62 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   "March 15th of 2026") still quarantine (probed Dec 5
   3:05 AM run, 0/2 govern).
 
+- Dec 5, 2026 build block (3:05 PM run): 'of' month-name forms
+  with a comma after the month and month-first 'of' forms, both
+  year lengths (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — the gap the Dec 5 9:05 AM run
+  left pinned. A day-first 'of' date with a comma after the month
+  ("15th of March, 2026", "15 of March, 2026", abbreviated
+  "15th of Mar, 2026", leading-"the", two-digit-year "15th of
+  March, 26", lowercase "15th of march, 2026", full "15th of
+  September, 2026", "Sept" spelling, single-digit day, and
+  weekday-prefixed forms included) now governs instead of
+  quarantining as unparseable_date, and a month-first 'of' date
+  ("March 15th of 2026", "Mar 15 of 2026", two-digit-year
+  "March 15 of 26", lowercase, single-digit day, and
+  weekday-prefixed forms included) governs as a no-comma
+  month-first date, as do their datetimes ("15th of March,
+  2026 10:30:00", fractional-second timezone-suffixed, AM/PM,
+  T-separated, colon-less "15th of March, 2026T103000" and
+  "March 15th of 2026 1030", weekday-prefixed, and trailing-period
+  forms included). The fix is candidate-rewrite only: the day-first
+  of-strip regex now consumes the full month name plus an optional
+  trailing comma (the old strip matched only the three-letter
+  prefix and left the comma behind, so "15 March, 2026" matched
+  no format — there is no "%d %B, %Y"), and a new rewrite drops
+  the "of" before a numeric year in month-first form. Only a real
+  month name after "of" is rewritten, and only a numeric year
+  after "of" in month-first form, so "15th of Foo, 2026" and
+  "March 15th of Foo" are left untouched and the gates quarantine
+  them normally, as are impossible dates ("30th of February,
+  2026", "March 32nd of 2026"), bad times, bogus weekday labels,
+  and unknown zones. 2 new tests (suite now 381, all passing);
+  one test-file fix during the run: dates containing a comma must
+  be CSV-quoted in the test rows, or the comma splits the row and
+  the date is truncated. Probe before the fix: day-first-of-comma
+  0 of 11, month-first-of 0 of 7, of-datetimes 0 of 10 (bad forms
+  already quarantined 8 of 8); after the fix the 36-form probe
+  passes 36 of 36. Demo re-verified same run (10,000 in -> 1,589
+  governed, 8,411 quarantined, reasons unchanged; runtime
+  0.845s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines and
+  audit.jsonl 10,000 entries; zero raw member IDs, zero patient
+  names in all outputs; CLI smoke-tested on a 3-row CSV:
+  "15th of March, 2026" and "March 15th of 2026" governed to
+  2026-03-15, "30th of February, 2026" quarantined). README test
+  count corrected 379 -> 381; the module and function docstrings
+  document the comma and month-first 'of' forms. Probe and edit
+  scripts saved at
+  ~/workspace/eb1a-open-source/probe-of-forms-comma-2026-12-05-1505.py,
+  edit-of-forms-comma-2026-12-05-1505.py,
+  edit-of-forms-comma-tests-2026-12-05-1505.py, and
+  fix-of-forms-comma-tests-quoting-2026-12-05-1505.py.
+  Next gap: none pinned — the 'of' family is now closed; the
+  next run probes a fresh date family.
+  PUSH PENDING (Dec 5 3:05 PM run): `github push-files` with
+  paths file
+  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-05-1505-nul.txt.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

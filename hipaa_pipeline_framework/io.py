@@ -424,10 +424,13 @@ normalizes to its date part — and
 day-of-month-name dates such as "15th of March 2026" (the way
 human-written exports spell the day, with or without the ordinal
 suffix and with an optional leading "the") normalize the same
-way — the date governs, and a day-of month-name datetime
+way — the date governs, as does a day-of date with a comma after
+the month ("15th of March, 2026") and a month-first day-of date
+("March 15th of 2026", the way human-written exports spell the
+month first), and a day-of month-name datetime
 ("15th of March 2026 10:30:00", fractional, timezone-suffixed,
-AM/PM, and weekday-prefixed forms included) normalizes to its
-date part — and
+AM/PM, and weekday-prefixed forms included, and the same comma
+and month-first variants) normalizes to its date part — and
 fractional-second month-name datetimes such as
 "Mar 15, 2026 10:30:00.123Z" (the fractional seconds are dropped
 with the time part, only the date part governs), and
@@ -1072,10 +1075,13 @@ def read_claims_csv(path):
     Mar 2026", the way human-written exports spell the day,
     with or without the ordinal suffix and with an optional
     leading "the") normalizes the same way too, so it
-    governs, as does a day-of month-name datetime
-    ("15th of March 2026 10:30:00", fractional,
-    timezone-suffixed, AM/PM, and weekday-prefixed forms
-    included, which normalize to their date part); an impossible
+    governs, as does a day-of date with a comma after the
+    month ("15th of March, 2026") and a month-first day-of
+    date ("March 15th of 2026"), and as does a day-of
+    month-name datetime ("15th of March 2026 10:30:00",
+    fractional, timezone-suffixed, AM/PM, and weekday-prefixed
+    forms included, and the same comma and month-first
+    variants, which normalize to their date part); an impossible
     month-name date (e.g.
     "Feb 30, 2026") or an unknown month name is left untouched
     so the gates quarantine it normally. A service_date in
@@ -3811,14 +3817,28 @@ def read_claims_csv(path):
                 # the "of" is then dropped so the remainder
                 # parses as a day-first month-name date, and a
                 # leading "the" ("the 15th of March 2026") is
-                # dropped the same way. Only a real month name
-                # after "of" is rewritten, so "15 of Foo 2026"
-                # is left untouched and the gates quarantine it
-                # normally, as is an impossible day-of date
-                # ("30th of February 2026"). Added after the
-                # ordinal step and before the timezone step so
-                # the timezone and AM/PM handling also applies
-                # to the rewritten candidates.
+                # dropped the same way. A comma after the month
+                # ("15th of March, 2026", the way human-written
+                # exports put the comma before the year) is
+                # dropped with the "of", so the remainder parses
+                # the same way — the old strip matched only the
+                # three-letter month prefix and left the comma
+                # behind, so "15 March, 2026" matched no format
+                # and quarantined. A month-first day-of form
+                # ("March 15th of 2026", the way human-written
+                # exports spell the month first) has the "of"
+                # before a numeric year dropped instead, so the
+                # remainder parses as a no-comma month-first
+                # date. Only a real month name after "of" is
+                # rewritten, so "15 of Foo 2026" is left
+                # untouched and the gates quarantine it normally,
+                # as is an impossible day-of date ("30th of
+                # February 2026") or a month-first day-of form
+                # with no numeric year ("March 15th of Foo").
+                # Added after the ordinal step and before the
+                # timezone step so the timezone and AM/PM
+                # handling also applies to the rewritten
+                # candidates.
                 for base in list(candidates):
                     the_stripped = re.sub(
                         r"^the\s+", "", base, flags=re.IGNORECASE)
@@ -3827,12 +3847,21 @@ def read_claims_csv(path):
                         candidates.append(the_stripped)
                 for base in list(candidates):
                     of_stripped = re.sub(
-                        r"(\d{1,2})\s+of\s+(Jan|Feb|Mar|Apr|"
-                        r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)",
+                        r"(\d{1,2})\s+of\s+((?:Jan|Feb|Mar|Apr|"
+                        r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*),?",
                         r"\1 \2", base, flags=re.IGNORECASE)
                     if (of_stripped != base
                             and of_stripped not in candidates):
                         candidates.append(of_stripped)
+                for base in list(candidates):
+                    month_of_stripped = re.sub(
+                        r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|"
+                        r"Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2})"
+                        r"\s+of\s+(\d{2,4})",
+                        r"\1 \2", base, flags=re.IGNORECASE)
+                    if (month_of_stripped != base
+                            and month_of_stripped not in candidates):
+                        candidates.append(month_of_stripped)
                 # Space-separated timezone suffix on a month-name
                 # datetime ("Mar 15, 2026 10:30:00 +05:00" or
                 # "15 Mar 2026 10:30:00 -0400", the way API and
