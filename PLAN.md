@@ -6292,9 +6292,84 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   year-first still quarantine; month-first "Mar.15.2026" already
   governs via the missing-space rewrite) and underscore-separated
   month-name dates (0 of 10) — the next run probes one of those.
-  PUSH PENDING (Dec 5 9:05 PM run): `github push-files` with
+  PUSH LANDED (Dec 5 9:05 PM run): `github push-files` (third
+  attempt — the first two were interrupted by service restarts
+  and did not apply; remote head was still cc1092cb when checked
+  via the public API before the retry); main now at
+  e48f9bd86d46d32c8309f2730b90cf9479e22ee5 (verified via the
+  public API tree: all four remote blob SHAs match local
+  `git hash-object` output). Sync record advanced to the new
+  commit.
+
+- Dec 6, 2026 build block (3:05 AM run): dot-separated month-name
+  dates, both year lengths (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — the gap the Dec 5 9:05 PM run
+  left open ("next run probes one of those"). A dot month-name date
+  ("15.Mar.2026", "Mar.15.2026", year-first "2026.Mar.15",
+  abbreviated or full month name, two-digit-year "15.Mar.26" /
+  "Mar.15.26", lowercase, "Sept" spelling, single-digit day, and
+  trailing-period forms included) now governs instead of
+  quarantining as unparseable_date, as do its datetimes
+  ("15.Mar.2026 10:30:00", fractional-second timezone-suffixed,
+  AM/PM, hour-only AM/PM, T-separated, space-T, colon-less
+  "15.Mar.2026T103000" and "15.Mar.2026 103000", weekday-prefixed,
+  and trailing-period forms included). The fix is two parts: two
+  new dot-join rewrites in the month-name branch (day-first
+  "15.Mar 2026" -> "15-Mar-2026" and year-first "2026.Mar 15" ->
+  "2026-Mar-15", mirroring the existing hyphen and month-first
+  joins, same lookahead keeping the year/day to two or four digits
+  followed by the end, a space, or a T), and a dispatch fix — the
+  dot branch's year-first guard arm claimed every value starting
+  with four digits and a dot, including "2026.Mar.15", and its
+  numeric formats then failed it, so the elif chain never reached
+  the month-name branch; the arm now excludes dates carrying a
+  month name, using the same trigram test as the month-name
+  dispatch, so the exclusion is exact (no numeric dot form can
+  contain a month trigram) — the same class of dispatch bug the
+  Dec 5 run fixed in the slash branch. A two-digit-year year-first
+  form ("26.Mar.15") joins to "26-Mar-15" and reads day-first
+  (2015-03-26), the same reading the hyphenated and slash families
+  already give it. Bad forms still quarantine: impossible dates
+  ("30.Feb.2026"), bogus months ("15.Foo.2026"), bad times, bogus
+  weekday labels, unknown zones, a seven-digit colon-less time, a
+  five-digit T-separated time, a five-digit space-separated time
+  after a two-digit-year date, an over-long year ("15.Mar.202610"),
+  a period followed by a time ("15.Mar.2026.10:30:00"), and a
+  double period ("15.Mar..2026"). 2 new tests (suite now 385, all
+  passing).
+  Probe before the fix: dot bare 5 of 20 (only the month-first
+  forms governed), dot datetimes 3 of 14 (bad forms already
+  quarantined 13 of 13); after the first edit the day-first forms
+  governed but all 6 year-first forms still quarantined, which is
+  what exposed the dot-branch dispatch claim; after the dispatch
+  fix the 47-form probe passes 47 of 47, and a final verification
+  probe re-passes 47 of 47. Two probe lessons from this run: a
+  five-digit space-separated colon-less time quarantines via
+  strptime itself in the dot family too, and a four-digit
+  space-separated colon-less time ("15.Mar.2026 1030") governs,
+  matching the hyphen family exactly. Demo re-verified same run
+  (10,000 in -> 1,589 governed, 8,411 quarantined, reasons
+  unchanged: 3,557 / 3,198 / 1,646 / 10; runtime 0.415s; governed,
+  quarantine, and summary.json outputs byte-identical to pre-run
+  outputs; audit.csv 10,001 lines and audit.jsonl 10,000 entries,
+  differing only in per-run timestamps, as expected; zero raw
+  member IDs, zero patient names in all outputs; CLI smoke-tested
+  on a 3-row CSV: "15.Mar.2026" and "2026.Mar.15" governed to
+  2026-03-15, "30.Feb.2026" quarantined). README test count
+  corrected 383 -> 385; the module and function docstrings
+  document the dot month-name forms and the dispatch rule.
+  Probe and edit scripts saved at
+  ~/workspace/eb1a-open-source/probe-dot-month-name-2026-12-06-0305.py,
+  edit-dot-month-name-2026-12-06-0305.py,
+  edit-dot-dispatch-2026-12-06-0305.py, and
+  edit-dot-month-name-tests-2026-12-06-0305.py.
+  Next gap: underscore-separated month-name dates (0 of 10) — the
+  next run probes those; the underscore branch's year-first guard
+  arm likely claims "2026_Mar_15" the same way the dot arm claimed
+  "2026.Mar.15", so check its dispatch first.
+  PUSH PENDING (Dec 6 3:05 AM run): `github push-files` with
   paths file
-  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-05-2105-nul.txt.
+  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-06-0305-nul.txt.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
