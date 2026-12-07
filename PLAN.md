@@ -6658,6 +6658,68 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   dot-mixed join — verify the plain "Mar 15, 2026" family is
   complete) and year-first comma forms ("2026.Mar, 15",
   "2026, Mar 15") are unprobed — the next run probes them.
+  PUSHED Dec 7 3:05 AM run (this run): first `github
+  push-files` attempt died on a service restart with remote HEAD
+  still 73dba908 (nothing landed); the retry landed as commit
+  7629a4d79fcf04e65db6457b11cae4b0f515ee1f ("Dot-mixed and comma
+  month-name dates govern (suite 393)") — this commit carries
+  BOTH the Dec 6 dot-mixed fix (never landed Dec 6) and today's
+  comma fix. Verified by remote blob SHA vs local git
+  hash-object: io.py, tests, README, PLAN.md all match.
+  Dec 7 9:05 AM run — year-first comma month-name fix LANDED
+  locally (this run): year-first comma month-name dates
+  ("2026.Mar, 15", "2026.March, 15", "2026-Mar, 15",
+  "2026/Mar, 15", "2026_Mar, 15") and the comma-after-year
+  shape ("2026, Mar 15", "2026, March 15", "2026,Mar 15")
+  now govern through two comma joins placed right after the
+  year-first dot-mixed join, before the period-drop rewrites —
+  the comma plus any spaces after it are replaced with
+  hyphens, so the remainder parses as a hyphenated month-name
+  date. A doubled comma ("2026.Mar,, 15"), a comma after both
+  the year and the month ("2026, Mar, 15"), a trailing comma
+  after the day ("2026.Mar, 15,"), a leading comma
+  (",2026.Mar, 15"), and a doubled period before the comma
+  ("2026.Mar., 15") still quarantine, as do an over-long day
+  ("2026.Mar, 1510"), a separator followed by a time
+  ("2026.Mar, 15_10:30:00"), and a period followed by a time
+  ("2026.Mar, 15.10:30:00"). Only a four-digit year joins
+  here — a two-digit-year form ("26.Mar, 15") keeps the
+  day-first reading (2015-03-26) the dot-mixed join already
+  gives it. Month-first comma dates with no space after the
+  comma ("Mar 15,2026", "Mar 15,26") now govern through a
+  no-space join in the same spot. 2 new tests (suite now 395,
+  all passing in 601.9s — the first suite run this morning was
+  interrupted by a runtime restart with its piped output lost,
+  so the suite was re-run writing to a log file).
+  Probe before the fix: year-first comma bare 2 of 15
+  (the two passes were "26.Mar, 15" via the existing
+  day-first reading and "2026, Mar, 15" correctly
+  quarantining), datetimes 1 of 8 (same day-first pass),
+  month-first comma family 14 of 16 ("Mar 15,26" and
+  "Mar 15,2026" failing), bad forms already quarantined
+  20 of 20; after the fix the 59-form probe passes 59 of 59.
+  Probe lessons from this run: the month-first family was
+  nearly complete — only the no-space-after-comma forms
+  failed — and the year-first comma family was entirely
+  ungoverned despite the day-first twin governing since the
+  3:05 AM run. Demo re-verified same run (10,000 in -> 1,589
+  governed, 8,411 quarantined, reasons unchanged: 3,557 /
+  3,198 / 1,646 / 10; runtime 0.407s; governed, quarantine,
+  and summary.json outputs byte-identical to pre-run outputs;
+  audit.csv 10,001 lines, 1,589 governed + 8,411 quarantined
+  entries, audit files differ only by per-run timestamps;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a year-first-comma 4-row CSV: "2026.Mar,
+  15", "2026, Mar 15", and "Mar 15,2026" governed to
+  2026-03-15, "2026.Feb, 30" quarantined). README test count
+  corrected 393 -> 395; the module docstring documents the
+  year-first comma forms and the no-space month-first form.
+  Probe script saved at
+  ~/workspace/eb1a-open-source/probe-year-first-comma-2026-12-07-0905.py.
+  Next gap: dot-mixed month-first dates with a no-space comma
+  ("Mar.15,2026", "Mar.15,26") and the two-digit-year
+  comma-after-year form ("26, Mar 15") still quarantine — 0 of
+  3 checked this run; the next run probes that family.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
