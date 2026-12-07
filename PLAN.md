@@ -6367,9 +6367,93 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   next run probes those; the underscore branch's year-first guard
   arm likely claims "2026_Mar_15" the same way the dot arm claimed
   "2026.Mar.15", so check its dispatch first.
-  PUSH PENDING (Dec 6 3:05 AM run): `github push-files` with
+  PUSH LANDED (Dec 6 3:05 AM run): `github push-files` (fourth
+  attempt — the first three were interrupted by service restarts
+  and did not apply; remote head was still e48f9bd when checked
+  via an authenticated read before the retry, and the public API
+  was rate-limited at that check); main now at
+  1cacdc3fb2175720e603042baca7e5441463445e (verified via the
+  authenticated get_commit read: message matches, 4 files
+  modified, +303/-5; and via raw.githubusercontent.com, which
+  serves the new PLAN.md entry, the 385-test README count, the
+  year_first_dot_joined code, and the dot_month_name tests).
+  Sync record advanced to the new commit.
+
+- Dec 6, 2026 build block (9:05 AM run): underscore-separated
+  month-name dates, both year lengths (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — the gap the Dec 6 3:05 AM run
+  left open ("next gap: underscore-separated month-name dates (0 of
+  10)"). An underscore month-name date ("15_Mar_2026",
+  "Mar_15_2026", year-first "2026_Mar_15", abbreviated or full month
+  name, two-digit-year "15_Mar_26" / "Mar_15_26", lowercase, "Sept"
+  spelling, single-digit day) now governs instead of quarantining
+  as unparseable_date, as do its datetimes ("15_Mar_2026 10:30:00",
+  fractional-second timezone-suffixed, AM/PM, hour-only AM/PM,
+  T-separated, space-T, colon-less "15_Mar_2026T103000" and
+  "15_Mar_2026 103000", weekday-prefixed forms included). The fix
+  is three new underscore-join rewrites in the month-name branch
+  (day-first "15_Mar_2026" -> "15-Mar-2026", month-first
+  "Mar_15_2026" -> "Mar-15-2026", year-first "2026_Mar_15" ->
+  "2026-Mar-15", mirroring the existing dot joins, same lookahead
+  keeping the year/day to two or four digits followed by the end, a
+  space, or a T), plus a one-line boundary fix in the "Sept"
+  rewrite: its \b never fires after an underscore ("_" is a word
+  character), so "15_Sept_2026" and "2026_Sept_15" stayed "Sept"
+  forms; the leading \b is now a negative letter lookbehind, which
+  keeps "Septimus" and "XSept" untouched while catching a "Sept"
+  after a digit, an underscore, a space, or at the start. No
+  dispatch fix was needed — unlike the dot branch, the underscore
+  branch's arms are fullmatch with numeric components only and the
+  dot branch requires dots, so neither claims a month-name form and
+  the values already reached the month-name branch (the 3:05 run's
+  "likely claims" guess about the underscore year-first guard arm
+  was wrong; the probe showed the forms simply had no rewrite). A
+  two-digit-year year-first form ("26_Mar_15") joins to "26-Mar-15"
+  and reads day-first (2015-03-26), the same reading the
+  hyphenated, slash, and dot families already give it. Bad forms
+  still quarantine: impossible dates ("30_Feb_2026"), bogus months
+  ("15_Foo_2026"), bad times, bogus weekday labels, unknown zones,
+  a seven-digit colon-less time, a five-digit T-separated time, a
+  five-digit space-separated time after a two-digit-year date, an
+  over-long year ("15_Mar_202610"), an underscore followed by a
+  time ("15_Mar_2026_10:30:00"), a double underscore
+  ("15_Mar__2026"), and a trailing underscore ("15_Mar_2026_",
+  "2026_Mar_15_" — the numeric underscore family has no
+  trailing-underscore strip, so this fix does not invent one). 2 new
+  tests (suite now 387, all passing).
+  Probe before the fix: underscore bare 0 of 20, datetimes 0 of 14
+  (bad forms already quarantined 13 of 13); after the join edit the
+  probe passed 45 of 47, with only the two "Sept" forms still
+  failing, which is what exposed the \b boundary bug; after the
+  "Sept" boundary fix the 47-form probe passes 47 of 47, and a
+  final verification probe re-passes 47 of 47. Probe lessons from
+  this run: colon-less space forms behave identically to the dot
+  family ("15_Mar_2026 103000", "15_Mar_26 103000", "2026_Mar_15
+  103000", "15_Mar_2026 1030" all govern; "15_Mar_26 10300" and
+  "15_Mar_2026T10300" quarantine via the guard). Demo re-verified
+  same run (10,000 in -> 1,589 governed, 8,411 quarantined, reasons
+  unchanged: 3,557 / 3,198 / 1,646 / 10; runtime 0.583s; governed,
+  quarantine, and summary.json outputs byte-identical to pre-run
+  outputs; audit.csv 10,001 lines and audit.jsonl 10,000 entries,
+  differing only in per-run timestamps, as expected; zero raw
+  member IDs, zero patient names in all outputs; CLI smoke-tested
+  on a 3-row CSV: "15_Mar_2026" and "2026_Mar_15" governed to
+  2026-03-15, "30_Feb_2026" quarantined). README test count
+  corrected 385 -> 387; the module and function docstrings document
+  the underscore month-name forms and the "Sept" lookbehind rule.
+  Probe and edit scripts saved at
+  ~/workspace/eb1a-open-source/probe-underscore-month-name-2026-12-06-0905.py,
+  edit-underscore-month-name-2026-12-06-0905.py,
+  edit-underscore-sept-2026-12-06-0905.py, and
+  edit-underscore-month-name-tests-2026-12-06-0905.py.
+  Next gap: mixed-separator month-name dates (0 of 7 probed this
+  run) — "15_Mar-2026", "15-Mar_2026", "Mar_15-2026",
+  "15/Mar_2026", "2026_Mar-15", "15 Mar_2026", "Mar 15_2026" all
+  still quarantine; only the already-covered "15 Mar 2026" governs.
+  The next run probes that family.
+  PUSH PENDING (Dec 6 9:05 AM run): `github push-files` with
   paths file
-  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-06-0305-nul.txt.
+  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-06-0905-nul.txt.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)

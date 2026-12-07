@@ -4062,14 +4062,24 @@ def read_claims_csv(path):
                 # governing on strptime leniency through its
                 # rewritten twin. The lookahead keeps "September"
                 # untouched — "Sept" followed by a letter is not
-                # a "Sept" token — and the word boundary keeps
-                # words such as "Septimus" untouched too; an
-                # impossible "Sept" date ("Sept 31, 2026") still
-                # fails every format and quarantines normally.
+                # a "Sept" token — and the negative letter
+                # lookbehind keeps words such as "Septimus"
+                # and "XSept" untouched too; an impossible
+                # "Sept" date ("Sept 31, 2026") still fails
+                # every format and quarantines normally. The
+                # lookbehind is a letter test, not a word
+                # boundary, because "_" is a word character:
+                # a \b before "Sept" never fires after an
+                # underscore, so "15_Sept_2026" and
+                # "2026_Sept_15" stayed "Sept" forms and
+                # quarantined until now (verified by probe
+                # before this fix: the month-first twin
+                # "Sept_15_2026" already governed, since
+                # "Sept" sits at the start there).
                 for base in list(candidates):
                     sept_normalized = re.sub(
-                        r"\bSept\.?(?![A-Za-z])", "Sep", base,
-                        flags=re.IGNORECASE)
+                        r"(?<![A-Za-z])Sept\.?(?![A-Za-z])",
+                        "Sep", base, flags=re.IGNORECASE)
                     if (sept_normalized != base
                             and sept_normalized not in candidates):
                         candidates.append(sept_normalized)
@@ -4411,6 +4421,137 @@ def read_claims_csv(path):
                             and year_first_dot_joined
                             not in candidates):
                         candidates.append(year_first_dot_joined)
+                # Day-first underscore-separated month-name date:
+                # "15_Mar_2026" or "15_March_26", the way some
+                # exports write the month abbreviation with
+                # underscores as the separators — no earlier
+                # rewrite touches underscores (the space
+                # insertion only fires on a period after the
+                # month, and the period-drop rewrites only drop
+                # periods), so every such form quarantined
+                # until now (verified by probe before the fix:
+                # 0 of 15 valid day-first forms governed). Both
+                # underscores are replaced with hyphens, so the
+                # remainder parses as a hyphenated month-name
+                # date; the lookahead keeps the year to two or
+                # four digits followed by the end, a space, or
+                # a T, so an over-long year ("15_Mar_202610")
+                # or an underscore followed by a time
+                # ("15_Mar_2026_10:30:00") is untouched and
+                # still quarantines, and junk after the year
+                # ("15_Mar_2026 XYZ") still fails every format
+                # and quarantines. This runs in the same spot
+                # as the dot joins above — after the
+                # period-drop and trailing-period rewrites, so
+                # a "Sept" form ("15_Sept_2026") reaches here
+                # through the "Sept" rewrite, and a full month
+                # name ("15_March_2026") through the
+                # full-period rewrite — and before the
+                # colon-less guard, so a malformed
+                # "15_Mar_2026T10300z" time is still dropped
+                # by the guard instead of governing through
+                # its joined twin; an impossible "30_Feb_2026"
+                # date still fails every format and quarantines
+                # normally. A two-digit-year form ("15_Mar_26")
+                # joins to "15-Mar-26" and reads through the
+                # %y formats the same way. A trailing
+                # underscore ("15_Mar_2026_") is untouched and
+                # still quarantines — the numeric underscore
+                # family has no trailing-underscore strip, so
+                # this fix does not invent one.
+                for base in list(candidates):
+                    day_first_underscore_joined = re.sub(
+                        r"\b(\d{1,2})_((?:Jan|Feb|Mar|Apr|"
+                        r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+                        r"[a-z]*)_(\d{2,4})(?=$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (day_first_underscore_joined != base
+                            and day_first_underscore_joined
+                            not in candidates):
+                        candidates.append(day_first_underscore_joined)
+                # Month-first underscore-separated month-name
+                # date: "Mar_15_2026" or "March_15_26", the
+                # same export quirk in month-first order — the
+                # month-first space join above needs a space
+                # after the month and a hyphen or period
+                # between the day and the year, so an
+                # underscore form never reaches it, and every
+                # such form quarantined until now (verified by
+                # probe before the fix: 0 of 5 valid
+                # month-first forms governed). Both underscores
+                # are replaced with hyphens, so the remainder
+                # parses as a hyphenated month-name date; the
+                # lookahead keeps the year to two or four
+                # digits followed by the end, a space, or a T,
+                # so an over-long year ("Mar_15_202610") or an
+                # underscore followed by a time
+                # ("Mar_15_2026_10:30:00") is untouched and
+                # still quarantines, and junk after the year
+                # ("Mar_15_2026 XYZ") still fails every format
+                # and quarantines. This runs in the same spot
+                # as the joins above and before the colon-less
+                # guard, so a malformed "Mar_15_2026T10300z"
+                # time is still dropped by the guard instead
+                # of governing through its joined twin; an
+                # impossible "Feb_30_2026" date still fails
+                # every format and quarantines normally. A
+                # "Sept" form ("Sept_15_2026") reaches here
+                # through the "Sept" rewrite, and a full month
+                # name ("March_15_2026") through the
+                # full-period rewrite. A two-digit-year form
+                # ("Mar_15_26") joins to "Mar-15-26" and reads
+                # through the %y formats the same way.
+                for base in list(candidates):
+                    month_first_underscore_joined = re.sub(
+                        r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|"
+                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)_"
+                        r"(\d{1,2})_(\d{2,4})(?=$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (month_first_underscore_joined != base
+                            and month_first_underscore_joined
+                            not in candidates):
+                        candidates.append(month_first_underscore_joined)
+                # Year-first underscore-separated month-name
+                # date: "2026_Mar_15" or "2026_March_15", the
+                # same export quirk in year-first order — no
+                # earlier rewrite touches underscores, so every
+                # such form quarantined until now (verified by
+                # probe before the fix: 0 of 5 valid year-first
+                # forms governed). Both underscores are replaced
+                # with hyphens, so the remainder parses as a
+                # hyphenated month-name date; the lookahead
+                # keeps the day to one or two digits followed
+                # by the end, a space, or a T, so an over-long
+                # day ("2026_Mar_150") or an underscore
+                # followed by a time ("2026_Mar_15_10:30:00")
+                # is untouched and still quarantines, and junk
+                # after the day ("2026_Mar_15 XYZ") still fails
+                # every format and quarantines. This runs in the
+                # same spot as the joins above and before the
+                # colon-less guard, so a malformed
+                # "2026_Mar_15T10300z" time is still dropped by
+                # the guard instead of governing through its
+                # joined twin; an impossible "2026_Feb_30" date
+                # still fails every format and quarantines
+                # normally. A "Sept" form ("2026_Sept_15")
+                # reaches here through the "Sept" rewrite, and
+                # a full month name ("2026_March_15") through
+                # the full-period rewrite. A two-digit-year
+                # year-first form ("26_Mar_15") joins to
+                # "26-Mar-15" and reads day-first through the
+                # %d-%b-%y formats, the same reading the
+                # hyphenated, slash, and dot families already
+                # give it.
+                for base in list(candidates):
+                    year_first_underscore_joined = re.sub(
+                        r"\b(\d{2,4})_((?:Jan|Feb|Mar|Apr|"
+                        r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+                        r"[a-z]*)_(\d{1,2})(?=$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (year_first_underscore_joined != base
+                            and year_first_underscore_joined
+                            not in candidates):
+                        candidates.append(year_first_underscore_joined)
                 # Colon-less time guard (see the comment
                 # above): drop any candidate whose trailing
                 # colon-less time is not exactly six digits
