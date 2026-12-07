@@ -6451,9 +6451,87 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   "15/Mar_2026", "2026_Mar-15", "15 Mar_2026", "Mar 15_2026" all
   still quarantine; only the already-covered "15 Mar 2026" governs.
   The next run probes that family.
-  PUSH PENDING (Dec 6 9:05 AM run): `github push-files` with
-  paths file
-  ~/workspace/eb1a-open-source/hipaa-push-paths-2026-12-06-0905-nul.txt.
+  PUSH LANDED (Dec 6 9:05 AM run): `github push-files` (second
+  attempt — the first was interrupted by a service restart and did
+  not apply, verified via raw.githubusercontent.com still serving
+  the old 385-test README and no underscore joins before the retry;
+  the public API was rate-limited at that check); main now at
+  7f84319be486f166ecb9b0e8cf9724bdf64ba094 (verified via the
+  authenticated get_commit read: message matches, 4 files
+  modified, +339/-9; and via raw.githubusercontent.com, which
+  serves the new PLAN.md entry, the 387-test README count, the
+  underscore_joined code, and the underscore_month_name tests).
+  Sync record advanced to the new commit.
+
+- Dec 6, 2026 build block (3:05 PM run): mixed-separator
+  month-name dates, both year lengths (read_claims_csv in
+  hipaa_pipeline_framework/io.py) — the gap the Dec 6 9:05 AM run
+  left open ("next gap: mixed-separator month-name dates (0 of 7
+  probed this run)"). A mixed-separator month-name date
+  ("15_Mar-2026", "15-Mar_2026", "15/Mar_2026", "15 Mar_2026",
+  "Mar_15-2026", "Mar-15_2026", "Mar 15_2026", year-first
+  "2026_Mar-15", "2026-Mar_15", "2026/Mar_15", abbreviated or full
+  month name, two-digit-year "15_Mar-26" / "Mar_15-26", lowercase,
+  "Sept" spelling, single-digit day) now governs instead of
+  quarantining as unparseable_date, as do its datetimes
+  ("15_Mar-2026 10:30:00", fractional-second timezone-suffixed,
+  AM/PM, hour-only AM/PM, T-separated, space-T, colon-less
+  "15_Mar-2026T103000" and "15_Mar-2026 103000", weekday-prefixed
+  forms included). The fix is three new mixed-join rewrites in the
+  month-name branch (day-first "15_Mar-2026" -> "15-Mar-2026",
+  month-first "Mar_15-2026" -> "Mar-15-2026", year-first
+  "2026_Mar-15" -> "2026-Mar-15", mirroring the existing dot and
+  underscore joins, same lookahead keeping the year/day to two or
+  four digits followed by the end, a space, or a T). Each separator
+  position accepts any of hyphen, slash, underscore, or space; a
+  dot is deliberately NOT in the class — the period-drop rewrites
+  turn a doubled period ("15.Mar..2026") into a single-dot
+  candidate ("15.Mar.2026") that no format reads on its own, and a
+  dot in this class let that deliberately-invalid form govern
+  through the dropped-period twin (first full-suite run with a dot
+  in the class: 389 tests, 3 failures — one row each in the bad
+  dot month-name, bad period-after-month, and bad
+  period-before-year tests: "15.Mar..2026", "Mar..15-2026", and
+  "15-Mar..2026"); with the dot removed the suite is green and
+  those forms still quarantine. A two-digit-year year-first form
+  ("26_Mar-15") joins to "26-Mar-15" and reads day-first
+  (2015-03-26), the same reading the hyphenated, slash, dot, and
+  underscore families already give it. Bad forms still quarantine:
+  impossible dates ("30_Feb-2026"), bogus months ("15_Foo-2026"),
+  bad times, bogus weekday labels, unknown zones, a seven-digit
+  colon-less time, a five-digit T-separated time, a five-digit
+  space-separated time after a two-digit-year date, an over-long
+  year ("15_Mar-202610"), a separator followed by a time
+  ("15_Mar-2026_10:30:00"), a double separator ("15_Mar--2026"),
+  and a trailing separator ("15_Mar-2026_"). 2 new tests (suite
+  now 389, all passing).
+  Probe before the fix: mixed bare 0 of 21, datetimes 0 of 14
+  (bad forms already quarantined 14 of 14); after the fix the
+  49-form probe passes 49 of 49, and a final verification probe
+  re-passes 49 of 49 after the dot was removed from the class.
+  Probe lessons from this run: colon-less space forms behave
+  identically to the dot family ("15_Mar-2026 103000",
+  "15_Mar-26 103000", "2026_Mar-15 103000", "15_Mar-2026 1030"
+  all govern; "15_Mar-26 10300" and "15_Mar-2026T10300"
+  quarantine via the guard). Demo re-verified same run (10,000 in
+  -> 1,589 governed, 8,411 quarantined, reasons unchanged: 3,557 /
+  3,198 / 1,646 / 10; runtime 0.389s; governed, quarantine, and
+  summary.json outputs byte-identical to pre-run outputs; audit.csv
+  10,001 lines and audit.jsonl 10,000 entries, identical across
+  two consecutive runs except per-run timestamps, as expected;
+  zero raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a 3-row CSV: "15_Mar-2026" and "2026_Mar-15"
+  governed to 2026-03-15, "30_Feb-2026" quarantined). README test
+  count corrected 387 -> 389; the module docstring documents the
+  mixed-separator month-name forms and the dot exclusion.
+  Probe script saved at
+  ~/workspace/eb1a-open-source/probe-mixed-month-name-2026-12-06-1505.py.
+  Next gap: dot-mixed month-name dates ("15.Mar-2026",
+  "Mar.15_2026", "2026.Mar-15") still quarantine — a dot in the
+  mixed class breaks the double-dot bad tests, so the next run
+  needs a join that runs before the period-drop rewrites. The
+  next run probes that family.
+  PUSH LANDED (Dec 6 3:05 PM run): [to be filled after push]
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
