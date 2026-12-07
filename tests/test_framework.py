@@ -4698,6 +4698,203 @@ class TestCsvIO(unittest.TestCase):
             self.assertEqual(result["reasons"],
                              {QuarantineReason.BAD_DATE: 16})
 
+    def test_read_claims_csv_normalizes_dot_mixed_month_name_dates_and_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,15.Mar-2026,120.50\n"
+                            "M-100002,15.Mar_2026,200.00\n"
+                            "M-100003,15.Mar/2026,310.00\n"
+                            "M-100004,\"15.Mar 2026\",410.00\n"
+                            "M-100005,15.March-2026,510.00\n"
+                            "M-100006,15.mar-2026,610.00\n"
+                            "M-100007,15.Sept-2026,710.00\n"
+                            "M-100008,5.Mar-2026,810.00\n"
+                            "M-100009,15.Mar-26,910.00\n"
+                            "M-100010,15.Mar-2026.,1010.00\n"
+                            "M-100011,Mar.15_2026,1110.00\n"
+                            "M-100012,Mar.15/2026,1210.00\n"
+                            "M-100013,\"Mar.15 2026\",1310.00\n"
+                            "M-100014,March.15_2026,1410.00\n"
+                            "M-100015,Mar.15-26,1510.00\n"
+                            "M-100016,2026.Mar-15,1610.00\n"
+                            "M-100017,2026.Mar_15,1710.00\n"
+                            "M-100018,2026.Mar/15,1810.00\n"
+                            "M-100019,2026.March-15,1910.00\n"
+                            "M-100020,2026.Sept-15,2010.00\n"
+                            "M-100021,26.Mar-15,2110.00\n"
+                            "M-100022,2026_Mar.15,2210.00\n"
+                            "M-100023,\"15.Mar-2026 10:30:00\",2310.00\n"
+                            "M-100024,\"Mar.15_2026 10:30:00\",2410.00\n"
+                            "M-100025,2026.Mar-15T10:30:00,2510.00\n"
+                            "M-100026,\"15.Mar-2026 10:30:00.123Z\",2610.00\n"
+                            "M-100027,\"Mar.15_2026 10:30 AM\",2710.00\n"
+                            "M-100028,\"15.Mar-2026 10 AM\",2810.00\n"
+                            "M-100029,\"2026.Mar-15 10:30:00 GMT\",2910.00\n"
+                            "M-100030,15.Mar-2026T103000,3010.00\n"
+                            "M-100031,\"Sunday, 15.Mar-2026\",3110.00\n"
+                            "M-100032,\"Sunday, 2026.Mar-15\",3210.00\n"
+                            "M-100033,\"15.Mar-2026 10:30:00 AM Z\",3310.00\n"
+                            "M-100034,2026.Mar-15T10:30:00.123Z,3410.00\n"
+                            "M-100035,\"15.Mar-2026 10:30\",3510.00\n"
+                            "M-100036,Mar.15_2026T10:30,3610.00\n"
+                            "M-100037,\"2026_Mar.15 10:30:00\",3710.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 37)
+            # A dot-mixed month-name date governs as its
+            # calendar date in day-first, month-first, and
+            # year-first order; a dot-mixed month-name
+            # datetime governs as its date part. The two-digit
+            # year follows Python's %y pivot, so "15.Mar-26"
+            # governs as 2026-03-15. A two-digit-year year-first
+            # form ("26.Mar-15") reads day-first ("26-Mar-15"),
+            # the same reading the hyphenated, slash, dot, and
+            # underscore families already give it. The
+            # dot-mixed joins run before the period-drop
+            # rewrites — the period-drop rewrites drop the
+            # period after the month and leave "15Mar-2026",
+            # which no format reads, so the form reaches the
+            # month-name branch's dot-mixed joins instead. A
+            # "Sept" form ("15.Sept-2026") governs through the
+            # "Sept" rewrite, whose lookbehind is a letter
+            # test rather than a word boundary. A single
+            # trailing period ("15.Mar-2026.") governs through
+            # the trailing-period rewrite after the join.
+            self.assertEqual(
+                [row["service_date"] for row in rows],
+                ["2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-09-15", "2026-03-05", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-09-15", "2015-03-26",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15"])
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 37)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_dot_mixed_month_name_dates_and_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,30.Feb-2026,120.50\n"
+                            "M-100002,Feb.30_2026,200.00\n"
+                            "M-100003,2026.Feb-30,310.00\n"
+                            "M-100004,15.Foo-2026,410.00\n"
+                            "M-100005,Foo.15-2026,510.00\n"
+                            "M-100006,\"15.Mar-2026 25:00:00\",610.00\n"
+                            "M-100007,\"Funday, 15.Mar-2026\",710.00\n"
+                            "M-100008,\"15.Mar-2026 10:30:00 XYZ\",810.00\n"
+                            "M-100009,15.Mar-2026T1030000z,910.00\n"
+                            "M-100010,15.Mar-202610,1010.00\n"
+                            "M-100011,15.Mar-2026_10:30:00,1110.00\n"
+                            "M-100012,\"15.Mar-2026 XYZ\",1210.00\n"
+                            "M-100013,15.Mar--2026,1310.00\n"
+                            "M-100014,15.Mar-2026_,1410.00\n"
+                            "M-100015,15.Mar..2026,1510.00\n"
+                            "M-100016,Mar..15-2026,1610.00\n"
+                            "M-100017,2026.Mar..15,1710.00\n"
+                            "M-100018,Mar-15..2026,1810.00\n"
+                            "M-100019,15-Mar..2026,1910.00\n"
+                            "M-100020,15.Mar-2026..,2010.00\n"
+                            "M-100021,15.Mar-2026.10:30:00,2110.00\n"
+                            "M-100022,\"15.Mar-2026. 10300\",2210.00\n"
+                            "M-100023,Mar.15-2026.10:30:00,2310.00\n"
+                            "M-100024,15.Mar.2026T10300,2410.00\n"
+                            "M-100025,2026_Mar..15,2510.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 25)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 25)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 25})
+
+    def test_read_claims_csv_normalizes_comma_month_name_dates_and_datetimes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,\"15.Mar, 2026\",120.50\n"
+                            "M-100002,\"15.March, 2026\",200.00\n"
+                            "M-100003,\"15_Mar, 2026\",310.00\n"
+                            "M-100004,\"15-Mar, 2026\",410.00\n"
+                            "M-100005,\"15/Mar, 2026\",510.00\n"
+                            "M-100006,\"15.mar, 2026\",610.00\n"
+                            "M-100007,\"15.Sept, 2026\",710.00\n"
+                            "M-100008,\"5.Mar, 2026\",810.00\n"
+                            "M-100009,\"15.Mar, 26\",910.00\n"
+                            "M-100010,\"15.Mar,2026\",1010.00\n"
+                            "M-100011,\"15.Mar,  2026\",1110.00\n"
+                            "M-100012,\"15 Mar, 2026\",1210.00\n"
+                            "M-100013,\"15.Mar, 2026.\",1310.00\n"
+                            "M-100014,\"15.Mar, 2026 10:30:00\",1410.00\n"
+                            "M-100015,\"15.Mar, 2026 10:30 AM\",1510.00\n"
+                            "M-100016,\"15.Mar, 2026T10:30:00\",1610.00\n"
+                            "M-100017,\"15-Mar, 2026 10:30\",1710.00\n"
+                            "M-100018,\"Sunday, 15.Mar, 2026\",1810.00\n"
+                            "M-100019,\"15.Mar, 26 10:30:00\",1910.00\n"
+                            "M-100020,\"15.Mar, 2026 10:30:00.123Z\",2010.00\n"
+                            "M-100021,\"15/Mar, 2026T10:30\",2110.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 21)
+            # A day-first comma month-name date governs as its
+            # calendar date; a comma month-name datetime governs
+            # as its date part. The two-digit year follows
+            # Python's %y pivot, so "15.Mar, 26" governs as
+            # 2026-03-15. A "Sept" form ("15.Sept, 2026")
+            # governs through the "Sept" rewrite, and a single
+            # trailing period ("15.Mar, 2026.") governs through
+            # the trailing-period rewrite after the join. The
+            # comma join runs before the period-drop rewrites —
+            # the period-drop rewrites drop the period after
+            # the month and leave "15Mar, 2026", which no
+            # format reads, so the form reaches the comma join
+            # instead.
+            self.assertEqual(
+                [row["service_date"] for row in rows],
+                ["2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-09-15", "2026-03-05", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15",
+                 "2026-03-15", "2026-03-15", "2026-03-15"])
+            result = run_pipeline(rows)
+            self.assertEqual(result["governed_count"], 21)
+            self.assertEqual(result["quarantined_count"], 0)
+
+    def test_read_claims_csv_bad_comma_month_name_dates_and_datetimes_still_quarantine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text("member_id,service_date,claim_amount\n"
+                            "M-100001,\"30.Feb, 2026\",120.50\n"
+                            "M-100002,\"15.Foo, 2026\",200.00\n"
+                            "M-100003,\"Foo.15, 2026\",310.00\n"
+                            "M-100004,\"15.Mar, 2026 25:00:00\",410.00\n"
+                            "M-100005,\"Funday, 15.Mar, 2026\",510.00\n"
+                            "M-100006,\"15.Mar, 2026 10:30:00 XYZ\",610.00\n"
+                            "M-100007,\"15.Mar, 202610\",710.00\n"
+                            "M-100008,\"15.Mar,, 2026\",810.00\n"
+                            "M-100009,\"15.Mar, 2026,\",910.00\n"
+                            "M-100010,\"15.Mar, 2026_10:30:00\",1010.00\n"
+                            "M-100011,\"15.Mar, 2026..\",1110.00\n"
+                            "M-100012,\"15.Mar., 2026\",1210.00\n"
+                            "M-100013,\"15., Mar 2026\",1310.00\n"
+                            "M-100014,\"15.Mar 2026,\",1410.00\n"
+                            "M-100015,\",15.Mar, 2026\",1510.00\n"
+                            "M-100016,\"15.Mar, 2026.10:30:00\",1610.00\n")
+            rows = read_claims_csv(path)
+            self.assertEqual(len(rows), 16)
+            result = run_pipeline(rows)
+            self.assertEqual(result["quarantined_count"], 16)
+            self.assertEqual(result["reasons"],
+                             {QuarantineReason.BAD_DATE: 16})
+
     def test_read_claims_csv_normalizes_space_separated_iso_dates_and_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"

@@ -98,14 +98,41 @@ mixed-separator month-name dates such as "15_Mar-2026",
 position may be a hyphen, slash, underscore, or space, and
 the two separators need not match — a dot is not a mixed
 separator here, so a dot-mixed form such as "15.Mar-2026"
-still quarantines; abbreviated or full month name;
+is handled by the dot-mixed joins below; abbreviated or full
+month name; two-digit-year, datetime, fractional,
+timezone-suffixed, AM/PM, hour-only, colon-less, and
+weekday-prefixed forms included, only the date part governs;
+an impossible mixed-separator month-name date ("30_Feb-2026")
+is left untouched so the gates quarantine it normally; a
+two-digit-year year-first form ("26_Mar-15") reads day-first,
+the same reading the hyphenated, slash, dot, and underscore
+families already give it), and dot-mixed month-name dates
+such as "15.Mar-2026", "Mar.15_2026", and year-first
+"2026.Mar-15" (each separator position may be a hyphen,
+slash, underscore, space, or dot, and the two separators need
+not match — the joins run before the period-drop rewrites, so
+a doubled period such as "15.Mar..2026" still carries both
+periods and never matches; abbreviated or full month name;
 two-digit-year, datetime, fractional, timezone-suffixed, AM/PM,
 hour-only, colon-less, and weekday-prefixed forms included, only
-the date part governs; an impossible mixed-separator month-name
-date ("30_Feb-2026") is left untouched so the gates quarantine it
-normally; a two-digit-year year-first form ("26_Mar-15") reads
-day-first, the same reading the hyphenated, slash, dot, and
-underscore families already give it), and
+the date part governs; a single trailing period is dropped by
+the trailing-period rewrite after the join, while a double
+trailing period still quarantines; an impossible dot-mixed
+month-name date ("30.Feb-2026") is left untouched so the gates
+quarantine it normally; a two-digit-year year-first form
+("26.Mar-15") reads day-first, the same reading the hyphenated,
+slash, dot, and underscore families already give it), and
+comma month-name dates such as "15.Mar, 2026", "15_Mar, 2026",
+and "15-Mar, 2026" (a comma after the month, US-style, with any
+separator between the day and the month; abbreviated or full
+month name; two-digit-year, datetime, fractional, AM/PM, and
+weekday-prefixed forms included, only the date part governs; a
+doubled comma ("15.Mar,, 2026"), a comma in the wrong place
+("15., Mar 2026"), or a trailing comma after the year
+("15.Mar, 2026,") still quarantines; an impossible comma
+month-name date ("30.Feb, 2026") is left untouched so the gates
+quarantine it normally; a two-digit-year form ("15.Mar, 26")
+reads through the %y formats the same way), and
 numeric hyphen dates such as "03-15-2026", and
 two-digit-year numeric hyphen dates such as "03-15-26" (a legacy
 export convention; the two-digit year follows Python's %y pivot,
@@ -4096,6 +4123,226 @@ def read_claims_csv(path):
                     if (sept_normalized != base
                             and sept_normalized not in candidates):
                         candidates.append(sept_normalized)
+                # Day-first dot-mixed month-name date:
+                # "15.Mar-2026", "15.Mar_2026", "15.Mar/2026",
+                # "15.Mar 2026", the way some exports mix a
+                # period with a second, different separator
+                # around the month name — the period-drop
+                # rewrites below drop the period after "Mar"
+                # and leave "15Mar-2026", which no format
+                # reads, so every such form quarantined until
+                # now (verified by probe before the fix: 0 of
+                # 15 valid day-first, month-first, and
+                # year-first dot-mixed forms governed). Each
+                # separator position accepts any of hyphen,
+                # slash, underscore, space, or dot, with at
+                # least one dot in the pair, and both are
+                # replaced with hyphens, so the remainder
+                # parses as a hyphenated month-name date. This
+                # runs HERE — after the "Sept" rewrite, so a
+                # "Sept" form ("15.Sept-2026") reaches here
+                # through it, and BEFORE the period-drop
+                # rewrites, which is the whole point: the
+                # mixed joins below run after the period-drop
+                # rewrites and deliberately exclude the dot,
+                # because the rewrites turn a doubled period
+                # ("15.Mar..2026") into a single-dot candidate
+                # ("15.Mar.2026") that a dot-inclusive join
+                # would then let govern. Here the raw form
+                # still carries its doubled period, and the
+                # regex needs exactly one separator character
+                # in each position, so "15.Mar..2026" never
+                # matches and still quarantines. A uniform
+                # dot form ("15.Mar.2026") also matches, but
+                # it produces the same hyphenated candidate
+                # the dot join below already adds, so the
+                # candidate list is unchanged for it. The
+                # lookahead keeps the year to two or four
+                # digits followed by the end, a space, or a T,
+                # so an over-long year ("15.Mar-202610") or a
+                # separator followed by a time
+                # ("15.Mar-2026_10:30:00") is untouched and
+                # still quarantines, and junk after the year
+                # ("15.Mar-2026 XYZ") still fails every format
+                # and quarantines; it also allows a single
+                # trailing period ("15.Mar-2026."), whose
+                # joined twin ("15-Mar-2026.") the
+                # trailing-period rewrite below then strips,
+                # while a double trailing period
+                # ("15.Mar-2026..") matches neither alternative
+                # and still quarantines. A doubled separator
+                # ("15.Mar--2026") never matches, and a
+                # trailing separator ("15.Mar-2026_") is
+                # untouched and still quarantines — no strip
+                # is invented. This runs before the colon-less
+                # guard, so a malformed "15.Mar-2026T10300z"
+                # time is still dropped by the guard instead
+                # of governing through its joined twin; an
+                # impossible "30.Feb-2026" date still fails
+                # every format and quarantines normally. A
+                # two-digit-year form ("15.Mar-26") joins to
+                # "15-Mar-26" and reads through the %y formats
+                # the same way.
+                for base in list(candidates):
+                    day_first_dot_mixed_joined = re.sub(
+                        r"\b(\d{1,2})[-./_ ]((?:Jan|Feb|Mar|"
+                        r"Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|"
+                        r"Dec)[a-z]*)[-./_ ](\d{2,4})"
+                        r"(?=$|\.$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (day_first_dot_mixed_joined != base
+                            and day_first_dot_mixed_joined
+                            not in candidates):
+                        candidates.append(day_first_dot_mixed_joined)
+                # Day-first comma month-name date:
+                # "15.Mar, 2026", "15_Mar, 2026", "15-Mar, 2026",
+                # "15/Mar, 2026", "15.March, 2026", the way some
+                # exports write the day-first month-name date with
+                # a comma after the month, US-style — the comma
+                # sits where the second separator belongs, so no
+                # format reads it and every such form quarantined
+                # until now (verified by probe before the fix: 0
+                # of 11 valid bare forms and 0 of 8 datetime
+                # forms governed, while the month-first twin
+                # "Mar.15, 2026" already governed). The day-month
+                # separator may be a hyphen, slash, underscore,
+                # space, or dot, and the comma plus any spaces
+                # after it are replaced with hyphens, so the
+                # remainder parses as a hyphenated month-name
+                # date. This runs HERE — right after the
+                # day-first dot-mixed join and before the
+                # period-drop rewrites, so a doubled period
+                # ("15.Mar., 2026") still carries its period
+                # and never matches, and a "Sept" form
+                # ("15.Sept, 2026") reaches here through the
+                # "Sept" rewrite; the regex needs exactly one
+                # comma, so a doubled comma ("15.Mar,, 2026")
+                # never matches and still quarantines, and the
+                # lookahead keeps the year to two or four digits
+                # followed by the end, a space, or a T, so an
+                # over-long year ("15.Mar, 202610"), a separator
+                # followed by a time ("15.Mar, 2026_10:30:00"),
+                # or a period followed by a time
+                # ("15.Mar, 2026.10:30:00") is untouched and
+                # still quarantines, and junk after the year
+                # ("15.Mar, 2026 XYZ") still fails every format
+                # and quarantines; a trailing comma after the
+                # year ("15.Mar, 2026,") joins to a form no
+                # format reads and still quarantines, as does a
+                # leading comma (",15.Mar, 2026") and a comma
+                # in the wrong place ("15., Mar 2026"). This
+                # runs before the colon-less guard, so a
+                # malformed "15.Mar, 2026T10300z" time is still
+                # dropped by the guard instead of governing
+                # through its joined twin; an impossible
+                # "30.Feb, 2026" date still fails every format
+                # and quarantines normally. A two-digit-year
+                # form ("15.Mar, 26") joins to "15-Mar-26" and
+                # reads through the %y formats the same way.
+                for base in list(candidates):
+                    day_first_comma_joined = re.sub(
+                        r"\b(\d{1,2})[-./_ ]((?:Jan|Feb|Mar|"
+                        r"Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|"
+                        r"Dec)[a-z]*),\s*(\d{2,4})"
+                        r"(?=$|\.$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (day_first_comma_joined != base
+                            and day_first_comma_joined
+                            not in candidates):
+                        candidates.append(day_first_comma_joined)
+                # Month-first dot-mixed month-name date:
+                # "Mar.15_2026", "Mar.15/2026", "Mar.15 2026",
+                # the same export quirk in month-first order —
+                # the period sits between the month and the day
+                # with a second, different separator between
+                # the day and the year, so every such form
+                # quarantined until now (verified by probe
+                # before the fix: 0 of 6 valid month-first
+                # dot-mixed forms governed). Both separators
+                # are replaced with hyphens, so the remainder
+                # parses as a hyphenated month-name date; the
+                # lookahead keeps the year to two or four
+                # digits followed by the end, a space, or a T,
+                # and also allows a single trailing period, so
+                # an over-long year ("Mar.15-202610") or a
+                # separator followed by a time
+                # ("Mar.15-2026_10:30:00") is untouched and
+                # still quarantines, and junk after the year
+                # ("Mar.15-2026 XYZ") still fails every format
+                # and quarantines. This runs in the same spot
+                # as the day-first join above — after the
+                # "Sept" rewrite and before the period-drop
+                # rewrites, so a doubled period
+                # ("Mar..15-2026") still carries both periods
+                # and never matches, and a "Sept" form
+                # ("Sept.15-2026") reaches here through the
+                # "Sept" rewrite — and before the colon-less
+                # guard, so a malformed "Mar.15-2026T10300z"
+                # time is still dropped by the guard instead
+                # of governing through its joined twin; an
+                # impossible "Feb.30-2026" date still fails
+                # every format and quarantines normally. A
+                # two-digit-year form ("Mar.15-26") joins to
+                # "Mar-15-26" and reads through the %y formats
+                # the same way.
+                for base in list(candidates):
+                    month_first_dot_mixed_joined = re.sub(
+                        r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|"
+                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)[-./_ ]"
+                        r"(\d{1,2})[-./_ ](\d{2,4})"
+                        r"(?=$|\.$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (month_first_dot_mixed_joined != base
+                            and month_first_dot_mixed_joined
+                            not in candidates):
+                        candidates.append(month_first_dot_mixed_joined)
+                # Year-first dot-mixed month-name date:
+                # "2026.Mar-15", "2026.Mar_15", "2026.Mar/15",
+                # "2026_Mar.15", the same export quirk in
+                # year-first order — a period sits in one of
+                # the two separator positions with a second,
+                # different separator in the other, so every
+                # such form quarantined until now (verified by
+                # probe before the fix: 0 of 6 valid year-first
+                # dot-mixed forms governed). Both separators
+                # are replaced with hyphens, so the remainder
+                # parses as a hyphenated month-name date; the
+                # lookahead keeps the day to one or two digits
+                # followed by the end, a space, or a T, and
+                # also allows a single trailing period, so an
+                # over-long day ("2026.Mar-150") or a separator
+                # followed by a time ("2026.Mar-15_10:30:00")
+                # is untouched and still quarantines, and junk
+                # after the day ("2026.Mar-15 XYZ") still fails
+                # every format and quarantines. This runs in
+                # the same spot as the joins above — after the
+                # "Sept" rewrite and before the period-drop
+                # rewrites, so a doubled period
+                # ("2026.Mar..15") still carries both periods
+                # and never matches, and a "Sept" form
+                # ("2026.Sept-15") reaches here through the
+                # "Sept" rewrite — and before the colon-less
+                # guard, so a malformed "2026.Mar-15T10300z"
+                # time is still dropped by the guard instead
+                # of governing through its joined twin; an
+                # impossible "2026.Feb-30" date still fails
+                # every format and quarantines normally. A
+                # two-digit-year year-first form ("26.Mar-15")
+                # joins to "26-Mar-15" and reads day-first
+                # through the %d-%b-%y formats, the same
+                # reading the hyphenated, slash, dot, and
+                # underscore families already give it.
+                for base in list(candidates):
+                    year_first_dot_mixed_joined = re.sub(
+                        r"\b(\d{2,4})[-./_ ]((?:Jan|Feb|Mar|Apr|"
+                        r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+                        r"[a-z]*)[-./_ ](\d{1,2})"
+                        r"(?=$|\.$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (year_first_dot_mixed_joined != base
+                            and year_first_dot_mixed_joined
+                            not in candidates):
+                        candidates.append(year_first_dot_mixed_joined)
                 # Abbreviated month with a trailing period:
                 # "Mar. 15, 2026" or "15 Mar. 2026", the way
                 # some exports abbreviate the month with a

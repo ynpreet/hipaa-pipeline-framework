@@ -6531,7 +6531,133 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   mixed class breaks the double-dot bad tests, so the next run
   needs a join that runs before the period-drop rewrites. The
   next run probes that family.
-  PUSH LANDED (Dec 6 3:05 PM run): [to be filled after push]
+  PUSH LANDED (Dec 6 3:05 PM run): `github push-files` (first
+  attempt, no restart interruption); main now at
+  73dba9082ed16f6d86526ee86c2c9e220cd10712 (verified via the
+  authenticated get_commit read: message matches, 4 files
+  modified, +356/-4; and via raw.githubusercontent.com, which
+  serves the new PLAN.md entry, the 389-test README count, and
+  the mixed_joined code). Sync record advanced to the new commit.
+- Dec 6, 2026 build block (9:05 PM run): dot-mixed month-name
+  dates (read_claims_csv in hipaa_pipeline_framework/io.py) — the
+  gap the Dec 6 3:05 PM run left open ("next gap: dot-mixed
+  month-name dates ('15.Mar-2026', 'Mar.15_2026', '2026.Mar-15')
+  still quarantine — a dot in the mixed class breaks the double-dot
+  bad tests, so the next run needs a join that runs before the
+  period-drop rewrites"). A dot-mixed month-name date ("15.Mar-2026",
+  "15.Mar_2026", "15.Mar/2026", "15.Mar 2026", "15.March-2026",
+  "Mar.15_2026", "Mar.15/2026", "Mar.15 2026", year-first
+  "2026.Mar-15", "2026.Mar_15", "2026.Mar/15", "2026_Mar.15",
+  abbreviated or full month name, two-digit-year "15.Mar-26" /
+  "Mar.15-26", lowercase, "Sept" spelling, single-digit day) now
+  governs instead of quarantining as unparseable_date, as do its
+  datetimes ("15.Mar-2026 10:30:00", fractional-second
+  timezone-suffixed, AM/PM, hour-only AM/PM, T-separated, space-T,
+  colon-less "15.Mar-2026T103000" and "15.Mar-2026 103000" forms
+  included via the same paths as the dot family, weekday-prefixed
+  forms included). The fix is three new dot-mixed joins in the
+  month-name branch (day-first "15.Mar-2026" -> "15-Mar-2026",
+  month-first "Mar.15_2026" -> "Mar-15-2026", year-first
+  "2026.Mar-15" -> "2026-Mar-15"), each separator position
+  accepting any of hyphen, slash, underscore, space, or dot, with
+  the lookahead also allowing a single trailing period
+  ("15.Mar-2026."), whose joined twin the trailing-period rewrite
+  then strips. The joins run right after the "Sept" rewrite and
+  BEFORE the period-drop rewrites — that placement is the whole
+  fix: the period-drop rewrites turn a doubled period
+  ("15.Mar..2026") into a single-dot candidate ("15.Mar.2026")
+  that a dot-inclusive join placed after them would let govern, but
+  here the raw form still carries its doubled period and the regex
+  needs exactly one separator character in each position, so
+  "15.Mar..2026", "Mar..15-2026", "2026.Mar..15", "Mar-15..2026",
+  and "15-Mar..2026" never match and still quarantine, as do a
+  double trailing period ("15.Mar-2026.."), a period followed by a
+  time ("15.Mar-2026.10:30:00"), and a malformed colon-less time
+  ("15.Mar.2026T10300", dropped by the guard through its joined
+  twin). A two-digit-year year-first form ("26.Mar-15") joins to
+  "26-Mar-15" and reads day-first (2015-03-26), the same reading
+  the hyphenated, slash, dot, and underscore families already give
+  it. Bad forms still quarantine: impossible dates
+  ("30.Feb-2026"), bogus months ("15.Foo-2026"), bad times, bogus
+  weekday labels, unknown zones, an over-long year
+  ("15.Mar-202610"), a separator followed by a time
+  ("15.Mar-2026_10:30:00"), a double separator ("15.Mar--2026"),
+  and a trailing separator ("15.Mar-2026_"). 2 new tests (suite
+  now 391, all passing).
+  Probe before the fix: dot-mixed bare 6 of 21, datetimes 3 of 14
+  (bad forms already quarantined 24 of 24); after the fix the
+  62-form probe passes 62 of 62. Probe lessons from this run: the
+  month-first dot-mixed forms ("Mar.15_2026", "Mar.15/2026",
+  "Mar.15 2026") already governed before the fix, through the
+  space-insertion + period-drop + mixed-join path, and so did
+  "15.Mar 2026" (strptime reads it directly) — only the dot-first
+  day-first and year-first forms were the real gap. Demo
+  re-verified same run (10,000 in -> 1,589 governed, 8,411
+  quarantined, reasons unchanged: 3,557 / 3,198 / 1,646 / 10;
+  runtime 0.564s; governed, quarantine, and summary.json outputs
+  byte-identical to pre-run outputs; audit.csv 10,001 lines; zero
+  raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a dot-mixed 2-row CSV: "15.Mar-2026" governed to
+  2026-03-15, "30.Feb-2026" quarantined). README test count
+  corrected 389 -> 391; the module docstring documents the
+  dot-mixed month-name forms and the before-period-drop placement.
+  Probe script saved at
+  ~/workspace/eb1a-open-source/probe-dot-mixed-month-name-2026-12-06-2105.py.
+  Next gap: day-first month-name dates with a comma after the
+  month ("15.Mar, 2026", "15.March, 2026", "15_Mar, 2026",
+  "15-Mar, 2026", "15/Mar, 2026", two-digit-year and datetime
+  forms included) still quarantine — 0 of 11 probed this run,
+  while the month-first twin ("Mar.15, 2026") already governs.
+  The next run probes that family.
+  PUSH FAILED (Dec 6 9:05 PM run): three `github push-files`
+  attempts, each interrupted by a service restart before
+  completing; remote HEAD verified still 73dba9082ed16f6d86526ee
+  86c2c9e220cd10712 (Dec 6 3:05 PM commit) after every attempt,
+  so nothing landed and the same 4 files are safe to retry —
+  the next run retries the push with
+  hipaa-push-paths-2026-12-06-2105-nul.txt (io.py, tests,
+  README, PLAN.md).
+  Dec 7 3:05 AM run — comma month-name fix LANDED locally
+  (this run): day-first month-name dates with a comma after the
+  month ("15.Mar, 2026", "15.March, 2026", "15_Mar, 2026",
+  "15-Mar, 2026", "15/Mar, 2026", "15 Mar, 2026") now govern
+  through a comma join placed right after the day-first
+  dot-mixed join, before the period-drop rewrites — the comma
+  plus any spaces after it are replaced with hyphens, so the
+  remainder parses as a hyphenated month-name date. A doubled
+  comma ("15.Mar,, 2026"), a comma in the wrong place
+  ("15., Mar 2026"), a trailing comma after the year
+  ("15.Mar, 2026,"), a leading comma (",15.Mar, 2026"), and a
+  doubled period before the comma ("15.Mar., 2026") still
+  quarantine, as do an over-long year ("15.Mar, 202610"), a
+  separator followed by a time ("15.Mar, 2026_10:30:00"), a
+  period followed by a time ("15.Mar, 2026.10:30:00"), and junk
+  after the year ("15.Mar, 2026 XYZ"). 2 new tests (suite now
+  393, all passing in 570.3s).
+  Probe before the fix: comma bare 0 of 11, datetimes 0 of 8
+  (bad forms already quarantined 16 of 16); after the fix the
+  40-form probe passes 40 of 40. Probe lessons from this run:
+  the month-first twin ("Mar.15, 2026") already governed, and
+  the period-drop rewrites would have turned "15.Mar, 2026"
+  into the unreadable "15Mar, 2026", so the join had to run
+  before them — the same placement lesson as the dot-mixed
+  fix. Demo re-verified same run (10,000 in -> 1,589 governed,
+  8,411 quarantined, reasons unchanged: 3,557 / 3,198 / 1,646 /
+  10; runtime 0.454s; governed, quarantine, and summary.json
+  outputs byte-identical to pre-run outputs; audit.csv 10,001
+  lines, audit files differ only by per-run timestamps; zero
+  raw member IDs, zero patient names in all outputs; CLI
+  smoke-tested on a comma 2-row CSV: "15.Mar, 2026" governed
+  to 2026-03-15, "30.Feb, 2026" quarantined). README test count
+  corrected 391 -> 393; the module docstring documents the
+  comma month-name forms and the before-period-drop placement.
+  Probe script saved at
+  ~/workspace/eb1a-open-source/probe-comma-month-name-2026-12-07-0305.py.
+  Next gap: month-first comma month-name dates ("Mar 15, 2026"
+  already governs, but "Mar.15, 2026" governs only through the
+  dot-mixed join — verify the plain "Mar 15, 2026" family is
+  complete) and year-first comma forms ("2026.Mar, 15",
+  "2026, Mar 15") are unprobed — the next run probes them.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
