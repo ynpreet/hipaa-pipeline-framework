@@ -142,15 +142,21 @@ governs; a doubled comma ("2026.Mar,, 15"), a comma after both
 the year and the month ("2026, Mar, 15"), or a trailing comma
 after the day ("2026.Mar, 15,") still quarantines; an
 impossible year-first comma month-name date ("2026.Feb, 30")
-is left untouched so the gates quarantine it normally; only a
-four-digit year joins here — a two-digit-year form
-("26.Mar, 15") keeps the day-first reading the other families
-give it), and month-first comma month-name dates with no space
-after the comma such as "Mar 15,2026" and "Mar 15,26" (the
-comma directly followed by the year; two-digit-year and
-datetime forms included, only the date part governs; an
-over-long year ("Mar 15,202610") or a bad time
-("Mar 15,2026 25:00:00") still quarantines), and
+is left untouched so the gates quarantine it normally; a
+two-digit-year comma-after-month form ("26.Mar, 15") keeps the
+day-first reading the other families give it, while a
+two-digit-year comma-after-year form ("26, Mar 15") reads
+year-first (2026-03-15) through a reorder to "Mar 15, 26" —
+the comma marks the leading number as the year, and a plain
+separator join would misparse it day-first), and month-first
+comma month-name dates with no space after the comma such as
+"Mar 15,2026" and "Mar 15,26" (the comma directly followed by
+the year; the separator between the month and the day may be a
+space, hyphen, slash, underscore, or dot, so "Mar.15,2026"
+governs too, as does a period followed by a space, "Mar.
+15,2026"; two-digit-year and datetime forms included, only the
+date part governs; an over-long year ("Mar 15,202610") or a
+bad time ("Mar 15,2026 25:00:00") still quarantines), and
 numeric hyphen dates such as "03-15-2026", and
 two-digit-year numeric hyphen dates such as "03-15-26" (a legacy
 export convention; the two-digit year follows Python's %y pivot,
@@ -4434,6 +4440,64 @@ def read_claims_csv(path):
                             and year_first_comma_year_joined
                             not in candidates):
                         candidates.append(year_first_comma_year_joined)
+                # Two-digit-year comma-after-year month-name date:
+                # "26, Mar 15" and "26,Mar 15", the same export
+                # quirk with a two-digit year — the comma sits
+                # after the year, so no format reads the form
+                # and every such form quarantined until now
+                # (verified by probe before the fix: 0 of 6
+                # valid bare forms and 0 of 5 datetime forms
+                # governed, while the four-digit twin "2026,
+                # Mar 15" already governed). The comma is the
+                # disambiguator here: it marks the leading
+                # number as the year, exactly as in the
+                # four-digit twin, so the form reads year-first
+                # (2026-03-15) — NOT day-first. A plain
+                # separator join to "26-Mar-15" would misparse
+                # it as 2015-03-26, because "%d-%b-%y" precedes
+                # "%b-%d-%y" in the format list, so this join
+                # REORDERS instead: "26, Mar 15" becomes
+                # "Mar 15, 26", which "%b %d, %y" reads as
+                # 2026-03-15 — the same date the month-first
+                # two-digit-year form "Mar 15,26" already
+                # gives. That is the whole point of the comma:
+                # without it, "26 Mar 15" still reads day-first
+                # (2015-03-26) through "%d %b %y", and this
+                # join never touches it. The regex needs exactly
+                # one comma, so a doubled comma ("26,, Mar 15")
+                # or a comma after both the year and the month
+                # ("26, Mar, 15") never matches and still
+                # quarantines, and the lookahead keeps the day
+                # to one or two digits followed by the end, a
+                # space, or a T, so a separator followed by a
+                # time ("26, Mar 15_10:30:00") is untouched and
+                # still quarantines, and junk after the day
+                # ("26, Mar 15 XYZ") still fails every format
+                # and quarantines; a trailing comma after the
+                # day ("26, Mar 15,") joins to a form no format
+                # reads and still quarantines, as does a leading
+                # comma (",26, Mar 15", whose leading comma
+                # survives the reorder). This runs in the same
+                # spot as the joins above — after the "Sept"
+                # rewrite and before the period-drop rewrites —
+                # and before the colon-less guard, so a
+                # malformed "26, Mar 15T10300z" time is still
+                # dropped by the guard instead of governing
+                # through its joined twin; an impossible "26,
+                # Feb 30" date still fails every format and
+                # quarantines normally.
+                for base in list(candidates):
+                    two_digit_year_comma_year_joined = re.sub(
+                        r"\b(\d{2}),\s*((?:Jan|Feb|Mar|Apr|"
+                        r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+                        r"[a-z]*) (\d{1,2})"
+                        r"(?=$|\.$|[\sT])",
+                        r"\2 \3, \1", base, flags=re.IGNORECASE)
+                    if (two_digit_year_comma_year_joined != base
+                            and two_digit_year_comma_year_joined
+                            not in candidates):
+                        candidates.append(
+                            two_digit_year_comma_year_joined)
                 # Month-first comma month-name date with no space
                 # after the comma: "Mar 15,2026" and "Mar 15,26",
                 # the way some exports write the month-first
@@ -4442,16 +4506,30 @@ def read_claims_csv(path):
                 # forms quarantined until now (verified by probe
                 # before the fix: 0 of 2 governed, while the
                 # spaced twin "Mar 15, 2026" already governed).
-                # The comma with no space after it is replaced
-                # with a hyphen, so the remainder parses as a
-                # hyphenated month-name date; the regex needs the
-                # comma directly followed by the year, so the
-                # spaced form is untouched here and a doubled
-                # comma ("Mar.15,, 2026") never matches and
-                # still quarantines, and the lookahead keeps the
-                # year to two or four digits followed by the
-                # end, a space, or a T, so an over-long year
-                # ("Mar 15,202610") is untouched and still
+                # The separator between the month and the day
+                # may be a space, hyphen, slash, underscore, or
+                # dot, so a dot-mixed form ("Mar.15,2026",
+                # "Mar.15,26") joins here too — it quarantined
+                # until now (verified by probe before the fix: 0
+                # of 10 valid bare forms and 0 of 6 datetime
+                # forms governed) because the dot-mixed join
+                # needs a separator from [-./_ ] where the comma
+                # sits, and this join needed a literal space
+                # where the dot sits. A period followed by a
+                # space ("Mar. 15,2026") joins through the
+                # second loop below — the abbreviated-period
+                # rewrite runs after the joins, so without it
+                # that form would still quarantine. The comma
+                # with no space after it is replaced with a
+                # hyphen, so the remainder parses as a
+                # hyphenated month-name date; each regex needs
+                # the comma directly followed by the year, so
+                # the spaced form is untouched here and a
+                # doubled comma ("Mar.15,, 2026") never matches
+                # and still quarantines, and the lookahead
+                # keeps the year to two or four digits followed
+                # by the end, a space, or a T, so an over-long
+                # year ("Mar 15,202610") is untouched and still
                 # quarantines. This runs in the same spot as the
                 # joins above — after the "Sept" rewrite and
                 # before the period-drop rewrites — and before
@@ -4466,7 +4544,7 @@ def read_claims_csv(path):
                 for base in list(candidates):
                     month_first_comma_nospace_joined = re.sub(
                         r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|"
-                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*) "
+                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)[-./_ ]"
                         r"(\d{1,2}),(\d{2,4})"
                         r"(?=$|\.$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
@@ -4475,6 +4553,18 @@ def read_claims_csv(path):
                             not in candidates):
                         candidates.append(
                             month_first_comma_nospace_joined)
+                for base in list(candidates):
+                    month_first_comma_nospace_period_joined = re.sub(
+                        r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|"
+                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)\.\s+"
+                        r"(\d{1,2}),(\d{2,4})"
+                        r"(?=$|\.$|[\sT])",
+                        r"\1-\2-\3", base, flags=re.IGNORECASE)
+                    if (month_first_comma_nospace_period_joined != base
+                            and month_first_comma_nospace_period_joined
+                            not in candidates):
+                        candidates.append(
+                            month_first_comma_nospace_period_joined)
                 # Abbreviated month with a trailing period:
                 # "Mar. 15, 2026" or "15 Mar. 2026", the way
                 # some exports abbreviate the month with a

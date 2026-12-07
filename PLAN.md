@@ -6726,6 +6726,62 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   month-name dates govern (suite 395)"). Verified by remote
   blob SHA vs local git hash-object: io.py, tests, README,
   PLAN.md all match.
+  Dec 7 3:05 PM run — dot-mixed month-first no-space comma
+  and two-digit-year comma-after-year fix LANDED locally
+  (this run): dot-mixed month-first dates with a no-space
+  comma ("Mar.15,2026", "Mar.15,26", "March.15,2026",
+  "Mar.5,2026", "mar.15,2026", and the hyphen/slash/
+  underscore twins "Mar-15,2026", "Mar/15,2026",
+  "Mar_15,2026", plus the period-space form "Mar.
+  15,2026") now govern through the month-first comma
+  no-space join, whose month-day separator widened from a
+  literal space to [-./_ ] with a second loop for the
+  period-space form — the dot-mixed join could not reach
+  them (it needs a separator where the comma sits) and the
+  old join needed a space where the dot sits, and the
+  period-space form needed its own loop because the
+  abbreviated-period rewrite runs after the joins. The
+  two-digit-year comma-after-year form ("26, Mar 15",
+  "26,Mar 15", "26, March 15") now governs as 2026-03-15
+  through a REORDER join to "Mar 15, 26" ("%b %d, %y") —
+  the comma marks the leading number as the year, exactly
+  as in the four-digit twin, and a plain separator join to
+  "26-Mar-15" would have misparsed it day-first as
+  2015-03-26 ("%d-%b-%y" precedes "%b-%d-%y"); without the
+  comma, "26 Mar 15" still reads day-first (2015-03-26),
+  verified. 2 new tests (suite now 397, all passing in
+  646.8s).
+  Probe before the fix: dot-mixed nospace bare 3 of 10
+  (only the spaced "Mar.15, 2026", the double-spaced
+  "Mar.15,  2026", and "Sept.15,2026" governed), datetimes
+  0 of 6; two-digit-year
+  comma-after-year bare 1 of 7 (only the "26-Mar-15"
+  day-first control), datetimes 0 of 5; bad forms already
+  quarantined 22 of 22; after the fix the 50-form probe
+  passes 50 of 50. Probe lessons from this run: the comma
+  is the disambiguator for a two-digit leading number —
+  with it the form is year-first, without it day-first —
+  so the fix had to reorder rather than join separators,
+  and the period-space form needed its own loop because
+  the period rewrite runs after the joins. Demo re-verified
+  same run (10,000 in -> 1,589 governed, 8,411 quarantined,
+  reasons unchanged: 3,557 / 3,198 / 1,646 / 10; runtime
+  0.403s; governed, quarantine, and summary.json outputs
+  byte-identical across re-runs; audit.csv 10,001 lines,
+  zero raw member IDs, zero patient names in all outputs;
+  CLI smoke-tested on a 4-row CSV: "Mar.15,2026", "26, Mar
+  15", and "Mar.15,2026" governed to 2026-03-15, "26, Feb
+  30" quarantined). README test count corrected 395 ->
+  397; the module docstring documents the dot-mixed
+  no-space forms, the period-space form, and the
+  two-digit-year reorder. Probe script saved at
+  ~/workspace/eb1a-open-source/probe-dot-mixed-nospace-comma-2026-12-07-1505.py.
+  Next gap: unprobed — the "Sept" no-space comma twin
+  ("Sept.15,2026" already governs; check "Sept 15,2026"
+  spacing variants) and the two-digit-year comma-after-month
+  datetime family ("26.Mar, 15 10:30:00" governs day-first
+  today — verify the full datetime set) are the next
+  families to probe.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
