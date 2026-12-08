@@ -6851,6 +6851,14 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   "15.  Mar-2026" or "2026.  Mar, 15", likely still
   quarantines) and the single-digit-year forms
   ("15.Mar, 5", "26.Mar, 5") that %y still refuses.
+  PUSHED Dec 7 9:05 PM run (this run): `github push-files`
+  landed as commit
+  f0516d93519baf174d6ec0bb962e7f7d143bf9c2 ("Sept
+  multi-space no-space-comma dates govern; Sept
+  double-period quarantines; comma-after-month day-first
+  verified (suite 399)"). Verified by remote blob SHA vs
+  local git hash-object: io.py, tests, README, PLAN.md all
+  match.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
