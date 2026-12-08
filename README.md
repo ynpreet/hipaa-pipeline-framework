@@ -10,7 +10,14 @@ in this repo. Demos use synthetic data only.
 ## Modules
 
 - `hipaa_pipeline_framework/deidentification.py` — Safe Harbor style
-  identifier handling: one-way member-ID hashing, identifier stripping.
+  identifier handling: one-way member-ID hashing, identifier stripping,
+  plus generalization helpers — `generalize_zip` (three digits, "000"
+  for HHS-restricted prefixes), `date_to_year` (year only),
+  `generalize_age` (over 89 aggregated to "90+"), and
+  `safe_harbor_record` applying all of them to a record copy. Invalid
+  inputs raise ValueError instead of passing through ungeneralized.
+  These implement individual Safe Harbor rules; they do not by
+  themselves certify a dataset as de-identified.
 - `hipaa_pipeline_framework/quality.py` — data-quality gates for
   claims-like records: required fields, real-calendar date validation,
   positive amounts, dedupe. Failures are quarantined with a reason,
@@ -83,8 +90,10 @@ python3 -m hipaa_pipeline_framework input.csv \
 python3 -m unittest discover -s tests -v
 ```
 
-401 stdlib-only tests (Dec 8, 2026, all passing): hash determinism and
-uniqueness, identifier stripping, every quality gate (missing field,
+407 stdlib-only tests (Dec 8, 2026, all passing): hash determinism and
+uniqueness, identifier stripping, Safe Harbor generalization
+(ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
+aggregation, whole-record generalization without mutating the input), every quality gate (missing field,
 impossible/non-ISO date, invalid amount, duplicate), audit-log
 JSON-lines output, read-back, and summary tallies, secure-default config validation
 (defaults secure, each insecure override flagged, defaults are fresh

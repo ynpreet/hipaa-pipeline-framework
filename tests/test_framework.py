@@ -21,11 +21,15 @@ from hipaa_pipeline_framework import (  # noqa: E402
     GOVERNED_COLUMNS,
     QUARANTINE_COLUMNS,
     QuarantineReason,
+    date_to_year,
     default_pipeline_config,
+    generalize_age,
+    generalize_zip,
     hash_member_id,
     is_secure,
     read_claims_csv,
     run_pipeline,
+    safe_harbor_record,
     strip_identifiers,
     summarize_run,
     validate_config,
@@ -67,6 +71,45 @@ class TestDeidentification(unittest.TestCase):
             self.assertNotIn(col, stripped)
         self.assertEqual(stripped["service_date"], "2026-03-15")
         self.assertEqual(stripped["diagnosis_code"], "E11.9")
+
+    def test_generalize_zip_keeps_three_digits(self):
+        self.assertEqual(generalize_zip("02125"), "021")
+        self.assertEqual(generalize_zip(" 02125-1234 "), "021")
+
+    def test_generalize_zip_restricted_prefix_is_000(self):
+        for zip_code in ("03601", "10282", "89301-9999"):
+            self.assertEqual(generalize_zip(zip_code), "000")
+
+    def test_generalize_zip_rejects_invalid(self):
+        for bad in ("0212", "021256", "ABCDE", "", "02125-123"):
+            with self.assertRaises(ValueError):
+                generalize_zip(bad)
+
+    def test_date_to_year_and_invalid_dates(self):
+        self.assertEqual(date_to_year("2026-03-15"), 2026)
+        for bad in ("2026-02-30", "03/15/2026", ""):
+            with self.assertRaises(ValueError):
+                date_to_year(bad)
+
+    def test_generalize_age_aggregates_over_89(self):
+        self.assertEqual(generalize_age(89), "89")
+        self.assertEqual(generalize_age(90), "90+")
+        self.assertEqual(generalize_age("104"), "90+")
+        for bad in (-1, "old", True):
+            with self.assertRaises(ValueError):
+                generalize_age(bad)
+
+    def test_safe_harbor_record_generalizes_without_mutating(self):
+        rec = good_record(zip_code="02125", age=94)
+        out = safe_harbor_record(rec)
+        self.assertNotIn("patient_name", out)
+        self.assertNotIn("member_id", out)
+        self.assertNotIn("service_date", out)
+        self.assertEqual(out["service_year"], 2026)
+        self.assertEqual(out["zip_code"], "021")
+        self.assertEqual(out["age"], "90+")
+        self.assertEqual(rec["service_date"], "2026-03-15")
+        self.assertEqual(rec["age"], 94)
 
 
 class TestQualityGates(unittest.TestCase):

@@ -6899,6 +6899,44 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   Next gap: single-digit-year forms ("15.Mar, 5",
   "26.Mar, 5") that %y still refuses, and tab separators in
   the same joins (unprobed).
+  PUSHED Dec 8 3:05 AM run (this run): `github push-files`
+  landed as commit
+  855e898d0ee7bf920262784ed48eaf249614b721 ("Double-space
+  month-name dates govern (suite 401)") after two attempts
+  died on service restarts with remote HEAD verified still
+  ac9d4e1a each time. Verified by remote blob SHA vs local
+  git hash-object: io.py, tests, README, PLAN.md all match.
+  This push note was added after the push, so it rides on
+  the next run's push.
+
+
+  Dec 8 3:05 PM run: pivoted off the saturated date-parser
+  increments to the thinnest core module — de-identification
+  had only hashing + identifier stripping for a HIPAA
+  framework. Added Safe Harbor generalization helpers
+  (45 CFR 164.514(b)(2)): generalize_zip (first three digits;
+  "000" for the 13 HHS-restricted prefixes; ZIP+4 accepted),
+  date_to_year (year only, real-calendar validated),
+  generalize_age (over 89 aggregated to "90+"), and
+  safe_harbor_record applying all of them plus identifier
+  stripping to a copy, never mutating the input. Invalid
+  inputs raise ValueError (fail closed) instead of passing
+  through ungeneralized. Docstring and README state plainly
+  that these implement individual Safe Harbor rules and do
+  not by themselves certify a dataset as de-identified.
+  Exported from the package __init__. 6 new tests (suite now
+  407, all passing in 664.8s; new tests run immediately
+  after adding). Demo re-verified same run (10,000 in ->
+  1,589 governed, 8,411 quarantined, reasons unchanged:
+  3,557 / 3,198 / 1,646 / 10; runtime 0.400s). README test
+  count corrected 401 -> 407 and the de-identification
+  module line now describes the helpers. Next gap:
+  safe_harbor_record covers zip/date/age only — other Safe
+  Harbor categories (geography below state, phone/fax,
+  URLs/IPs, device/account numbers) are stripped only if
+  named in IDENTIFIER_COLUMNS, and the governed pipeline
+  output still carries full service_date, so a year-only
+  governed-output mode is the natural follow-on.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
