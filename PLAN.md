@@ -6782,6 +6782,75 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   datetime family ("26.Mar, 15 10:30:00" governs day-first
   today — verify the full datetime set) are the next
   families to probe.
+  PUSHED Dec 7 3:05 PM run (this run): `github push-files`
+  landed as commit
+  19fdaff494d3e0d7eec87320013ea09b9e812c98 ("Dot-mixed
+  no-space comma and two-digit-year comma-after-year dates
+  govern (suite 397)"). Verified by remote blob SHA vs
+  local git hash-object: io.py, tests, README, PLAN.md all
+  match.
+  Dec 7 9:05 PM run: probed the two families the 3:05 PM run
+  left open — the "Sept" no-space comma twin ("Sept 15,2026"
+  spacing variants) and the two-digit-year comma-after-month
+  family ("26.Mar, 15" bare and datetimes). Probe before the
+  fix: sept-nospace-comma bare 9 of 10 (only "Sept  15,2026"
+  quarantined — the month-first comma nospace join needed a
+  single-character separator where the double space sits),
+  datetimes 6 of 6; two-digit-year comma-after-month bare
+  0 of 8 and datetimes 0 of 6 against year-first
+  expectations — but those expectations were wrong, and
+  checking them is what this run settled: the family reads
+  DAY-FIRST, as the module docstring already said. The comma
+  sits after the month, not after the leading number, so it
+  does not mark the leading number as the year the way
+  "26, Mar 15" does, and the same "NN.Mon, NN" shape
+  resolves day-first in "15.Mar, 26" (2026-03-15), so
+  "26.Mar, 15" reading 2015-03-26 is consistent, not a bug
+  — every separator (dot, hyphen, slash, underscore, space)
+  reads the same day-first way, bare and datetime alike;
+  under that reading "26.Mar, 32" (2032-03-26) and
+  "26.Feb, 30" (2030-02-26) are valid dates, and the
+  single-digit year "26.Mar, 5" still quarantines since %y
+  needs two digits. Two real gaps the probe found and this
+  run fixed: (1) more than one space between the month and
+  the day in a no-space-comma date ("Sept  15,2026",
+  "Mar  15,2026", and "Sept.  15,2026" through the "Sept"
+  rewrite) — the join separator is now one of -./_ or one
+  or more spaces, so a doubled period ("Mar..15,2026")
+  still never matches and still quarantines; (2) a doubled
+  period after "Sept" ("Sept..15,2026") governed, because
+  the "Sept" rewrite ate one period and left "Sep.15,2026"
+  while the plain twin "Mar..15,2026" quarantined — the
+  rewrite lookahead now also excludes a following period,
+  so the form is never rewritten and still quarantines.
+  After the fix the 59-form probe passes 59 of 59. 2 new
+  tests (suite now 399, all passing in 663.5s). Demo
+  re-verified same run (10,000 in -> 1,589 governed, 8,411
+  quarantined, reasons unchanged: 3,557 / 3,198 / 1,646 /
+  10; runtime 0.430s; governed, quarantine, and summary.json
+  outputs byte-identical across re-runs; audit.csv 10,001
+  lines, zero raw member IDs, zero patient names in all
+  outputs; CLI smoke-tested on a 4-row CSV: "Sept  15,2026"
+  and "Mar  15,2026" governed to 2026-09-15 / 2026-03-15,
+  "Sept..15,2026" quarantined, "26.Mar, 15" governed
+  day-first to 2015-03-26). README test count corrected
+  397 -> 399; the module docstring now records the
+  day-first verification, the multi-space join, and the
+  double-period guard. Probe script saved at
+  ~/workspace/eb1a-open-source/probe-sept-nospace-comma-2026-12-07-2105.py.
+  Note: the first edit of the two new tests landed with
+  tripled backslashes before the quotes and doubled
+  backslashes before the line-ending n (the suite caught
+  it: "missing required columns: claim_amount"); fixed with
+  a chr(92) replace script and the tests pass — always run
+  new tests immediately after adding them. Next gap:
+  unprobed — the same single-character separator in the
+  other joins (day-first, month-first, and year-first
+  dot-mixed joins and the year-first comma join use
+  [-./_ ] too, so a double space there, e.g.
+  "15.  Mar-2026" or "2026.  Mar, 15", likely still
+  quarantines) and the single-digit-year forms
+  ("15.Mar, 5", "26.Mar, 5") that %y still refuses.
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)

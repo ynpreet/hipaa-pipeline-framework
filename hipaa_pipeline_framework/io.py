@@ -144,7 +144,16 @@ after the day ("2026.Mar, 15,") still quarantines; an
 impossible year-first comma month-name date ("2026.Feb, 30")
 is left untouched so the gates quarantine it normally; a
 two-digit-year comma-after-month form ("26.Mar, 15") keeps the
-day-first reading the other families give it, while a
+day-first reading the other families give it — verified by probe
+Dec 7, 2026, 21:05: bare and datetime forms, every separator
+(dot, hyphen, slash, underscore, space), all read day-first
+(2015-03-26), the same reading "15.Mar, 26" gives
+(2026-03-15), so the "NN.Mon, NN" shape resolves day-first
+consistently; the comma after the month does not mark the
+leading number as the year — only a comma directly after the
+leading number does that, as in "26, Mar 15" — and a
+single-digit year ("26.Mar, 5") still quarantines, since %y
+needs two digits), while a
 two-digit-year comma-after-year form ("26, Mar 15") reads
 year-first (2026-03-15) through a reorder to "Mar 15, 26" —
 the comma marks the leading number as the year, and a plain
@@ -154,7 +163,10 @@ comma month-name dates with no space after the comma such as
 the year; the separator between the month and the day may be a
 space, hyphen, slash, underscore, or dot, so "Mar.15,2026"
 governs too, as does a period followed by a space, "Mar.
-15,2026"; two-digit-year and datetime forms included, only the
+15,2026"; more than one space between the month and the day
+also governs ("Sept  15,2026", "Mar  15,2026" — the separator
+is one of -./_ or one or more spaces, so a doubled period
+("Mar..15,2026") still never matches and still quarantines); two-digit-year and datetime forms included, only the
 date part governs; an over-long year ("Mar 15,202610") or a
 bad time ("Mar 15,2026 25:00:00") still quarantines), and
 numeric hyphen dates such as "03-15-2026", and
@@ -4126,7 +4138,13 @@ def read_claims_csv(path):
                 # governing on strptime leniency through its
                 # rewritten twin. The lookahead keeps "September"
                 # untouched — "Sept" followed by a letter is not
-                # a "Sept" token — and the negative letter
+                # a "Sept" token — and it also excludes a
+                # following period, so a doubled period
+                # ("Sept..15,2026") is never rewritten and still
+                # quarantines: before this guard the rewrite ate
+                # one period and left "Sep.15,2026", which
+                # governed, while the plain twin "Mar..15,2026"
+                # quarantined. The negative letter
                 # lookbehind keeps words such as "Septimus"
                 # and "XSept" untouched too; an impossible
                 # "Sept" date ("Sept 31, 2026") still fails
@@ -4142,7 +4160,7 @@ def read_claims_csv(path):
                 # "Sept" sits at the start there).
                 for base in list(candidates):
                     sept_normalized = re.sub(
-                        r"(?<![A-Za-z])Sept\.?(?![A-Za-z])",
+                        r"(?<![A-Za-z])Sept\.?(?![A-Za-z.])",
                         "Sep", base, flags=re.IGNORECASE)
                     if (sept_normalized != base
                             and sept_normalized not in candidates):
@@ -4519,7 +4537,17 @@ def read_claims_csv(path):
                 # space ("Mar. 15,2026") joins through the
                 # second loop below — the abbreviated-period
                 # rewrite runs after the joins, so without it
-                # that form would still quarantine. The comma
+                # that form would still quarantine. More than
+                # one space between the month and the day also
+                # joins here ("Sept  15,2026" and "Mar  15,2026"
+                # quarantined until now — verified by probe
+                # before the fix: 0 of 2 governed, while the
+                # single-space twins already governed — because
+                # the separator was a single character from
+                # [-./_ ]; it is now one of -./_ or one or more
+                # spaces, so a doubled period ("Mar..15,2026")
+                # still never matches and still quarantines).
+                # The comma
                 # with no space after it is replaced with a
                 # hyphen, so the remainder parses as a
                 # hyphenated month-name date; each regex needs
@@ -4544,7 +4572,7 @@ def read_claims_csv(path):
                 for base in list(candidates):
                     month_first_comma_nospace_joined = re.sub(
                         r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|"
-                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)[-./_ ]"
+                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)(?:[-./_]| +)"
                         r"(\d{1,2}),(\d{2,4})"
                         r"(?=$|\.$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
