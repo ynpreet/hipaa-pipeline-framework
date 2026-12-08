@@ -169,6 +169,16 @@ is one of -./_ or one or more spaces, so a doubled period
 ("Mar..15,2026") still never matches and still quarantines); two-digit-year and datetime forms included, only the
 date part governs; an over-long year ("Mar 15,202610") or a
 bad time ("Mar 15,2026 25:00:00") still quarantines), and
+double-space month-name dates such as "15.  Mar-2026",
+"15  Mar-2026", "2026.  Mar, 15", and "2026, Mar  15" (more
+than one space in a separator position of the dot-mixed,
+comma, and mixed joins above — including a dot followed by
+spaces — governs the same way; verified by probe Dec 8, 2026,
+03:05: 26 of 48 forms governed before the widening, the
+month-first family already governing through the
+space-insertion path; a doubled period with spaces
+("15..  Mar-2026", "15.  .Mar-2026") still never matches and
+still quarantines, as does an impossible "30.  Feb-2026"), and
 numeric hyphen dates such as "03-15-2026", and
 two-digit-year numeric hyphen dates such as "03-15-26" (a legacy
 export convention; the two-digit year follows Python's %y pivot,
@@ -4227,9 +4237,9 @@ def read_claims_csv(path):
                 # the same way.
                 for base in list(candidates):
                     day_first_dot_mixed_joined = re.sub(
-                        r"\b(\d{1,2})[-./_ ]((?:Jan|Feb|Mar|"
+                        r"\b(\d{1,2})(?:[-./_]|\. +| +)((?:Jan|Feb|Mar|"
                         r"Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|"
-                        r"Dec)[a-z]*)[-./_ ](\d{2,4})"
+                        r"Dec)[a-z]*)(?:[-./_]|\. +| +)(\d{2,4})"
                         r"(?=$|\.$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
                     if (day_first_dot_mixed_joined != base
@@ -4283,7 +4293,7 @@ def read_claims_csv(path):
                 # reads through the %y formats the same way.
                 for base in list(candidates):
                     day_first_comma_joined = re.sub(
-                        r"\b(\d{1,2})[-./_ ]((?:Jan|Feb|Mar|"
+                        r"\b(\d{1,2})(?:[-./_]|\. +| +)((?:Jan|Feb|Mar|"
                         r"Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|"
                         r"Dec)[a-z]*),\s*(\d{2,4})"
                         r"(?=$|\.$|[\sT])",
@@ -4330,8 +4340,8 @@ def read_claims_csv(path):
                 for base in list(candidates):
                     month_first_dot_mixed_joined = re.sub(
                         r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|"
-                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)[-./_ ]"
-                        r"(\d{1,2})[-./_ ](\d{2,4})"
+                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)(?:[-./_]|\. +| +)"
+                        r"(\d{1,2})(?:[-./_]|\. +| +)(\d{2,4})"
                         r"(?=$|\.$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
                     if (month_first_dot_mixed_joined != base
@@ -4376,9 +4386,9 @@ def read_claims_csv(path):
                 # underscore families already give it.
                 for base in list(candidates):
                     year_first_dot_mixed_joined = re.sub(
-                        r"\b(\d{2,4})[-./_ ]((?:Jan|Feb|Mar|Apr|"
+                        r"\b(\d{2,4})(?:[-./_]|\. +| +)((?:Jan|Feb|Mar|Apr|"
                         r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
-                        r"[a-z]*)[-./_ ](\d{1,2})"
+                        r"[a-z]*)(?:[-./_]|\. +| +)(\d{1,2})"
                         r"(?=$|\.$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
                     if (year_first_dot_mixed_joined != base
@@ -4438,7 +4448,7 @@ def read_claims_csv(path):
                 # it, day-first (2015-03-26).
                 for base in list(candidates):
                     year_first_comma_joined = re.sub(
-                        r"\b(\d{4})[-./_ ]((?:Jan|Feb|Mar|"
+                        r"\b(\d{4})(?:[-./_]|\. +| +)((?:Jan|Feb|Mar|"
                         r"Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|"
                         r"Dec)[a-z]*),\s*(\d{1,2})"
                         r"(?=$|\.$|[\sT])",
@@ -4451,7 +4461,7 @@ def read_claims_csv(path):
                     year_first_comma_year_joined = re.sub(
                         r"\b(\d{4}),\s*((?:Jan|Feb|Mar|Apr|"
                         r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
-                        r"[a-z]*) (\d{1,2})"
+                        r"[a-z]*) +(\d{1,2})"
                         r"(?=$|\.$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
                     if (year_first_comma_year_joined != base
@@ -4508,7 +4518,7 @@ def read_claims_csv(path):
                     two_digit_year_comma_year_joined = re.sub(
                         r"\b(\d{2}),\s*((?:Jan|Feb|Mar|Apr|"
                         r"May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
-                        r"[a-z]*) (\d{1,2})"
+                        r"[a-z]*) +(\d{1,2})"
                         r"(?=$|\.$|[\sT])",
                         r"\2 \3, \1", base, flags=re.IGNORECASE)
                     if (two_digit_year_comma_year_joined != base
@@ -5120,9 +5130,9 @@ def read_claims_csv(path):
                 # %y formats the same way.
                 for base in list(candidates):
                     day_first_mixed_joined = re.sub(
-                        r"\b(\d{1,2})[-/_ ]((?:Jan|Feb|Mar|"
+                        r"\b(\d{1,2})(?:[-/_]| +)((?:Jan|Feb|Mar|"
                         r"Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|"
-                        r"Dec)[a-z]*)[-/_ ](\d{2,4})"
+                        r"Dec)[a-z]*)(?:[-/_]| +)(\d{2,4})"
                         r"(?=$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
                     if (day_first_mixed_joined != base
@@ -5164,8 +5174,8 @@ def read_claims_csv(path):
                 for base in list(candidates):
                     month_first_mixed_joined = re.sub(
                         r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|"
-                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)[-/_ ]"
-                        r"(\d{1,2})[-/_ ](\d{2,4})"
+                        r"Aug|Sep|Oct|Nov|Dec)[a-z]*)(?:[-/_]| +)"
+                        r"(\d{1,2})(?:[-/_]| +)(\d{2,4})"
                         r"(?=$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
                     if (month_first_mixed_joined != base
@@ -5205,9 +5215,9 @@ def read_claims_csv(path):
                 # families already give it.
                 for base in list(candidates):
                     year_first_mixed_joined = re.sub(
-                        r"\b(\d{2,4})[-/_ ]((?:Jan|Feb|Mar|"
+                        r"\b(\d{2,4})(?:[-/_]| +)((?:Jan|Feb|Mar|"
                         r"Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|"
-                        r"Dec)[a-z]*)[-/_ ](\d{1,2})"
+                        r"Dec)[a-z]*)(?:[-/_]| +)(\d{1,2})"
                         r"(?=$|[\sT])",
                         r"\1-\2-\3", base, flags=re.IGNORECASE)
                     if (year_first_mixed_joined != base

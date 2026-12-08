@@ -6860,6 +6860,46 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   local git hash-object: io.py, tests, README, PLAN.md all
   match.
 
+  Dec 8 3:05 AM run: closed the double-space gap the Dec 7
+  9:05 PM run left open. Probe before the fix: 26 of 48 forms
+  governed — the month-first family already governed through
+  the space-insertion path, but day-first ("15.  Mar-2026",
+  "15  Mar, 2026"), year-first ("2026.  Mar-15", "2026  Mar.15",
+  "2026.  Mar, 15", "2026, Mar  15"), and mixed ("15  Mar-2026",
+  "Mar-15  2026", "2026-Mar  15") double-space forms all
+  quarantined, because those joins still used a
+  single-character separator class. Fix: the eight
+  pre-period-drop join separators (day-first / month-first /
+  year-first dot-mixed, day-first comma, year-first comma)
+  widened from [-./_ ] to (?:[-./_]|\. +| +) — a dot followed
+  by spaces, or one or more spaces — the six mixed-join
+  separators (after the period-drop rewrites, dot still
+  deliberately excluded) widened from [-/_ ] to (?:[-/_]| +),
+  and the comma-after-year joins' month-day space widened to
+  one or more spaces. A doubled period with spaces
+  ("15..  Mar-2026", "15.  .Mar-2026", "Mar..  15-2026")
+  still never matches and still quarantines, as do an
+  impossible "30.  Feb-2026", a doubled comma
+  ("2026,,  Mar 15"), and a bad time. After the fix the
+  48-form probe passes 48 of 48. 2 new tests (suite now 401,
+  all passing in 655.7s; new tests run immediately after
+  adding, per the Dec 7 note). Demo re-verified same run
+  (10,000 in -> 1,589 governed, 8,411 quarantined, reasons
+  unchanged: 3,557 / 3,198 / 1,646 / 10; runtime 0.386s;
+  governed, quarantine, and summary.json outputs
+  byte-identical to pre-run, audit files differ only by
+  per-run timestamps; audit.csv 10,001 lines, zero raw
+  member IDs in governed/quarantine outputs; CLI
+  smoke-tested on a 3-row CSV: "15.  Mar-2026" and
+  "2026, Mar  15" governed to 2026-03-15, "30.  Feb-2026"
+  quarantined). README test count corrected 399 -> 401; the
+  module docstring now records the double-space family.
+  Probe script saved at
+  ~/workspace/eb1a-open-source/probe-double-space-joins-2026-12-08-0305.py.
+  Next gap: single-digit-year forms ("15.Mar, 5",
+  "26.Mar, 5") that %y still refuses, and tab separators in
+  the same joins (unprobed).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
