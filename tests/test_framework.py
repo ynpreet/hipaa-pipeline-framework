@@ -113,6 +113,68 @@ class TestDeidentification(unittest.TestCase):
         self.assertEqual(rec["service_date"], "2026-03-15")
         self.assertEqual(rec["age"], 94)
 
+    def test_safe_harbor_record_strips_other_categories(self):
+        rec = good_record(
+            city="Boston", county="Suffolk", street_address="1 Main St",
+            state="MA", phone="857-555-0100", fax="857-555-0101",
+            email="p@example.com", ssn="123-45-6789", mrn="MRN-1",
+            account_number="AC-1", license_number="LIC-1",
+            vin="VIN-1", device_serial="DEV-1",
+            url="https://example.com/p", ip_address="192.0.2.1",
+            fingerprint="FP-1", full_face_photo="photo.jpg",
+            zip_code="02125", age=40)
+        out = safe_harbor_record(rec)
+        for col in ("city", "county", "street_address", "phone", "fax",
+                    "email", "ssn", "mrn", "account_number",
+                    "license_number", "vin", "device_serial", "url",
+                    "ip_address", "fingerprint", "full_face_photo",
+                    "patient_name", "member_id"):
+            self.assertNotIn(col, out)
+        # State, ZIP-3, and clinical fields survive.
+        self.assertEqual(out["state"], "MA")
+        self.assertEqual(out["zip_code"], "021")
+        self.assertEqual(out["diagnosis_code"], "E11.9")
+        self.assertEqual(out["service_year"], 2026)
+        # Input untouched.
+        self.assertEqual(rec["city"], "Boston")
+        self.assertEqual(rec["ssn"], "123-45-6789")
+
+    def test_safe_harbor_record_strips_case_insensitively(self):
+        out = safe_harbor_record(good_record(SSN="123-45-6789",
+                                             City="Boston",
+                                             Email="p@example.com"))
+        for col in ("SSN", "City", "Email"):
+            self.assertNotIn(col, out)
+
+    def test_safe_harbor_record_all_dates_to_year(self):
+        rec = good_record(admission_date="2026-03-10",
+                          discharge_date="2026-03-12",
+                          dob="1931-06-01", age=94)
+        out = safe_harbor_record(rec)
+        self.assertEqual(out["service_year"], 2026)
+        self.assertEqual(out["admission_year"], 2026)
+        self.assertEqual(out["discharge_year"], 2026)
+        self.assertEqual(out["birth_year"], 1931)
+        for col in ("service_date", "admission_date",
+                    "discharge_date", "dob"):
+            self.assertNotIn(col, out)
+        self.assertEqual(out["age"], "90+")
+
+    def test_safe_harbor_record_invalid_other_date_fails_closed(self):
+        for bad in ({"admission_date": "03/10/2026"},
+                    {"dob": "1931-02-30"}):
+            with self.assertRaises(ValueError):
+                safe_harbor_record(good_record(**bad))
+
+    def test_safe_harbor_record_blank_date_dropped_not_kept(self):
+        out = safe_harbor_record(good_record(admission_date=""))
+        self.assertNotIn("admission_date", out)
+        self.assertNotIn("admission_year", out)
+
+    def test_safe_harbor_record_date_and_year_conflict_refused(self):
+        with self.assertRaises(ValueError):
+            safe_harbor_record(good_record(service_year=2025))
+
 
 class TestQualityGates(unittest.TestCase):
     def test_valid_record_governed_with_hash(self):

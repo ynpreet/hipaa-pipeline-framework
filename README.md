@@ -14,8 +14,15 @@ in this repo. Demos use synthetic data only.
   plus generalization helpers — `generalize_zip` (three digits, "000"
   for HHS-restricted prefixes), `date_to_year` (year only),
   `generalize_age` (over 89 aggregated to "90+"), and
-  `safe_harbor_record` applying all of them to a record copy. Invalid
-  inputs raise ValueError instead of passing through ungeneralized.
+  `safe_harbor_record` applying all of them to a record copy — it
+  also strips the other Safe Harbor identifier categories under
+  their usual column names (`SAFE_HARBOR_STRIP_COLUMNS`: names,
+  geography below state, phone/fax, email, SSN, record/account/
+  license numbers, vehicle/device IDs, URLs, IPs, biometrics,
+  photos; matched case-insensitively, state kept) and reduces
+  every date field (`admission_date`, `dob`, ...) to its year.
+  Invalid inputs raise ValueError instead of passing through
+  ungeneralized.
   These implement individual Safe Harbor rules; they do not by
   themselves certify a dataset as de-identified.
 - `hipaa_pipeline_framework/quality.py` — data-quality gates for
@@ -108,10 +115,13 @@ export safe to share outside the pipeline boundary.
 python3 -m unittest discover -s tests -v
 ```
 
-420 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
+426 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
-aggregation, whole-record generalization without mutating the input),
+aggregation, whole-record generalization without mutating the input,
+other-category stripping incl. case-insensitive column names, all
+date fields to year, invalid other-date and date/year-conflict
+refused),
 year-only governed-output mode (year replaces date, dedupe still on
 the full date, invalid mode refused, year-only CSV header with no
 full-date leak, mixed shapes refused, CLI flag), year-only

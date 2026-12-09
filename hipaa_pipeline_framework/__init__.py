@@ -7,9 +7,10 @@ details, no real patient data anywhere in this repo.
 
 from .audit import AuditLog
 from .config import default_pipeline_config, is_secure, validate_config
-from .deidentification import (date_to_year, generalize_age,
-                               generalize_zip, hash_member_id,
-                               safe_harbor_record, strip_identifiers)
+from .deidentification import (SAFE_HARBOR_STRIP_COLUMNS, date_to_year,
+                               generalize_age, generalize_zip,
+                               hash_member_id, safe_harbor_record,
+                               strip_identifiers)
 from .io import (AUDIT_COLUMNS, GOVERNED_COLUMNS,
                  GOVERNED_YEAR_ONLY_COLUMNS, QUARANTINE_COLUMNS,
                  QUARANTINE_YEAR_ONLY_COLUMNS,
@@ -28,6 +29,7 @@ __all__ = [
     "QUARANTINE_YEAR_ONLY_COLUMNS",
     "REQUIRED_COLUMNS",
     "QuarantineReason",
+    "SAFE_HARBOR_STRIP_COLUMNS",
     "date_to_year",
     "generalize_age",
     "generalize_zip",

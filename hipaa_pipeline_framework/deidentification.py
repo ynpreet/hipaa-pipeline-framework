@@ -11,7 +11,16 @@ generalize_zip keeps only the first three ZIP digits, and returns
 20,000 or fewer residents; date_to_year reduces a full date to its
 year (Safe Harbor allows year only); generalize_age aggregates every
 age over 89 into "90+". safe_harbor_record applies all of these to a
-record dict without mutating the input.
+record dict without mutating the input, and also strips the other
+Safe Harbor identifier categories when they appear under their usual
+column names (SAFE_HARBOR_STRIP_COLUMNS: names, geography below
+state, phone/fax, email, SSN, medical-record / health-plan / account
+/ certificate / license numbers, vehicle and device identifiers,
+URLs, IP addresses, biometric and full-face-photo fields), and
+reduces every date field (service_date, admission_date, dob, ...)
+to its year. Column-name matching is case-insensitive; a column
+under an unlisted name is not detected, so the caller still has to
+check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
 themselves certify a dataset as de-identified. All 18 identifier
@@ -25,6 +34,45 @@ import re
 from datetime import datetime
 
 IDENTIFIER_COLUMNS = ("patient_name", "member_id", "ssn", "email", "phone")
+
+# Usual column names for the Safe Harbor identifier categories that
+# safe_harbor_record strips outright (45 CFR 164.514(b)(2)(i) names,
+# (ii) geography below state, (iv) phone/fax, (v) email, (vi) SSN,
+# (vii) medical-record numbers, (viii) health-plan beneficiary
+# numbers, (ix) account numbers, (x) certificate/license numbers,
+# (xi) vehicle identifiers, (xii) device identifiers, (xiii) URLs,
+# (xiv) IP addresses, (xv) biometric identifiers, (xvi) full-face
+# photographs, (xvii) any other unique identifying number).
+# Matched case-insensitively. State and ZIP-3 are kept: Safe Harbor
+# allows state and the first three ZIP digits.
+SAFE_HARBOR_STRIP_COLUMNS = frozenset({
+    # names
+    "patient_name", "member_name", "name", "first_name", "last_name",
+    "full_name",
+    # geography below state
+    "street_address", "address", "address_line_1", "address_line_2",
+    "city", "county", "precinct", "latitude", "longitude", "lat",
+    "lng", "geocode",
+    # phone / fax / email
+    "phone", "phone_number", "telephone", "mobile", "fax",
+    "fax_number", "email", "email_address",
+    # SSN and record / account numbers
+    "ssn", "social_security_number", "member_id", "medical_record_number",
+    "mrn", "health_plan_beneficiary_number", "beneficiary_id",
+    "account_number", "account_id", "certificate_number",
+    "license_number", "drivers_license", "passport_number",
+    # vehicle / device identifiers
+    "vehicle_id", "vin", "license_plate", "plate_number",
+    "device_id", "device_serial", "serial_number",
+    # URLs / IPs / biometrics / photos / other unique numbers
+    "url", "website", "ip_address", "ip", "biometric_id",
+    "fingerprint", "voiceprint", "photo", "photograph",
+    "full_face_photo", "unique_id", "other_id",
+})
+
+# Date fields that do not end in "_date" but still carry a full date.
+_EXTRA_DATE_COLUMNS = {"dob": "birth_year",
+                       "date_of_birth": "birth_year"}
 
 # Three-digit ZIP prefixes HHS restricts under Safe Harbor because
 # their combined population is 20,000 or fewer: these must be shown
@@ -86,17 +134,36 @@ def generalize_age(age) -> str:
 def safe_harbor_record(record: dict) -> dict:
     """Return a Safe Harbor-generalized copy of a record.
 
-    Direct-identifier columns are stripped, zip_code/postal_code are
-    reduced to three digits, service_date is replaced by
-    service_year (year only), and age is aggregated above 89. The
-    input dict is not mutated. Invalid values raise ValueError.
+    Columns named in SAFE_HARBOR_STRIP_COLUMNS are stripped
+    (case-insensitive), zip_code/postal_code are reduced to three
+    digits, every date field (any ``*_date`` column, plus dob /
+    date_of_birth) is replaced by its year (``service_date`` ->
+    ``service_year``, ``dob`` -> ``birth_year``), and age is
+    aggregated above 89. State is kept, as Safe Harbor allows it.
+    The input dict is not mutated. Invalid ZIP/date/age values
+    raise ValueError (fail closed) rather than passing through.
     """
-    out = strip_identifiers(record)
-    for field in ("zip_code", "postal_code"):
+    out = {k: v for k, v in record.items()
+           if str(k).lower() not in SAFE_HARBOR_STRIP_COLUMNS}
+    for field in ("zip_code", "postal_code", "zip"):
         if out.get(field):
             out[field] = generalize_zip(out[field])
-    if out.get("service_date"):
-        out["service_year"] = date_to_year(out.pop("service_date"))
+    for field in list(out):
+        lower = str(field).lower()
+        if lower in _EXTRA_DATE_COLUMNS:
+            year_field = _EXTRA_DATE_COLUMNS[lower]
+        elif lower.endswith("_date"):
+            year_field = lower[:-len("_date")] + "_year"
+        else:
+            continue
+        value = out.pop(field)
+        if value in (None, ""):
+            continue
+        if year_field in out:
+            raise ValueError(
+                f"both {field!r} and {year_field!r} present; "
+                "refusing to guess which year to keep")
+        out[year_field] = date_to_year(value)
     if out.get("age") not in (None, ""):
         out["age"] = generalize_age(out["age"])
     return out
