@@ -10,7 +10,8 @@ from .config import default_pipeline_config, is_secure, validate_config
 from .deidentification import (date_to_year, generalize_age,
                                generalize_zip, hash_member_id,
                                safe_harbor_record, strip_identifiers)
-from .io import (AUDIT_COLUMNS, GOVERNED_COLUMNS, QUARANTINE_COLUMNS,
+from .io import (AUDIT_COLUMNS, GOVERNED_COLUMNS,
+                 GOVERNED_YEAR_ONLY_COLUMNS, QUARANTINE_COLUMNS,
                  REQUIRED_COLUMNS, read_claims_csv, write_audit_csv,
                  write_governed_csv, write_quarantine_csv,
                  write_summary_json)
@@ -21,6 +22,7 @@ __all__ = [
     "AUDIT_COLUMNS",
     "AuditLog",
     "GOVERNED_COLUMNS",
+    "GOVERNED_YEAR_ONLY_COLUMNS",
     "QUARANTINE_COLUMNS",
     "REQUIRED_COLUMNS",
     "QuarantineReason",

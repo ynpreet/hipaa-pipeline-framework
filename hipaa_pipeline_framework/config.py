@@ -14,7 +14,14 @@ DEFAULT_CONFIG = {
     "audit_enabled": True,
     "quarantine_on_failure": True,
     "log_phi": False,
+    # Governed-output date granularity. "full" (default) keeps the
+    # validated service_date; "year_only" replaces it with
+    # service_year in governed records (Safe Harbor year-only dates).
+    # Dedupe and quarantine still see the full date either way.
+    "governed_date_mode": "full",
 }
+
+GOVERNED_DATE_MODES = ("full", "year_only")
 
 
 def default_pipeline_config():
@@ -33,6 +40,9 @@ def validate_config(config):
         errors.append("quarantine_on_failure must be True")
     if config.get("log_phi") is not False:
         errors.append("log_phi must be False (never log PHI)")
+    if config.get("governed_date_mode", "full") not in GOVERNED_DATE_MODES:
+        errors.append(
+            "governed_date_mode must be 'full' or 'year_only'")
     return errors
 
 

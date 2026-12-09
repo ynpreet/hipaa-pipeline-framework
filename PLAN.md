@@ -6938,6 +6938,43 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   output still carries full service_date, so a year-only
   governed-output mode is the natural follow-on.
 
+  PUSHED Dec 8 3:05 PM run (this run): `github push-files`
+  landed as commit
+  d6704ec2a46bfb04b25db4df7e59606590d59456 ("Safe Harbor
+  generalization helpers: ZIP-3, year-only dates, 90+ age
+  (suite 407)"). Verified byte-identical remote vs local
+  for all five pushed files (deidentification.py,
+  __init__.py, tests, README, PLAN.md). This push note was
+  added after the push, so it rides on the next run's push.
+
+  Dec 8 9:05 PM run: closed the year-only governed-output gap
+  the Dec 8 3:05 PM run left open. New config key
+  governed_date_mode ("full" default, "year_only" opt-in; any
+  other value fails validate_config, so run_pipeline refuses to
+  start). In year_only mode governed records carry service_year
+  (int) instead of service_date; validation and dedupe still use
+  the full date, so same-member same-amount claims on different
+  days of one year both govern while an exact repeat still
+  quarantines as duplicate. write_governed_csv writes a
+  service_year header (GOVERNED_YEAR_ONLY_COLUMNS) for year-only
+  records and raises ValueError on a mixed list rather than
+  guessing; CLI gained --governed-date-mode {full,year_only}.
+  7 new tests (suite now 414, all passing in 674.3s; new tests
+  run immediately after adding). Demo re-verified both modes:
+  default 10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10), governed /
+  quarantine / summary outputs byte-identical to pre-run, zero
+  raw member IDs; year-only run on the same synthetic data:
+  same counts and reasons, every governed record year-only
+  (2026), governed CSV header member_hash,service_year,... with
+  no full date and no raw member ID anywhere in the file.
+  README test count 407 -> 414, config/pipeline/io/CLI lines
+  updated. Next gap: quarantine output still carries the full
+  service_date (deliberate for reviewer follow-up inside the
+  pipeline boundary — a year-only quarantine export for external
+  sharing is the natural follow-on), and safe_harbor_record
+  still covers zip/date/age only.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

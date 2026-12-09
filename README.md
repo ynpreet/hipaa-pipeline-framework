@@ -30,13 +30,18 @@ in this repo. Demos use synthetic data only.
 - `hipaa_pipeline_framework/config.py` — pipeline config template
   with secure defaults (encryption at rest, audit on, quarantine on
   failure, no PHI in logs) plus validation that refuses insecure
-  overrides.
+  overrides. `governed_date_mode` picks governed-output date
+  granularity: `"full"` (default) or `"year_only"` (Safe Harbor
+  year-only `service_year`); any other value is refused.
 - `hipaa_pipeline_framework/pipeline.py` — `run_pipeline`: ties the
   blocks together — refuses insecure configs (fail closed), runs
   every record through the quality gates, quarantines failures with
   a reason, and writes one audit entry per record when given an
   AuditLog. Returns governed records, quarantined pairs, and
-  per-reason counts. `summarize_run` turns that result into a
+  per-reason counts. In `year_only` mode governed records carry
+  `service_year` instead of the full `service_date` (validation and
+  dedupe still use the full date, so same-year different-day claims
+  both govern). `summarize_run` turns that result into a
   plain, record-free summary dict (counts, quarantine rate, and
   per-reason tallies) safe to log or paste into a report.
 - `hipaa_pipeline_framework/io.py` — CSV in/out: `read_claims_csv`
@@ -44,6 +49,8 @@ in this repo. Demos use synthetic data only.
   malformed file — a header missing any of REQUIRED_COLUMNS
   (`member_id`, `service_date`, `claim_amount`) raises ValueError
   naming the missing columns instead of quarantining every row;
+  year-only governed records write a `service_year` header instead
+  (a list mixing both shapes raises ValueError rather than guessing);
   it also tolerates real export mess — a UTF-8 byte-order mark
   and whitespace around headers and values are stripped, so a
   spreadsheet export reads cleanly instead of failing a gate;
@@ -84,16 +91,22 @@ python3 -m hipaa_pipeline_framework input.csv \
   --summary-json summary.json
 ```
 
+Add `--governed-date-mode year_only` for Safe Harbor year-only
+governed output (`service_year` column, no full dates in the file).
+
 ## Tests
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-407 stdlib-only tests (Dec 8, 2026, all passing): hash determinism and
+414 stdlib-only tests (Dec 8, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
-aggregation, whole-record generalization without mutating the input), every quality gate (missing field,
+aggregation, whole-record generalization without mutating the input),
+year-only governed-output mode (year replaces date, dedupe still on
+the full date, invalid mode refused, year-only CSV header with no
+full-date leak, mixed shapes refused, CLI flag), every quality gate (missing field,
 impossible/non-ISO date, invalid amount, duplicate), audit-log
 JSON-lines output, read-back, and summary tallies, secure-default config validation
 (defaults secure, each insecure override flagged, defaults are fresh

@@ -8,6 +8,13 @@ is supplied. Returns a dict with governed records, quarantined
 (record, reason) pairs, per-reason counts, and governed /
 quarantined counts so callers need not recompute them.
 
+With config governed_date_mode="year_only", governed records carry
+service_year (int) instead of the full service_date, Safe Harbor
+style; validation and dedupe still use the full date, so two claims
+for one member in the same year on different days both govern.
+Quarantined records are untouched (they stay inside the pipeline
+boundary for review). The default "full" mode is unchanged.
+
 summarize_run turns that result into a plain, log-friendly summary
 dict: counts, quarantine rate (fraction quarantined; 0.0 when
 nothing ran), and the per-reason tallies. Rounding is left to the
@@ -17,6 +24,7 @@ caller so the summary stays exact.
 from collections import Counter
 
 from .config import default_pipeline_config, validate_config
+from .deidentification import date_to_year
 from .quality import validate_record
 
 
@@ -48,6 +56,10 @@ def run_pipeline(records, config=None, audit_log=None):
             if audit_log is not None:
                 audit_log.write("quarantined", "redacted", reason)
         else:
+            if cfg.get("governed_date_mode", "full") == "year_only":
+                clean = dict(clean)
+                clean["service_year"] = date_to_year(
+                    clean.pop("service_date"))
             governed.append(clean)
             if audit_log is not None:
                 audit_log.write("governed", clean["member_hash"])

@@ -710,6 +710,10 @@ from .deidentification import hash_member_id
 
 GOVERNED_COLUMNS = ("member_hash", "service_date",
                     "claim_amount", "diagnosis_code")
+# Governed columns when the pipeline ran with
+# governed_date_mode="year_only": service_year replaces service_date.
+GOVERNED_YEAR_ONLY_COLUMNS = ("member_hash", "service_year",
+                              "claim_amount", "diagnosis_code")
 # Columns a claims CSV must carry for the quality gates to mean
 # anything: without one of these, every row would quarantine as
 # missing_required_field and the real problem — a malformed file —
@@ -10591,14 +10595,27 @@ def write_governed_csv(path, governed):
 
     Columns are exactly GOVERNED_COLUMNS; any other key in a record
     (including a raw identifier) is dropped, never written out.
-    An empty governed list still writes the header row.
+    Records from a year-only run (service_year, no service_date)
+    write GOVERNED_YEAR_ONLY_COLUMNS instead, so no full date can
+    reach the file. A list mixing the two shapes raises ValueError
+    rather than guessing. An empty governed list still writes the
+    (full-mode) header row.
     """
+    governed = list(governed)
+    year_only = ["service_year" in r and "service_date" not in r
+                 for r in governed]
+    if any(year_only) and not all(year_only):
+        raise ValueError(
+            "governed records mix service_date and service_year; "
+            "refusing to write an ambiguous governed CSV")
+    columns = (GOVERNED_YEAR_ONLY_COLUMNS if governed and all(year_only)
+               else GOVERNED_COLUMNS)
     with open(path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(GOVERNED_COLUMNS))
+        writer = csv.DictWriter(f, fieldnames=list(columns))
         writer.writeheader()
         for record in governed:
             writer.writerow({col: record.get(col, "")
-                             for col in GOVERNED_COLUMNS})
+                             for col in columns})
 
 
 def write_quarantine_csv(path, quarantined):

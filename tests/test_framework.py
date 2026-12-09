@@ -19,6 +19,7 @@ from hipaa_pipeline_framework import (  # noqa: E402
     AUDIT_COLUMNS,
     AuditLog,
     GOVERNED_COLUMNS,
+    GOVERNED_YEAR_ONLY_COLUMNS,
     QUARANTINE_COLUMNS,
     QuarantineReason,
     date_to_year,
@@ -9001,6 +9002,91 @@ class TestCli(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertFalse(summ.exists())
 
+
+
+class TestYearOnlyGovernedOutput(unittest.TestCase):
+    def _year_only_config(self):
+        cfg = default_pipeline_config()
+        cfg["governed_date_mode"] = "year_only"
+        return cfg
+
+    def test_year_only_governed_records_carry_year_not_date(self):
+        result = run_pipeline([good_record()],
+                              config=self._year_only_config())
+        governed = result["governed"][0]
+        self.assertNotIn("service_date", governed)
+        self.assertEqual(governed["service_year"], 2026)
+        self.assertEqual(governed["claim_amount"], 120.50)
+
+    def test_year_only_dedupe_still_uses_full_date(self):
+        # Same member + amount, different days in one year: both
+        # govern (dedupe saw the full dates); an exact repeat of
+        # the first still quarantines as duplicate.
+        result = run_pipeline([
+            good_record(),
+            good_record(service_date="2026-06-20"),
+            good_record(),
+        ], config=self._year_only_config())
+        self.assertEqual(result["governed_count"], 2)
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.DUPLICATE: 1})
+        self.assertEqual(
+            [r["service_year"] for r in result["governed"]],
+            [2026, 2026])
+
+    def test_default_mode_keeps_full_service_date(self):
+        result = run_pipeline([good_record()])
+        self.assertEqual(result["governed"][0]["service_date"],
+                         "2026-03-15")
+        self.assertNotIn("service_year", result["governed"][0])
+
+    def test_invalid_governed_date_mode_refused(self):
+        for bad in ("year", "YEAR_ONLY", "", None, 2026):
+            cfg = default_pipeline_config()
+            cfg["governed_date_mode"] = bad
+            self.assertFalse(is_secure(cfg))
+            with self.assertRaises(ValueError):
+                run_pipeline([good_record()], config=cfg)
+
+    def test_write_governed_csv_year_only_header_and_no_full_date(self):
+        result = run_pipeline([good_record()],
+                              config=self._year_only_config())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "governed.csv"
+            write_governed_csv(path, result["governed"])
+            text = path.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(tuple(rows[0].keys()),
+                         GOVERNED_YEAR_ONLY_COLUMNS)
+        self.assertEqual(rows[0]["service_year"], "2026")
+        self.assertNotIn("2026-03-15", text)
+        self.assertNotIn("M-100001", text)
+
+    def test_write_governed_csv_mixed_shapes_refused(self):
+        full = run_pipeline([good_record()])["governed"]
+        year = run_pipeline([good_record()],
+                            config=self._year_only_config())["governed"]
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                write_governed_csv(Path(tmp) / "g.csv", full + year)
+
+    def test_cli_year_only_flag_writes_service_year(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "in.csv"
+            inp.write_text("member_id,service_date,claim_amount\n"
+                           "M-100001,2026-03-15,120.50\n")
+            gov = Path(tmp) / "g.csv"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main([str(inp), "--governed", str(gov),
+                                 "--quarantine", str(Path(tmp) / "q.csv"),
+                                 "--audit", str(Path(tmp) / "a.jsonl"),
+                                 "--governed-date-mode", "year_only"])
+            self.assertEqual(code, 0)
+            text = gov.read_text()
+        self.assertIn("service_year", text.splitlines()[0])
+        self.assertIn(",2026,", text)
+        self.assertNotIn("2026-03-15", text)
 
 if __name__ == "__main__":
     unittest.main()

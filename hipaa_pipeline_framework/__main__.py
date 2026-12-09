@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from .audit import AuditLog
+from .config import default_pipeline_config
 from .io import (read_claims_csv, write_audit_csv, write_governed_csv,
                  write_quarantine_csv, write_summary_json)
 from .pipeline import run_pipeline, summarize_run
@@ -43,6 +44,11 @@ def build_parser():
                         help="optional CSV export of the audit trail")
     parser.add_argument("--summary-json", default=None,
                         help="optional JSON export of the run summary")
+    parser.add_argument("--governed-date-mode", default="full",
+                        choices=("full", "year_only"),
+                        help="governed-output date granularity: full "
+                             "service_date (default) or Safe Harbor "
+                             "year-only service_year")
     return parser
 
 
@@ -77,7 +83,9 @@ def main(argv=None):
     try:
         _ensure_parent_dirs(outputs)
         audit = AuditLog(args.audit)
-        result = run_pipeline(records, audit_log=audit)
+        config = default_pipeline_config()
+        config["governed_date_mode"] = args.governed_date_mode
+        result = run_pipeline(records, config=config, audit_log=audit)
         write_governed_csv(args.governed, result["governed"])
         write_quarantine_csv(args.quarantine, result["quarantined"])
         if args.audit_csv:
@@ -85,7 +93,7 @@ def main(argv=None):
         summary = summarize_run(result)
         if args.summary_json:
             write_summary_json(args.summary_json, summary)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: cannot write output: {exc}", file=sys.stderr)
         return 2
     print(f"records_in={summary['records_in']} "
