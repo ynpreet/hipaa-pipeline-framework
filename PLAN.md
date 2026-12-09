@@ -7042,6 +7042,36 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   safe_harbor_record is not yet wired into the pipeline/CLI as an
   export mode, and identifier detection is by column name only.
 
+  PUSHED Dec 9 9:05 AM run (this run): `github push-files` landed
+  as commit b0830fc64ba74685079c9a8000f488f5de314544 ("Safe
+  Harbor record: strip other identifier categories, all dates to
+  year (suite 426)"); list_commits confirmed it as HEAD above
+  0459bcc. This push note was added after the push, so it rides
+  on the next run's push.
+
+  Dec 9, 2026 3:05 PM run: wired safe_harbor_record into the
+  pipeline/CLI as governed_export_mode="safe_harbor" (config key,
+  invalid values refused; CLI --governed-export-mode). Governed
+  records additionally carry the optional state / ZIP / age /
+  admission / discharge / birth fields when present, generalized
+  (ZIP-3, "90+", every date year-only, so service_year always
+  replaces service_date); names, city, contact details and record
+  numbers never reach governed output in either mode. A record
+  whose optional fields cannot be generalized quarantines as
+  deidentification_failed (new QuarantineReason) with its dedupe
+  key released, so an identical repeat quarantines the same way
+  instead of as a duplicate. write_governed_csv appends the
+  generalized extra columns (GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS)
+  when present and still drops every other key. 6 new tests
+  (suite now 432, all passing in 654.6s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), governed / quarantine /
+  summary outputs byte-identical to pre-run. README updated
+  (config/pipeline/CLI lines, test count 426 -> 432). Next gap:
+  identifier detection is still by column name only, and the
+  quarantine export has no safe_harbor shape for its optional
+  fields.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

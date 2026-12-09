@@ -49,6 +49,12 @@ def build_parser():
                         help="governed-output date granularity: full "
                              "service_date (default) or Safe Harbor "
                              "year-only service_year")
+    parser.add_argument("--governed-export-mode", default="standard",
+                        choices=("standard", "safe_harbor"),
+                        help="governed-output shape: standard "
+                             "(default) or safe_harbor (optional "
+                             "state/ZIP-3/age/year-only-date fields "
+                             "generalized, service_year always)")
     parser.add_argument("--quarantine-date-mode", default="full",
                         choices=("full", "year_only"),
                         help="quarantine-export date granularity: "
@@ -91,6 +97,7 @@ def main(argv=None):
         audit = AuditLog(args.audit)
         config = default_pipeline_config()
         config["governed_date_mode"] = args.governed_date_mode
+        config["governed_export_mode"] = args.governed_export_mode
         config["quarantine_date_mode"] = args.quarantine_date_mode
         result = run_pipeline(records, config=config, audit_log=audit)
         write_governed_csv(args.governed, result["governed"])

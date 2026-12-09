@@ -729,6 +729,12 @@ QUARANTINE_YEAR_ONLY_COLUMNS = ("member_hash", "service_year",
                                 "claim_amount", "diagnosis_code",
                                 "reason")
 AUDIT_COLUMNS = ("timestamp", "action", "member_hash", "reason")
+# Extra governed columns a safe_harbor export may carry (already
+# generalized: ZIP-3, "90+", year-only dates), in write order. Any
+# other key on a governed record is still dropped by the writer.
+GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS = (
+    "state", "zip_code", "postal_code", "zip", "age",
+    "admission_year", "discharge_year", "birth_year")
 
 
 def read_claims_csv(path):
@@ -10605,7 +10611,10 @@ def write_governed_csv(path, governed):
     write GOVERNED_YEAR_ONLY_COLUMNS instead, so no full date can
     reach the file. A list mixing the two shapes raises ValueError
     rather than guessing. An empty governed list still writes the
-    (full-mode) header row.
+    (full-mode) header row. Safe Harbor extra columns
+    (GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS, already generalized) are
+    appended when any record carries them; every other key is
+    still dropped.
     """
     governed = list(governed)
     year_only = ["service_year" in r and "service_date" not in r
@@ -10614,8 +10623,10 @@ def write_governed_csv(path, governed):
         raise ValueError(
             "governed records mix service_date and service_year; "
             "refusing to write an ambiguous governed CSV")
-    columns = (GOVERNED_YEAR_ONLY_COLUMNS if governed and all(year_only)
-               else GOVERNED_COLUMNS)
+    columns = list(GOVERNED_YEAR_ONLY_COLUMNS
+                   if governed and all(year_only) else GOVERNED_COLUMNS)
+    columns += [col for col in GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS
+                if any(col in r for r in governed)]
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(columns))
         writer.writeheader()

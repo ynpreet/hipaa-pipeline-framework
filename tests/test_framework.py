@@ -19,6 +19,7 @@ from hipaa_pipeline_framework import (  # noqa: E402
     AUDIT_COLUMNS,
     AuditLog,
     GOVERNED_COLUMNS,
+    GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS,
     GOVERNED_YEAR_ONLY_COLUMNS,
     QUARANTINE_COLUMNS,
     QUARANTINE_YEAR_ONLY_COLUMNS,
@@ -9245,6 +9246,109 @@ class TestYearOnlyQuarantineExport(unittest.TestCase):
         self.assertEqual([r["service_year"] for r in rows], ["2026", ""])
         self.assertNotIn("2026-03-15", text)
         self.assertNotIn("not-a-date", text)
+
+
+
+class TestSafeHarborGovernedExport(unittest.TestCase):
+    def _safe_harbor_config(self):
+        cfg = default_pipeline_config()
+        cfg["governed_export_mode"] = "safe_harbor"
+        return cfg
+
+    def _rich_record(self, **overrides):
+        rec = good_record(state="MA", city="Boston",
+                          zip_code="02125-1234", age=94,
+                          admission_date="2026-03-10",
+                          discharge_date="2026-03-12",
+                          dob="1931-06-01", ssn="123-45-6789")
+        rec.update(overrides)
+        return rec
+
+    def test_safe_harbor_governed_generalizes_optional_fields(self):
+        result = run_pipeline([self._rich_record()],
+                              config=self._safe_harbor_config())
+        governed = result["governed"][0]
+        self.assertEqual(governed["service_year"], 2026)
+        self.assertEqual(governed["state"], "MA")
+        self.assertEqual(governed["zip_code"], "021")
+        self.assertEqual(governed["age"], "90+")
+        self.assertEqual(governed["admission_year"], 2026)
+        self.assertEqual(governed["discharge_year"], 2026)
+        self.assertEqual(governed["birth_year"], 1931)
+        for col in ("service_date", "admission_date",
+                    "discharge_date", "dob", "city", "ssn",
+                    "patient_name", "member_id"):
+            self.assertNotIn(col, governed)
+
+    def test_standard_mode_drops_optional_fields_unchanged(self):
+        result = run_pipeline([self._rich_record()])
+        governed = result["governed"][0]
+        self.assertEqual(set(governed), set(GOVERNED_COLUMNS))
+        self.assertEqual(governed["service_date"], "2026-03-15")
+
+    def test_invalid_governed_export_mode_refused(self):
+        for bad in ("safe-harbor", "SAFE_HARBOR", "", None, 2026):
+            cfg = default_pipeline_config()
+            cfg["governed_export_mode"] = bad
+            self.assertFalse(is_secure(cfg))
+            with self.assertRaises(ValueError):
+                run_pipeline([good_record()], config=cfg)
+
+    def test_ungeneralizable_record_quarantines_not_governs(self):
+        bad = self._rich_record(zip_code="ABCDE")
+        result = run_pipeline([bad, dict(bad)],
+                              config=self._safe_harbor_config())
+        self.assertEqual(result["governed_count"], 0)
+        # Both quarantine the same way: the dedupe key is released,
+        # so the repeat is not mislabelled a duplicate.
+        self.assertEqual(
+            result["reasons"],
+            {QuarantineReason.DEIDENTIFICATION_FAILED: 2})
+
+    def test_write_governed_csv_safe_harbor_header_no_leaks(self):
+        result = run_pipeline([self._rich_record()],
+                              config=self._safe_harbor_config())
+        governed = [dict(result["governed"][0],
+                         patient_name="Patient 1", ssn="123-45-6789")]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "governed.csv"
+            write_governed_csv(path, governed)
+            text = path.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        expected = GOVERNED_YEAR_ONLY_COLUMNS + tuple(
+            col for col in GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS
+            if col in governed[0])
+        self.assertEqual(tuple(rows[0].keys()), expected)
+        self.assertEqual(rows[0]["zip_code"], "021")
+        self.assertEqual(rows[0]["age"], "90+")
+        for leak in ("2026-03-15", "02125", "1931-06-01", "Boston",
+                     "123-45-6789", "Patient 1", "M-100001"):
+            self.assertNotIn(leak, text)
+
+    def test_cli_safe_harbor_flag_writes_generalized_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "in.csv"
+            inp.write_text(
+                "member_id,service_date,claim_amount,state,zip_code,age\n"
+                "M-100001,2026-03-15,120.50,MA,02125,94\n"
+                "M-100002,2026-03-15,120.50,MA,ABCDE,40\n")
+            gov = Path(tmp) / "g.csv"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main([str(inp), "--governed", str(gov),
+                                 "--quarantine", str(Path(tmp) / "q.csv"),
+                                 "--audit", str(Path(tmp) / "a.jsonl"),
+                                 "--governed-export-mode", "safe_harbor"])
+            self.assertEqual(code, 0)
+            text = gov.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["service_year"], "2026")
+        self.assertEqual(rows[0]["zip_code"], "021")
+        self.assertEqual(rows[0]["age"], "90+")
+        self.assertIn("deidentification_failed", out.getvalue())
+        self.assertNotIn("2026-03-15", text)
+        self.assertNotIn("02125", text)
 
 
 if __name__ == "__main__":

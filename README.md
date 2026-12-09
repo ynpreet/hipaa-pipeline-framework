@@ -41,8 +41,11 @@ in this repo. Demos use synthetic data only.
   granularity: `"full"` (default) or `"year_only"` (Safe Harbor
   year-only `service_year`); `quarantine_date_mode` does the same
   for the exported quarantine CSV (full date for reviewer
-  follow-up by default, year-only for external sharing); any
-  other value is refused.
+  follow-up by default, year-only for external sharing);
+  `governed_export_mode` picks the governed shape: `"standard"`
+  (default) or `"safe_harbor"` (optional state/ZIP/age/admission/
+  discharge/birth fields carried through `safe_harbor_record`
+  generalized); any other value is refused.
 - `hipaa_pipeline_framework/pipeline.py` — `run_pipeline`: ties the
   blocks together — refuses insecure configs (fail closed), runs
   every record through the quality gates, quarantines failures with
@@ -53,7 +56,11 @@ in this repo. Demos use synthetic data only.
   dedupe still use the full date, so same-year different-day claims
   both govern). `summarize_run` turns that result into a
   plain, record-free summary dict (counts, quarantine rate, and
-  per-reason tallies) safe to log or paste into a report.
+  per-reason tallies) safe to log or paste into a report. In
+  `safe_harbor` export mode governed records carry the optional
+  fields generalized (ZIP-3, `"90+"`, every date year-only), and a
+  record whose optional fields cannot be generalized quarantines
+  as `deidentification_failed` instead of governing raw.
 - `hipaa_pipeline_framework/io.py` — CSV in/out: `read_claims_csv`
   reads raw claims rows for `run_pipeline`, and fails closed on a
   malformed file — a header missing any of REQUIRED_COLUMNS
@@ -106,7 +113,9 @@ python3 -m hipaa_pipeline_framework input.csv \
 
 Add `--governed-date-mode year_only` for Safe Harbor year-only
 governed output (`service_year` column, no full dates in the file),
-and `--quarantine-date-mode year_only` for a year-only quarantine
+`--governed-export-mode safe_harbor` to also carry optional
+state/ZIP-3/age/year-only-date fields generalized, and
+`--quarantine-date-mode year_only` for a year-only quarantine
 export safe to share outside the pipeline boundary.
 
 ## Tests
@@ -115,7 +124,7 @@ export safe to share outside the pipeline boundary.
 python3 -m unittest discover -s tests -v
 ```
 
-426 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
+432 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
@@ -127,7 +136,10 @@ the full date, invalid mode refused, year-only CSV header with no
 full-date leak, mixed shapes refused, CLI flag), year-only
 quarantine export (year replaces date, unparseable/missing dates
 export blank with no raw-value leak, invalid writer/config modes
-refused, CLI flag), every quality gate (missing field,
+refused, CLI flag), Safe Harbor governed export (optional fields
+generalized, standard mode unchanged, invalid mode refused,
+ungeneralizable record quarantines as deidentification_failed,
+generalized CSV header with no leaks, CLI flag), every quality gate (missing field,
 impossible/non-ISO date, invalid amount, duplicate), audit-log
 JSON-lines output, read-back, and summary tallies, secure-default config validation
 (defaults secure, each insecure override flagged, defaults are fresh

@@ -17,6 +17,17 @@ boundary for review); config quarantine_date_mode="year_only" only
 changes the exported quarantine CSV (service_year, no full date),
 never the in-memory records. The default "full" modes are unchanged.
 
+With config governed_export_mode="safe_harbor", governed records
+additionally carry the optional fields in SAFE_HARBOR_PASSTHROUGH
+(state, ZIP, age, admission/discharge dates, date of birth) when the
+raw record has them, generalized by safe_harbor_record: ZIP-3,
+"90+" above 89, and every date year-only (so service_year replaces
+service_date regardless of governed_date_mode). A record whose
+optional fields cannot be generalized (bad ZIP/date/age) is
+quarantined as deidentification_failed instead of governing with
+ungeneralized values, and its dedupe key is released so an identical
+repeat quarantines the same way rather than as a duplicate.
+
 summarize_run turns that result into a plain, log-friendly summary
 dict: counts, quarantine rate (fraction quarantined; 0.0 when
 nothing ran), and the per-reason tallies. Rounding is left to the
@@ -26,8 +37,16 @@ caller so the summary stays exact.
 from collections import Counter
 
 from .config import default_pipeline_config, validate_config
-from .deidentification import date_to_year
-from .quality import validate_record
+from .deidentification import date_to_year, safe_harbor_record
+from .quality import QuarantineReason, validate_record
+
+# Optional raw fields a safe_harbor governed record may carry, after
+# generalization. Anything else on the raw record (names, city,
+# contact details, record numbers, ...) never reaches governed
+# output in either mode.
+SAFE_HARBOR_PASSTHROUGH = ("state", "zip_code", "postal_code", "zip",
+                           "age", "admission_date", "discharge_date",
+                           "dob", "date_of_birth")
 
 
 def run_pipeline(records, config=None, audit_log=None):
@@ -58,7 +77,24 @@ def run_pipeline(records, config=None, audit_log=None):
             if audit_log is not None:
                 audit_log.write("quarantined", "redacted", reason)
         else:
-            if cfg.get("governed_date_mode", "full") == "year_only":
+            if cfg.get("governed_export_mode", "standard") == "safe_harbor":
+                candidate = dict(clean)
+                for field in SAFE_HARBOR_PASSTHROUGH:
+                    if record.get(field) not in (None, ""):
+                        candidate[field] = record[field]
+                try:
+                    clean = safe_harbor_record(candidate)
+                except ValueError:
+                    reason = QuarantineReason.DEIDENTIFICATION_FAILED
+                    reasons[reason] += 1
+                    quarantined.append((record, reason))
+                    seen.discard((clean["member_hash"],
+                                  record["service_date"],
+                                  clean["claim_amount"]))
+                    if audit_log is not None:
+                        audit_log.write("quarantined", "redacted", reason)
+                    continue
+            elif cfg.get("governed_date_mode", "full") == "year_only":
                 clean = dict(clean)
                 clean["service_year"] = date_to_year(
                     clean.pop("service_date"))

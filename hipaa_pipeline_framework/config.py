@@ -25,10 +25,17 @@ DEFAULT_CONFIG = {
     # exported quarantine CSV, for sharing outside that boundary.
     # The in-memory quarantined records are untouched either way.
     "quarantine_date_mode": "full",
+    # Governed-export shape. "standard" (default) is the fixed
+    # governed record; "safe_harbor" additionally carries the
+    # optional state / ZIP / age / admission / discharge / birth
+    # fields through safe_harbor_record, so ZIPs are ZIP-3, ages
+    # over 89 are "90+", and every date is year-only.
+    "governed_export_mode": "standard",
 }
 
 GOVERNED_DATE_MODES = ("full", "year_only")
 QUARANTINE_DATE_MODES = ("full", "year_only")
+GOVERNED_EXPORT_MODES = ("standard", "safe_harbor")
 
 
 def default_pipeline_config():
@@ -53,6 +60,9 @@ def validate_config(config):
     if config.get("quarantine_date_mode", "full") not in QUARANTINE_DATE_MODES:
         errors.append(
             "quarantine_date_mode must be 'full' or 'year_only'")
+    if config.get("governed_export_mode", "standard") not in GOVERNED_EXPORT_MODES:
+        errors.append(
+            "governed_export_mode must be 'standard' or 'safe_harbor'")
     return errors
 
 

@@ -13,6 +13,7 @@ class QuarantineReason:
     BAD_DATE = "unparseable_date"
     BAD_AMOUNT = "invalid_amount"
     DUPLICATE = "duplicate"
+    DEIDENTIFICATION_FAILED = "deidentification_failed"
 
 
 def validate_record(record, seen):
