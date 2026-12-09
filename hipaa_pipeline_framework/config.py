@@ -19,9 +19,16 @@ DEFAULT_CONFIG = {
     # service_year in governed records (Safe Harbor year-only dates).
     # Dedupe and quarantine still see the full date either way.
     "governed_date_mode": "full",
+    # Quarantine-export date granularity. "full" (default) keeps the
+    # full service_date for reviewer follow-up inside the pipeline
+    # boundary; "year_only" replaces it with service_year in the
+    # exported quarantine CSV, for sharing outside that boundary.
+    # The in-memory quarantined records are untouched either way.
+    "quarantine_date_mode": "full",
 }
 
 GOVERNED_DATE_MODES = ("full", "year_only")
+QUARANTINE_DATE_MODES = ("full", "year_only")
 
 
 def default_pipeline_config():
@@ -43,6 +50,9 @@ def validate_config(config):
     if config.get("governed_date_mode", "full") not in GOVERNED_DATE_MODES:
         errors.append(
             "governed_date_mode must be 'full' or 'year_only'")
+    if config.get("quarantine_date_mode", "full") not in QUARANTINE_DATE_MODES:
+        errors.append(
+            "quarantine_date_mode must be 'full' or 'year_only'")
     return errors
 
 

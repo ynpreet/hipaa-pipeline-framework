@@ -706,7 +706,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .deidentification import hash_member_id
+from .deidentification import date_to_year, hash_member_id
 
 GOVERNED_COLUMNS = ("member_hash", "service_date",
                     "claim_amount", "diagnosis_code")
@@ -722,6 +722,12 @@ GOVERNED_YEAR_ONLY_COLUMNS = ("member_hash", "service_year",
 REQUIRED_COLUMNS = ("member_id", "service_date", "claim_amount")
 QUARANTINE_COLUMNS = ("member_hash", "service_date",
                       "claim_amount", "diagnosis_code", "reason")
+# Quarantine columns for a year-only export (date_mode="year_only"):
+# service_year replaces service_date, for sharing outside the
+# pipeline boundary.
+QUARANTINE_YEAR_ONLY_COLUMNS = ("member_hash", "service_year",
+                                "claim_amount", "diagnosis_code",
+                                "reason")
 AUDIT_COLUMNS = ("timestamp", "action", "member_hash", "reason")
 
 
@@ -10618,7 +10624,7 @@ def write_governed_csv(path, governed):
                              for col in columns})
 
 
-def write_quarantine_csv(path, quarantined):
+def write_quarantine_csv(path, quarantined, date_mode="full"):
     """Write quarantined (record, reason) pairs, de-identified.
 
     Columns are exactly QUARANTINE_COLUMNS. Each raw record is
@@ -10627,19 +10633,41 @@ def write_quarantine_csv(path, quarantined):
     fields and the quarantine reason — patient names and raw member
     IDs are never written out, so a quarantine report is safe to
     share with a reviewer. An empty list still writes the header.
+
+    date_mode="year_only" writes QUARANTINE_YEAR_ONLY_COLUMNS
+    instead: service_year replaces the full service_date, for
+    sharing the report outside the pipeline boundary. Only a
+    calendar-valid ISO date contributes its year; a missing or
+    unparseable date (often the very reason the record quarantined)
+    writes "" — the raw value is never passed through, since it
+    could still carry a full date in some other format. Any other
+    date_mode raises ValueError before anything is written.
     """
+    if date_mode not in ("full", "year_only"):
+        raise ValueError(
+            "date_mode must be 'full' or 'year_only'")
+    columns = (QUARANTINE_YEAR_ONLY_COLUMNS
+               if date_mode == "year_only" else QUARANTINE_COLUMNS)
     with open(path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(QUARANTINE_COLUMNS))
+        writer = csv.DictWriter(f, fieldnames=list(columns))
         writer.writeheader()
         for record, reason in quarantined:
             member_id = record.get("member_id", "")
-            writer.writerow({
+            row = {
                 "member_hash": hash_member_id(member_id) if member_id else "",
-                "service_date": record.get("service_date", ""),
                 "claim_amount": record.get("claim_amount", ""),
                 "diagnosis_code": record.get("diagnosis_code", ""),
                 "reason": reason,
-            })
+            }
+            if date_mode == "year_only":
+                try:
+                    row["service_year"] = date_to_year(
+                        record.get("service_date", ""))
+                except ValueError:
+                    row["service_year"] = ""
+            else:
+                row["service_date"] = record.get("service_date", "")
+            writer.writerow(row)
 
 
 def write_audit_csv(path, audit_log):

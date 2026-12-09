@@ -13,7 +13,9 @@ service_year (int) instead of the full service_date, Safe Harbor
 style; validation and dedupe still use the full date, so two claims
 for one member in the same year on different days both govern.
 Quarantined records are untouched (they stay inside the pipeline
-boundary for review). The default "full" mode is unchanged.
+boundary for review); config quarantine_date_mode="year_only" only
+changes the exported quarantine CSV (service_year, no full date),
+never the in-memory records. The default "full" modes are unchanged.
 
 summarize_run turns that result into a plain, log-friendly summary
 dict: counts, quarantine rate (fraction quarantined; 0.0 when

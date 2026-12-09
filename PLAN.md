@@ -6975,6 +6975,44 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   sharing is the natural follow-on), and safe_harbor_record
   still covers zip/date/age only.
 
+  PUSHED Dec 8 9:05 PM run (this run): `github push-files`
+  landed as commit 7128684cd1c95b18d7080ce684b7171e1dae3668
+  ("Year-only governed-output mode: service_year replaces
+  service_date (suite 414)"). Verified byte-identical remote vs
+  local (sha256 at that commit) for all eight pushed files
+  (config.py, pipeline.py, io.py, __init__.py, __main__.py,
+  tests, README, PLAN.md). This push note was added after the
+  push, so it rides on the next run's push.
+
+  Dec 9, 2026 3:05 AM run: closed the year-only quarantine-export
+  gap the Dec 8 9:05 PM run left open. New config key
+  quarantine_date_mode ("full" default, "year_only" opt-in; any
+  other value fails validate_config). write_quarantine_csv gained
+  date_mode="year_only": QUARANTINE_YEAR_ONLY_COLUMNS header
+  (member_hash,service_year,...), only a calendar-valid ISO date
+  contributes its year, and a missing/unparseable date exports
+  blank — the raw value is never passed through, since it could
+  carry a full date in another format. In-memory quarantined
+  records keep the full date for reviewer follow-up; only the
+  export changes. CLI gained --quarantine-date-mode {full,year_only}.
+  6 new tests (suite now 420, all passing in 651.4s). Demo
+  re-verified: default 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs byte-identical to pre-run;
+  year-only quarantine export on the same synthetic data: 8,411
+  rows, 2,476 with service_year 2026 and 5,935 blank, zero
+  full-date-pattern, raw member ID, or patient-name hits. README
+  test count 414 -> 420, config/io/CLI lines updated. Next gap:
+  safe_harbor_record still covers zip/date/age only (the other
+  Safe Harbor identifier categories are not yet generalized).
+
+  PUSH PENDING Dec 9 3:05 AM run: two `github push-files` attempts
+  were cut off by service restarts; verified after each via
+  list_commits that remote HEAD was still 7128684 (suite 414), so
+  nothing landed and no duplicate was created. The eight changed
+  files are intact locally; next run should retry the push first
+  (paths file at ~/workspace/eb1a-paths.bin) before new work.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

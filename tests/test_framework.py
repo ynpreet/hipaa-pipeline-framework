@@ -21,6 +21,7 @@ from hipaa_pipeline_framework import (  # noqa: E402
     GOVERNED_COLUMNS,
     GOVERNED_YEAR_ONLY_COLUMNS,
     QUARANTINE_COLUMNS,
+    QUARANTINE_YEAR_ONLY_COLUMNS,
     QuarantineReason,
     date_to_year,
     default_pipeline_config,
@@ -9087,6 +9088,102 @@ class TestYearOnlyGovernedOutput(unittest.TestCase):
         self.assertIn("service_year", text.splitlines()[0])
         self.assertIn(",2026,", text)
         self.assertNotIn("2026-03-15", text)
+
+class TestYearOnlyQuarantineExport(unittest.TestCase):
+    def _quarantined(self):
+        return [
+            (good_record(claim_amount="-5.00"), "invalid_amount"),
+            (good_record(member_id="M-100002",
+                         service_date="2026-02-30"), "unparseable_date"),
+            (good_record(member_id="M-100003",
+                         service_date="03/15/2026"), "unparseable_date"),
+            (good_record(member_id="", service_date=""),
+             "missing_required_field"),
+        ]
+
+    def test_year_only_export_carries_year_not_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, self._quarantined(),
+                                 date_mode="year_only")
+            text = path.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(tuple(rows[0].keys()),
+                         QUARANTINE_YEAR_ONLY_COLUMNS)
+        self.assertEqual([r["service_year"] for r in rows],
+                         ["2026", "", "", ""])
+        self.assertEqual([r["reason"] for r in rows],
+                         ["invalid_amount", "unparseable_date",
+                          "unparseable_date", "missing_required_field"])
+        # No full date in any format, no raw ID or name.
+        for leak in ("2026-03-15", "2026-02-30", "03/15/2026",
+                     "M-100001", "Patient 1"):
+            self.assertNotIn(leak, text)
+
+    def test_default_export_keeps_full_service_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, self._quarantined())
+            rows = list(csv.DictReader(io.StringIO(path.read_text())))
+        self.assertEqual(tuple(rows[0].keys()), QUARANTINE_COLUMNS)
+        self.assertEqual(rows[0]["service_date"], "2026-03-15")
+
+    def test_year_only_empty_list_writes_year_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, [], date_mode="year_only")
+            lines = path.read_text().splitlines()
+        self.assertEqual(lines, [",".join(QUARANTINE_YEAR_ONLY_COLUMNS)])
+
+    def test_invalid_writer_date_mode_refused_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            for bad in ("year", "YEAR_ONLY", "", None, 2026):
+                with self.assertRaises(ValueError):
+                    write_quarantine_csv(path, self._quarantined(),
+                                         date_mode=bad)
+            self.assertFalse(path.exists())
+
+    def test_invalid_quarantine_date_mode_config_refused(self):
+        for bad in ("year", "YEAR_ONLY", "", None, 2026):
+            cfg = default_pipeline_config()
+            cfg["quarantine_date_mode"] = bad
+            self.assertFalse(is_secure(cfg))
+            with self.assertRaises(ValueError):
+                run_pipeline([good_record()], config=cfg)
+        cfg = default_pipeline_config()
+        cfg["quarantine_date_mode"] = "year_only"
+        self.assertTrue(is_secure(cfg))
+        # In-memory quarantined records keep the full date.
+        result = run_pipeline([good_record(claim_amount="-5.00")],
+                              config=cfg)
+        self.assertEqual(result["quarantined"][0][0]["service_date"],
+                         "2026-03-15")
+
+    def test_cli_quarantine_year_only_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "in.csv"
+            inp.write_text(
+                "member_id,service_date,claim_amount\n"
+                "M-100001,2026-03-15,-5.00\n"
+                "M-100002,not-a-date,120.50\n")
+            quar = Path(tmp) / "q.csv"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main([str(inp),
+                                 "--governed", str(Path(tmp) / "g.csv"),
+                                 "--quarantine", str(quar),
+                                 "--audit", str(Path(tmp) / "a.jsonl"),
+                                 "--quarantine-date-mode", "year_only"])
+            self.assertEqual(code, 0)
+            text = quar.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(tuple(rows[0].keys()),
+                         QUARANTINE_YEAR_ONLY_COLUMNS)
+        self.assertEqual([r["service_year"] for r in rows], ["2026", ""])
+        self.assertNotIn("2026-03-15", text)
+        self.assertNotIn("not-a-date", text)
+
 
 if __name__ == "__main__":
     unittest.main()

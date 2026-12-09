@@ -12,6 +12,7 @@ from .deidentification import (date_to_year, generalize_age,
                                safe_harbor_record, strip_identifiers)
 from .io import (AUDIT_COLUMNS, GOVERNED_COLUMNS,
                  GOVERNED_YEAR_ONLY_COLUMNS, QUARANTINE_COLUMNS,
+                 QUARANTINE_YEAR_ONLY_COLUMNS,
                  REQUIRED_COLUMNS, read_claims_csv, write_audit_csv,
                  write_governed_csv, write_quarantine_csv,
                  write_summary_json)
@@ -24,6 +25,7 @@ __all__ = [
     "GOVERNED_COLUMNS",
     "GOVERNED_YEAR_ONLY_COLUMNS",
     "QUARANTINE_COLUMNS",
+    "QUARANTINE_YEAR_ONLY_COLUMNS",
     "REQUIRED_COLUMNS",
     "QuarantineReason",
     "date_to_year",

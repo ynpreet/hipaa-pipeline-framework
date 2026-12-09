@@ -32,7 +32,10 @@ in this repo. Demos use synthetic data only.
   failure, no PHI in logs) plus validation that refuses insecure
   overrides. `governed_date_mode` picks governed-output date
   granularity: `"full"` (default) or `"year_only"` (Safe Harbor
-  year-only `service_year`); any other value is refused.
+  year-only `service_year`); `quarantine_date_mode` does the same
+  for the exported quarantine CSV (full date for reviewer
+  follow-up by default, year-only for external sharing); any
+  other value is refused.
 - `hipaa_pipeline_framework/pipeline.py` — `run_pipeline`: ties the
   blocks together — refuses insecure configs (fail closed), runs
   every record through the quality gates, quarantines failures with
@@ -58,7 +61,10 @@ in this repo. Demos use synthetic data only.
   writes only the fixed de-identified columns, dropping any raw
   identifier that slipped into a record dict; `write_quarantine_csv`
   writes quarantined (record, reason) pairs the same way — member
-  hash plus reason, never a raw member ID or patient name;
+  hash plus reason, never a raw member ID or patient name; with
+  `date_mode="year_only"` it writes a `service_year` header instead
+  and an unparseable/missing date exports as blank, never as the
+  raw value;
   `read_claims_csv` also normalizes datetime-stamped service
   dates ("2026-03-15 10:30:00" or "2026-03-15T09:00:00" read as
   2026-03-15 and govern; an impossible datetime still
@@ -92,7 +98,9 @@ python3 -m hipaa_pipeline_framework input.csv \
 ```
 
 Add `--governed-date-mode year_only` for Safe Harbor year-only
-governed output (`service_year` column, no full dates in the file).
+governed output (`service_year` column, no full dates in the file),
+and `--quarantine-date-mode year_only` for a year-only quarantine
+export safe to share outside the pipeline boundary.
 
 ## Tests
 
@@ -100,13 +108,16 @@ governed output (`service_year` column, no full dates in the file).
 python3 -m unittest discover -s tests -v
 ```
 
-414 stdlib-only tests (Dec 8, 2026, all passing): hash determinism and
+420 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input),
 year-only governed-output mode (year replaces date, dedupe still on
 the full date, invalid mode refused, year-only CSV header with no
-full-date leak, mixed shapes refused, CLI flag), every quality gate (missing field,
+full-date leak, mixed shapes refused, CLI flag), year-only
+quarantine export (year replaces date, unparseable/missing dates
+export blank with no raw-value leak, invalid writer/config modes
+refused, CLI flag), every quality gate (missing field,
 impossible/non-ISO date, invalid amount, duplicate), audit-log
 JSON-lines output, read-back, and summary tallies, secure-default config validation
 (defaults secure, each insecure override flagged, defaults are fresh
