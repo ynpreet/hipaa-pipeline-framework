@@ -21,7 +21,13 @@ in this repo. Demos use synthetic data only.
   license numbers, vehicle/device IDs, URLs, IPs, biometrics,
   photos; matched case-insensitively, state kept) and reduces
   every date field (`admission_date`, `dob`, ...) to its year.
-  Invalid inputs raise ValueError instead of passing through
+  `find_identifier_values` additionally scans string *values* for
+  identifier-shaped patterns (SSN, email, phone, URL, IP address)
+  wherever they hide — e.g. inside a free-text notes field that
+  column-name stripping cannot see into — reporting field +
+  category only, never the matched text;
+  `safe_harbor_record(..., scan_values=True)` fails closed on any
+  hit. Invalid inputs raise ValueError instead of passing through
   ungeneralized.
   These implement individual Safe Harbor rules; they do not by
   themselves certify a dataset as de-identified.
@@ -45,7 +51,9 @@ in this repo. Demos use synthetic data only.
   `governed_export_mode` picks the governed shape: `"standard"`
   (default) or `"safe_harbor"` (optional state/ZIP/age/admission/
   discharge/birth fields carried through `safe_harbor_record`
-  generalized); any other value is refused.
+  generalized); `safe_harbor_value_scan` (default `False`) turns on
+  the identifier-shaped value scan in safe_harbor mode; any other
+  value is refused.
 - `hipaa_pipeline_framework/pipeline.py` — `run_pipeline`: ties the
   blocks together — refuses insecure configs (fail closed), runs
   every record through the quality gates, quarantines failures with
@@ -60,7 +68,9 @@ in this repo. Demos use synthetic data only.
   `safe_harbor` export mode governed records carry the optional
   fields generalized (ZIP-3, `"90+"`, every date year-only), and a
   record whose optional fields cannot be generalized quarantines
-  as `deidentification_failed` instead of governing raw.
+  as `deidentification_failed` instead of governing raw. With
+  `safe_harbor_value_scan` on, an identifier-shaped value hiding in
+  a passthrough field quarantines the same way.
 - `hipaa_pipeline_framework/io.py` — CSV in/out: `read_claims_csv`
   reads raw claims rows for `run_pipeline`, and fails closed on a
   malformed file — a header missing any of REQUIRED_COLUMNS
@@ -114,7 +124,10 @@ python3 -m hipaa_pipeline_framework input.csv \
 Add `--governed-date-mode year_only` for Safe Harbor year-only
 governed output (`service_year` column, no full dates in the file),
 `--governed-export-mode safe_harbor` to also carry optional
-state/ZIP-3/age/year-only-date fields generalized, and
+state/ZIP-3/age/year-only-date fields generalized,
+`--safe-harbor-value-scan` to quarantine any governed record whose
+remaining values still contain an identifier-shaped pattern
+(SSN/email/phone/URL/IP), and
 `--quarantine-date-mode year_only` for a year-only quarantine
 export safe to share outside the pipeline boundary.
 
@@ -124,7 +137,7 @@ export safe to share outside the pipeline boundary.
 python3 -m unittest discover -s tests -v
 ```
 
-432 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
+439 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
@@ -139,7 +152,11 @@ export blank with no raw-value leak, invalid writer/config modes
 refused, CLI flag), Safe Harbor governed export (optional fields
 generalized, standard mode unchanged, invalid mode refused,
 ungeneralizable record quarantines as deidentification_failed,
-generalized CSV header with no leaks, CLI flag), every quality gate (missing field,
+generalized CSV header with no leaks, CLI flag), identifier value
+scan (all five categories found in free text, no false positives on
+governed values, scan fails closed without echoing the matched
+text, pipeline quarantine + dedupe-key release, non-bool config
+refused, CLI flag), every quality gate (missing field,
 impossible/non-ISO date, invalid amount, duplicate), audit-log
 JSON-lines output, read-back, and summary tallies, secure-default config validation
 (defaults secure, each insecure override flagged, defaults are fresh

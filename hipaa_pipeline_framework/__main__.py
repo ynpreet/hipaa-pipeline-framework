@@ -55,6 +55,13 @@ def build_parser():
                              "(default) or safe_harbor (optional "
                              "state/ZIP-3/age/year-only-date fields "
                              "generalized, service_year always)")
+    parser.add_argument("--safe-harbor-value-scan",
+                        action="store_true",
+                        help="with --governed-export-mode safe_harbor, "
+                             "also scan generalized records' string "
+                             "values for identifier-shaped patterns "
+                             "(SSN/email/phone/URL/IP) and quarantine "
+                             "any hit as deidentification_failed")
     parser.add_argument("--quarantine-date-mode", default="full",
                         choices=("full", "year_only"),
                         help="quarantine-export date granularity: "
@@ -99,6 +106,7 @@ def main(argv=None):
         config["governed_date_mode"] = args.governed_date_mode
         config["governed_export_mode"] = args.governed_export_mode
         config["quarantine_date_mode"] = args.quarantine_date_mode
+        config["safe_harbor_value_scan"] = args.safe_harbor_value_scan
         result = run_pipeline(records, config=config, audit_log=audit)
         write_governed_csv(args.governed, result["governed"])
         write_quarantine_csv(args.quarantine, result["quarantined"],

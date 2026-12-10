@@ -26,7 +26,12 @@ service_date regardless of governed_date_mode). A record whose
 optional fields cannot be generalized (bad ZIP/date/age) is
 quarantined as deidentification_failed instead of governing with
 ungeneralized values, and its dedupe key is released so an identical
-repeat quarantines the same way rather than as a duplicate.
+repeat quarantines the same way rather than as a duplicate. With
+config safe_harbor_value_scan=True, the generalized record's
+remaining string values are also scanned for identifier-shaped
+patterns (SSN, email, phone, URL, IP); a hit quarantines the same
+way, so an identifier hiding in a passthrough field's value cannot
+govern just because its column name was allowed.
 
 summarize_run turns that result into a plain, log-friendly summary
 dict: counts, quarantine rate (fraction quarantined; 0.0 when
@@ -83,7 +88,10 @@ def run_pipeline(records, config=None, audit_log=None):
                     if record.get(field) not in (None, ""):
                         candidate[field] = record[field]
                 try:
-                    clean = safe_harbor_record(candidate)
+                    clean = safe_harbor_record(
+                        candidate,
+                        scan_values=cfg.get(
+                            "safe_harbor_value_scan", False))
                 except ValueError:
                     reason = QuarantineReason.DEIDENTIFICATION_FAILED
                     reasons[reason] += 1

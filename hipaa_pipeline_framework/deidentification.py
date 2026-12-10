@@ -19,7 +19,13 @@ state, phone/fax, email, SSN, medical-record / health-plan / account
 URLs, IP addresses, biometric and full-face-photo fields), and
 reduces every date field (service_date, admission_date, dob, ...)
 to its year. Column-name matching is case-insensitive; a column
-under an unlisted name is not detected, so the caller still has to
+under an unlisted name is not detected by name, so
+find_identifier_values additionally scans string *values* for
+identifier-shaped patterns (SSN, email, phone, URL, IP address)
+wherever they hide — e.g. inside a free-text notes field — and
+safe_harbor_record(scan_values=True) fails closed on any hit.
+Pattern scanning is a safety net, not proof of absence: obfuscated
+or split identifiers will not match, so the caller still has to
 check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -84,6 +90,30 @@ RESTRICTED_ZIP3 = frozenset({
 
 _ZIP_RE = re.compile(r"^(\d{5})(?:-(\d{4}))?$")
 
+# Identifier-shaped value patterns, in reporting order. These catch
+# the Safe Harbor categories that have a recognisable shape wherever
+# they appear in a string value: SSN (vi), email (v), phone/fax
+# (iv), URLs (xiii), IP addresses (xiv). Deliberately conservative:
+# an SSN needs its 3-2-4 grouping (a bare 9-digit run is too often a
+# legitimate code), a phone needs separators or parentheses, and an
+# IP needs four valid octets. A match means "identifier-shaped",
+# not proof; no match is not proof of absence either.
+_IDENTIFIER_VALUE_PATTERNS = (
+    ("ssn", re.compile(r"\b\d{3}[- ]\d{2}[- ]\d{4}\b")),
+    ("email", re.compile(
+        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    ("phone", re.compile(
+        r"(?:\+?1[-. ])?(?:\(\d{3}\) ?|\b\d{3}[-. ])"
+        r"\d{3}[-. ]\d{4}\b")),
+    ("url", re.compile(r"\b(?:https?://|www\.)[^\s]+", re.I)),
+    ("ip_address", re.compile(
+        r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}"
+        r"(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")),
+)
+
+IDENTIFIER_VALUE_CATEGORIES = tuple(
+    name for name, _ in _IDENTIFIER_VALUE_PATTERNS)
+
 
 def hash_member_id(member_id: str) -> str:
     return hashlib.sha256(member_id.encode()).hexdigest()[:16]
@@ -131,7 +161,31 @@ def generalize_age(age) -> str:
     return "90+" if years > 89 else str(years)
 
 
-def safe_harbor_record(record: dict) -> dict:
+def find_identifier_values(record: dict) -> dict:
+    """Scan a record's string values for identifier-shaped patterns.
+
+    Returns {field: [category, ...]} for every field whose value
+    contains an SSN-, email-, phone-, URL-, or IP-shaped substring
+    (categories in IDENTIFIER_VALUE_CATEGORIES order); fields with
+    no hit, and non-string values, are omitted. Only field names
+    and categories are reported, never the matched text, so the
+    result is safe to log. This complements column-name stripping:
+    it catches identifiers hiding in free-text fields under names
+    nobody listed. It is a safety net, not a proof — split or
+    obfuscated identifiers will not match.
+    """
+    hits = {}
+    for field, value in record.items():
+        if not isinstance(value, str):
+            continue
+        found = [name for name, pattern in _IDENTIFIER_VALUE_PATTERNS
+                 if pattern.search(value)]
+        if found:
+            hits[field] = found
+    return hits
+
+
+def safe_harbor_record(record: dict, scan_values: bool = False) -> dict:
     """Return a Safe Harbor-generalized copy of a record.
 
     Columns named in SAFE_HARBOR_STRIP_COLUMNS are stripped
@@ -142,6 +196,13 @@ def safe_harbor_record(record: dict) -> dict:
     aggregated above 89. State is kept, as Safe Harbor allows it.
     The input dict is not mutated. Invalid ZIP/date/age values
     raise ValueError (fail closed) rather than passing through.
+
+    With scan_values=True, the generalized record's remaining
+    string values are also scanned with find_identifier_values and
+    any identifier-shaped hit raises ValueError naming the field
+    and category (never the matched text) — so an SSN or phone
+    number hiding in a free-text notes field fails closed instead
+    of governing.
     """
     out = {k: v for k, v in record.items()
            if str(k).lower() not in SAFE_HARBOR_STRIP_COLUMNS}
@@ -166,4 +227,13 @@ def safe_harbor_record(record: dict) -> dict:
         out[year_field] = date_to_year(value)
     if out.get("age") not in (None, ""):
         out["age"] = generalize_age(out["age"])
+    if scan_values:
+        hits = find_identifier_values(out)
+        if hits:
+            detail = "; ".join(
+                f"{field}: {', '.join(categories)}"
+                for field, categories in sorted(hits.items()))
+            raise ValueError(
+                "identifier-shaped value(s) in generalized record "
+                f"({detail}); refusing to pass through")
     return out

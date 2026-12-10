@@ -7072,6 +7072,38 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   quarantine export has no safe_harbor shape for its optional
   fields.
 
+  PUSHED Dec 9 3:05 PM run (this run): `github push-files` landed
+  as commit ed1f0f9412c5f357b3091b8ce60eb37bf48ea24c ("Safe
+  Harbor governed export mode wired into pipeline and CLI (suite
+  432)"); list_commits confirmed it as HEAD above b0830fc. This
+  push note was added after the push, so it rides on the next
+  run's push.
+
+  Dec 9, 2026 9:05 PM run: closed the column-name-only detection
+  gap. Probe first confirmed an SSN/phone/email/URL/IP inside a
+  free-text notes field passed safe_harbor_record untouched. New
+  find_identifier_values scans string values for identifier-shaped
+  patterns (ssn, email, phone, url, ip_address — conservative
+  shapes: SSN needs 3-2-4 grouping, phone needs separators or
+  parentheses, IP needs four valid octets) and reports field +
+  category only, never the matched text, so results are safe to
+  log. safe_harbor_record(scan_values=True) fails closed on any
+  hit; wired into the pipeline as config safe_harbor_value_scan
+  (bool, default False, non-bool refused) and CLI
+  --safe-harbor-value-scan: in safe_harbor export mode a hit
+  quarantines as deidentification_failed with the dedupe key
+  released, same as an ungeneralizable record. Exported
+  find_identifier_values + IDENTIFIER_VALUE_CATEGORIES. 7 new
+  tests (suite now 439, all passing in 648.2s), including no
+  false positives on governed values (codes, ZIP-3, "90+", bare
+  digit runs, decimals). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged (3,557 / 3,198
+  / 1,646 / 10). README updated (deidentification/config/
+  pipeline/CLI lines, test count 432 -> 439). Next gap: the
+  quarantine export still has no safe_harbor shape for its
+  optional fields; value scan is pattern-only (split/obfuscated
+  identifiers do not match).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

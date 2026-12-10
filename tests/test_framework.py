@@ -26,6 +26,7 @@ from hipaa_pipeline_framework import (  # noqa: E402
     QuarantineReason,
     date_to_year,
     default_pipeline_config,
+    find_identifier_values,
     generalize_age,
     generalize_zip,
     hash_member_id,
@@ -9349,6 +9350,106 @@ class TestSafeHarborGovernedExport(unittest.TestCase):
         self.assertIn("deidentification_failed", out.getvalue())
         self.assertNotIn("2026-03-15", text)
         self.assertNotIn("02125", text)
+
+
+class TestIdentifierValueScan(unittest.TestCase):
+    """Value-pattern scanning: identifiers hiding in free text."""
+
+    def test_find_identifier_values_all_categories(self):
+        record = {
+            "notes": "call 617-555-0142 or jane@example.com, "
+                     "ssn 123-45-6789, portal https://example.com/x, "
+                     "ip 192.168.1.10",
+            "state": "MA",
+            "claim_amount": 120.50,
+            "service_year": 2026,
+        }
+        self.assertEqual(
+            find_identifier_values(record),
+            {"notes": ["ssn", "email", "phone", "url", "ip_address"]})
+
+    def test_find_identifier_values_no_false_positives(self):
+        # Legitimate governed values must not trip the scan: codes,
+        # ZIP-3, aggregated age, bare digit runs, decimals.
+        for value in ("99213", "021", "90+", "MA", "2026", "E11.9",
+                      "123456789", "3.5 mg", "routine follow-up"):
+            self.assertEqual(find_identifier_values({"f": value}), {},
+                             value)
+
+    def test_safe_harbor_record_scan_values_fails_closed(self):
+        record = {"state": "MA", "zip_code": "02125", "age": 94,
+                  "notes": "call 617-555-0142, ssn 123-45-6789"}
+        # Without the scan the notes pass through (column-name
+        # stripping cannot see inside a value)...
+        self.assertIn("notes", safe_harbor_record(record))
+        # ...with it, the record fails closed, and the error names
+        # field + category only, never the matched text.
+        with self.assertRaises(ValueError) as ctx:
+            safe_harbor_record(record, scan_values=True)
+        message = str(ctx.exception)
+        self.assertIn("notes: ssn, phone", message)
+        self.assertNotIn("123-45-6789", message)
+        self.assertNotIn("617-555-0142", message)
+
+    def test_safe_harbor_record_scan_values_clean_record_passes(self):
+        record = {"state": "MA", "zip_code": "02125", "age": 94,
+                  "notes": "routine follow-up"}
+        out = safe_harbor_record(record, scan_values=True)
+        self.assertEqual(out["zip_code"], "021")
+        self.assertEqual(out["age"], "90+")
+        self.assertEqual(out["notes"], "routine follow-up")
+
+    def test_pipeline_value_scan_quarantines_passthrough_hit(self):
+        config = default_pipeline_config()
+        config["governed_export_mode"] = "safe_harbor"
+        config["safe_harbor_value_scan"] = True
+        # Identifier hiding in an allowed column's value.
+        bad = {"member_id": "M-100001", "service_date": "2026-03-15",
+               "claim_amount": 120.50, "state": "jane@example.com",
+               "zip_code": "02125", "age": 40}
+        good = {"member_id": "M-100002", "service_date": "2026-03-15",
+                "claim_amount": 120.50, "state": "MA",
+                "zip_code": "02125", "age": 40}
+        result = run_pipeline([bad, dict(bad), good], config=config)
+        self.assertEqual(result["governed_count"], 1)
+        # Repeat quarantines the same way (dedupe key released).
+        self.assertEqual(
+            result["reasons"],
+            {QuarantineReason.DEIDENTIFICATION_FAILED: 2})
+        # Scan off (default): the same record governs, proving the
+        # quarantine above came from the scan, not generalization.
+        config["safe_harbor_value_scan"] = False
+        result = run_pipeline([bad], config=config)
+        self.assertEqual(result["governed_count"], 1)
+
+    def test_config_rejects_non_bool_value_scan(self):
+        config = default_pipeline_config()
+        self.assertEqual(validate_config(config), [])
+        config["safe_harbor_value_scan"] = "yes"
+        self.assertIn("safe_harbor_value_scan must be True or False",
+                      validate_config(config))
+
+    def test_cli_safe_harbor_value_scan_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "in.csv"
+            inp.write_text(
+                "member_id,service_date,claim_amount,state,zip_code,age\n"
+                "M-100001,2026-03-15,120.50,MA,02125,40\n"
+                "M-100002,2026-03-15,120.50,jane@example.com,02125,40\n")
+            gov = Path(tmp) / "g.csv"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main([str(inp), "--governed", str(gov),
+                                 "--quarantine", str(Path(tmp) / "q.csv"),
+                                 "--audit", str(Path(tmp) / "a.jsonl"),
+                                 "--governed-export-mode", "safe_harbor",
+                                 "--safe-harbor-value-scan"])
+            self.assertEqual(code, 0)
+            text = gov.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(len(rows), 1)
+        self.assertIn("deidentification_failed", out.getvalue())
+        self.assertNotIn("jane@example.com", text)
 
 
 if __name__ == "__main__":

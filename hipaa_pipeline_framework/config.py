@@ -31,6 +31,13 @@ DEFAULT_CONFIG = {
     # fields through safe_harbor_record, so ZIPs are ZIP-3, ages
     # over 89 are "90+", and every date is year-only.
     "governed_export_mode": "standard",
+    # Safe Harbor value scan. False (default) generalizes by column
+    # name only; True additionally scans the generalized record's
+    # remaining string values for identifier-shaped patterns (SSN,
+    # email, phone, URL, IP) and quarantines any hit as
+    # deidentification_failed. Only applies in safe_harbor export
+    # mode; the standard governed record carries no free text.
+    "safe_harbor_value_scan": False,
 }
 
 GOVERNED_DATE_MODES = ("full", "year_only")
@@ -63,6 +70,8 @@ def validate_config(config):
     if config.get("governed_export_mode", "standard") not in GOVERNED_EXPORT_MODES:
         errors.append(
             "governed_export_mode must be 'standard' or 'safe_harbor'")
+    if not isinstance(config.get("safe_harbor_value_scan", False), bool):
+        errors.append("safe_harbor_value_scan must be True or False")
     return errors
 
 

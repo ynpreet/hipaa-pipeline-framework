@@ -7,10 +7,11 @@ details, no real patient data anywhere in this repo.
 
 from .audit import AuditLog
 from .config import default_pipeline_config, is_secure, validate_config
-from .deidentification import (SAFE_HARBOR_STRIP_COLUMNS, date_to_year,
-                               generalize_age, generalize_zip,
-                               hash_member_id, safe_harbor_record,
-                               strip_identifiers)
+from .deidentification import (IDENTIFIER_VALUE_CATEGORIES,
+                               SAFE_HARBOR_STRIP_COLUMNS, date_to_year,
+                               find_identifier_values, generalize_age,
+                               generalize_zip, hash_member_id,
+                               safe_harbor_record, strip_identifiers)
 from .io import (AUDIT_COLUMNS, GOVERNED_COLUMNS,
                  GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS,
                  GOVERNED_YEAR_ONLY_COLUMNS, QUARANTINE_COLUMNS,
@@ -27,6 +28,7 @@ __all__ = [
     "GOVERNED_COLUMNS",
     "GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS",
     "GOVERNED_YEAR_ONLY_COLUMNS",
+    "IDENTIFIER_VALUE_CATEGORIES",
     "QUARANTINE_COLUMNS",
     "QUARANTINE_YEAR_ONLY_COLUMNS",
     "REQUIRED_COLUMNS",
@@ -36,6 +38,7 @@ __all__ = [
     "generalize_age",
     "generalize_zip",
     "default_pipeline_config",
+    "find_identifier_values",
     "hash_member_id",
     "is_secure",
     "read_claims_csv",
