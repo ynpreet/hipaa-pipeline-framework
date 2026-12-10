@@ -7144,6 +7144,41 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   config.py, io.py, pipeline.py, tests/test_framework.py;
   paths manifest at ~/workspace/eb1a-open-source/.eb1a-paths.bin).
 
+  PUSHED Dec 10 9:05 AM run: remote HEAD verified still
+  516f8909 before retrying; the pending quarantine safe_harbor
+  push landed as commit
+  1593085ac6c4cc987b74e92c4a741556ee7ed7d5 ("Quarantine
+  safe_harbor export mode: generalized optional fields (suite
+  447)"); all 8 pushed files verified byte-identical remote
+  vs local (blob SHAs). This push note rides on this run's
+  push below.
+
+  Dec 10, 2026 9:05 AM run: closed the tab-separator date gap.
+  Probe first confirmed tab-separated numeric dates
+  ("2026\t03\t15", "03\t15\t2026", two-digit-year forms),
+  tab-joined ISO datetimes ("2026-03-15\t10:30:00", AM/PM
+  form), year-first month-name ("2026\tMar\t15"), and
+  weekday-prefixed tab forms all quarantined while every
+  space-separated equivalent governed. read_claims_csv now
+  reads each tab inside service_date as a space before the
+  normalization chain, so a tabbed value normalizes exactly
+  like its space form; if the space form does not normalize
+  to a real ISO calendar date, the original tabbed value is
+  restored untouched, so impossible tabbed dates quarantine
+  as they arrived (verified: 17/17 valid probe forms govern,
+  8/8 bad forms quarantine with the raw value preserved).
+  2 new tests (suite now 449, all passing in 663.4s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 /
+  10), governed / quarantine / summary outputs
+  byte-identical to pre-run. README updated (io.py line,
+  test count 447 -> 449). Next gap: value scan is
+  pattern-only (split/obfuscated identifiers do not match);
+  single-digit trailing-year forms ("3/15/6", "15-Mar-6",
+  "Mar 15, 6") still quarantine — probed Dec 10, 0 govern;
+  whether a single digit should follow the %y pivot (6 ->
+  2006) is a semantics call, not yet taken.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

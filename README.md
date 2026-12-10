@@ -100,7 +100,12 @@ in this repo. Demos use synthetic data only.
   dates ("2026-03-15 10:30:00" or "2026-03-15T09:00:00" read as
   2026-03-15 and govern; an impossible datetime still
   quarantines as unparseable_date), including timezone-suffixed
-  forms ("2026-03-15T09:00:00Z", "2026-03-15 10:30:00+05:30");
+  forms ("2026-03-15T09:00:00Z", "2026-03-15 10:30:00+05:30")
+  and tab-separated dates/datetimes (a spreadsheet copy-paste
+  tab inside the field reads as a space, so "2026\t03\t15" and
+  "2026-03-15\t10:30:00" govern like their space forms, while
+  an impossible tabbed date is restored untouched and
+  quarantines as it arrived);
   `write_audit_csv` exports an AuditLog's trail to CSV (one row per
   entry, fixed audit columns) for reviewers who work in
   spreadsheets — the trail stores only hashes and "redacted"
@@ -147,7 +152,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-447 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
+449 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

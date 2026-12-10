@@ -1049,6 +1049,20 @@ def read_claims_csv(path):
     an impossible two-digit date ("02 30 26") or a malformed
     suffix is left untouched so the gates quarantine it
     normally.
+    A service_date carrying tab separators — the kind a
+    spreadsheet copy-paste leaves inside a CSV field, as in
+    "2026\t03\t15", "03\t15\t2026", "2026\tMar\t15", or a
+    tab-joined ISO datetime "2026-03-15\t10:30:00" — is read
+    with each tab as a space, so it normalizes exactly like
+    its space-separated equivalent and governs instead of
+    quarantining as unparseable_date (verified by probe
+    before the fix: the tab forms quarantined while every
+    space equivalent governed). If the space form does not
+    normalize to a real ISO calendar date — an impossible
+    "2026\t02\t30", an out-of-range time, a bogus month —
+    the original tabbed value is restored untouched, so the
+    gates quarantine it normally and the quarantine export
+    still shows the value as it arrived.
     A service_date in dot-separated form (YYYY.MM.DD, another
     export convention) normalizes to ISO form (YYYY-MM-DD) on
     read, so "2026.03.15" governs instead of quarantining as
@@ -1993,6 +2007,18 @@ def read_claims_csv(path):
                 cleaned["claim_amount"] = amount.replace(
                     "$", "").replace(",", "").strip()
             date = cleaned.get("service_date")
+            # Tab separators inside the date field (spreadsheet
+            # copy-paste): read each tab as a space so the value
+            # normalizes exactly like its space-separated
+            # equivalent below. The original is kept aside and
+            # restored after the chain if the space form did
+            # not normalize to a real ISO date, so an impossible
+            # tabbed date stays untouched for the gates.
+            tabbed_date = None
+            if isinstance(date, str) and "\t" in date:
+                tabbed_date = date
+                date = date.replace("\t", " ")
+                cleaned["service_date"] = date
             if isinstance(date, str) and "/" in date and not any(
                     month in date.lower() for month in
                     ("jan", "feb", "mar", "apr", "may", "jun",
@@ -10606,6 +10632,20 @@ r"(?:\s*(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d|UT|"
                     and len(parts[2]) == 2 and parts[2].isdigit()):
                 cleaned["service_date"] = (parts[0].zfill(4) + "-"
                                            + parts[1] + "-" + parts[2])
+            if tabbed_date is not None:
+                # The tab-as-space reading only stands if it
+                # normalized to a real ISO calendar date;
+                # otherwise restore the original tabbed value
+                # untouched so the gates quarantine it as it
+                # arrived.
+                normalized = cleaned.get("service_date") or ""
+                try:
+                    datetime.strptime(normalized, "%Y-%m-%d")
+                    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}",
+                                        normalized):
+                        raise ValueError(normalized)
+                except ValueError:
+                    cleaned["service_date"] = tabbed_date
             if cleaned and any(value not in (None, "")
                                for value in cleaned.values()):
                 rows.append(cleaned)
