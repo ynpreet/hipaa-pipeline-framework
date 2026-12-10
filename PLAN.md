@@ -7104,6 +7104,46 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   optional fields; value scan is pattern-only (split/obfuscated
   identifiers do not match).
 
+  PUSHED Dec 9 9:05 PM run (this run): first `github push-files`
+  attempt was cut off by a service restart; remote HEAD verified
+  still ed1f0f9 before retrying, retry landed as commit
+  516f89095ce7a4945de20fc5c435156ac0963a0e ("Identifier value
+  scan: find_identifier_values + safe_harbor_value_scan config/CLI
+  (suite 439)"); all 8 pushed files verified byte-identical
+  remote vs local (blob SHAs). This push note was added after the
+  push, so it rides on the next run's push.
+
+  Dec 10, 2026 3:05 AM run: closed the quarantine safe_harbor
+  shape gap. Probe first confirmed write_quarantine_csv had no
+  export_mode. New export_mode="safe_harbor" (config
+  quarantine_export_mode, CLI --quarantine-export-mode; invalid
+  values refused before writing): service_year always (overrides
+  date_mode — more restrictive wins), plus optional state / ZIP /
+  age / admission / discharge / birth fields generalized
+  per-field via _quarantine_safe_harbor_extras (ZIP-3 incl.
+  restricted "000", "90+", year-only dates) in
+  QUARANTINE_SAFE_HARBOR_EXTRA_COLUMNS order before reason. A
+  field that cannot be generalized (bad ZIP/age/date,
+  identifier-shaped state value, conflicting dob/date_of_birth
+  years) exports blank, never raw, while well-formed neighbours
+  still export; already-generalized values pass through
+  (idempotent). Standard default unchanged. 8 new tests (suite
+  now 447, all passing in 646.2s). Demo re-verified: 10,000 in
+  -> 1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), governed / quarantine / summary
+  outputs byte-identical to pre-run. README updated (config/io/
+  CLI lines, test count 439 -> 447). Next gap: value scan is
+  pattern-only (split/obfuscated identifiers do not match);
+  single-digit-year and tab-separator date forms still unprobed.
+
+  PUSH PENDING Dec 10 3:05 AM run: three `github push-files`
+  attempts cut off by service restarts; remote HEAD verified
+  still 516f8909 (suite 439) after each attempt — nothing
+  landed, no duplicate. Next run retries this push first
+  (8 files: README.md, PLAN.md, __init__.py, __main__.py,
+  config.py, io.py, pipeline.py, tests/test_framework.py;
+  paths manifest at ~/workspace/eb1a-open-source/.eb1a-paths.bin).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

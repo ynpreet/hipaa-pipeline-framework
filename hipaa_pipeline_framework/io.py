@@ -684,7 +684,10 @@ it never writes a raw member ID, patient name, or any other direct
 identifier, even if one slipped into a governed record dict.
 write_quarantine_csv writes quarantined (record, reason) pairs the
 same way: the raw record is replaced by its member hash plus the
-quarantine reason, so quarantine reports never leak identifiers.
+quarantine reason, so quarantine reports never leak identifiers;
+its safe_harbor export mode carries the optional fields generalized
+per-field (blank when ungeneralizable, never raw), matching the
+governed safe_harbor shape.
 write_audit_csv exports an AuditLog's trail to CSV for reviewers
 who work in spreadsheets: one row per entry, under the fixed audit
 columns, carrying only the hashed member reference the trail
@@ -706,7 +709,9 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .deidentification import date_to_year, hash_member_id
+from .deidentification import (date_to_year, find_identifier_values,
+                               generalize_age, generalize_zip,
+                               hash_member_id)
 
 GOVERNED_COLUMNS = ("member_hash", "service_date",
                     "claim_amount", "diagnosis_code")
@@ -735,6 +740,11 @@ AUDIT_COLUMNS = ("timestamp", "action", "member_hash", "reason")
 GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS = (
     "state", "zip_code", "postal_code", "zip", "age",
     "admission_year", "discharge_year", "birth_year")
+# Same generalized extras, for a safe_harbor quarantine export
+# (export_mode="safe_harbor"): the optional fields are generalized
+# per-field on write, so a quarantined record can be shared with
+# the same shape as a governed safe_harbor record.
+QUARANTINE_SAFE_HARBOR_EXTRA_COLUMNS = GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS
 
 
 def read_claims_csv(path):
@@ -10635,7 +10645,85 @@ def write_governed_csv(path, governed):
                              for col in columns})
 
 
-def write_quarantine_csv(path, quarantined, date_mode="full"):
+def _quarantine_safe_harbor_extras(record):
+    """Generalized optional fields for a safe_harbor quarantine row.
+
+    Per-field, fail-closed to blank: a quarantined record often
+    failed precisely because a field is malformed, so an optional
+    field that cannot be generalized (bad ZIP/age/date, or a state
+    value that is identifier-shaped) exports as "" — never as the
+    raw value — while its well-formed neighbours still export
+    generalized (ZIP-3 incl. restricted prefixes, "90+", year-only
+    admission/discharge/birth years). Already-generalized values
+    (ZIP-3, "90+", a four-digit *_year) pass through, so the export
+    is idempotent. Conflicting birth years (dob vs date_of_birth)
+    export blank rather than guessing.
+    """
+    extras = {}
+    state = record.get("state", "")
+    if state not in (None, ""):
+        extras["state"] = ("" if find_identifier_values(
+            {"state": str(state)}) else state)
+    for field in ("zip_code", "postal_code", "zip"):
+        value = record.get(field, "")
+        if value in (None, ""):
+            continue
+        text = str(value).strip()
+        if re.fullmatch(r"\d{3}", text):
+            extras[field] = text
+        else:
+            try:
+                extras[field] = generalize_zip(text)
+            except ValueError:
+                extras[field] = ""
+    age = record.get("age", "")
+    if age not in (None, ""):
+        if str(age).strip() == "90+":
+            extras["age"] = "90+"
+        else:
+            try:
+                extras["age"] = generalize_age(age)
+            except ValueError:
+                extras["age"] = ""
+    for raw_field, year_field in (("admission_date", "admission_year"),
+                                  ("discharge_date", "discharge_year")):
+        value = record.get(raw_field, "")
+        if value in (None, ""):
+            value = record.get(year_field, "")
+            if value in (None, ""):
+                continue
+            text = str(value).strip()
+            extras[year_field] = int(text) if re.fullmatch(
+                r"\d{4}", text) else ""
+        else:
+            try:
+                extras[year_field] = date_to_year(value)
+            except ValueError:
+                extras[year_field] = ""
+    birth_years = set()
+    birth_seen = False
+    for raw_field in ("dob", "date_of_birth"):
+        value = record.get(raw_field, "")
+        if value in (None, ""):
+            continue
+        birth_seen = True
+        try:
+            birth_years.add(date_to_year(value))
+        except ValueError:
+            pass
+    if not birth_seen and record.get("birth_year") not in (None, ""):
+        birth_seen = True
+        text = str(record["birth_year"]).strip()
+        if re.fullmatch(r"\d{4}", text):
+            birth_years.add(int(text))
+    if birth_seen:
+        extras["birth_year"] = (birth_years.pop()
+                                if len(birth_years) == 1 else "")
+    return extras
+
+
+def write_quarantine_csv(path, quarantined, date_mode="full",
+                         export_mode="standard"):
     """Write quarantined (record, reason) pairs, de-identified.
 
     Columns are exactly QUARANTINE_COLUMNS. Each raw record is
@@ -10653,16 +10741,40 @@ def write_quarantine_csv(path, quarantined, date_mode="full"):
     writes "" — the raw value is never passed through, since it
     could still carry a full date in some other format. Any other
     date_mode raises ValueError before anything is written.
+
+    export_mode="safe_harbor" gives the export the same shape as a
+    governed safe_harbor record: service_year always (it overrides
+    date_mode — the more restrictive shape wins), plus the optional
+    state / ZIP / age / admission / discharge / birth fields when
+    present, generalized per-field (ZIP-3, "90+", year-only dates;
+    see _quarantine_safe_harbor_extras). A field that cannot be
+    generalized exports blank, never raw, and every other key on
+    the raw record (names, city, contact details, ...) is dropped.
+    Any other export_mode raises ValueError before writing.
     """
     if date_mode not in ("full", "year_only"):
         raise ValueError(
             "date_mode must be 'full' or 'year_only'")
-    columns = (QUARANTINE_YEAR_ONLY_COLUMNS
-               if date_mode == "year_only" else QUARANTINE_COLUMNS)
+    if export_mode not in ("standard", "safe_harbor"):
+        raise ValueError(
+            "export_mode must be 'standard' or 'safe_harbor'")
+    quarantined = list(quarantined)
+    safe_harbor = export_mode == "safe_harbor"
+    year_only = safe_harbor or date_mode == "year_only"
+    extras = [_quarantine_safe_harbor_extras(record)
+              if safe_harbor else {}
+              for record, _reason in quarantined]
+    columns = list(QUARANTINE_YEAR_ONLY_COLUMNS
+                   if year_only else QUARANTINE_COLUMNS)
+    if safe_harbor:
+        extra_columns = [col for col in
+                         QUARANTINE_SAFE_HARBOR_EXTRA_COLUMNS
+                         if any(col in e for e in extras)]
+        columns = columns[:-1] + extra_columns + columns[-1:]
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(columns))
         writer.writeheader()
-        for record, reason in quarantined:
+        for (record, reason), extra in zip(quarantined, extras):
             member_id = record.get("member_id", "")
             row = {
                 "member_hash": hash_member_id(member_id) if member_id else "",
@@ -10670,7 +10782,8 @@ def write_quarantine_csv(path, quarantined, date_mode="full"):
                 "diagnosis_code": record.get("diagnosis_code", ""),
                 "reason": reason,
             }
-            if date_mode == "year_only":
+            row.update(extra)
+            if year_only:
                 try:
                     row["service_year"] = date_to_year(
                         record.get("service_date", ""))
@@ -10678,8 +10791,7 @@ def write_quarantine_csv(path, quarantined, date_mode="full"):
                     row["service_year"] = ""
             else:
                 row["service_date"] = record.get("service_date", "")
-            writer.writerow(row)
-
+            writer.writerow({col: row.get(col, "") for col in columns})
 
 def write_audit_csv(path, audit_log):
     """Export an AuditLog's trail to CSV for reviewers.

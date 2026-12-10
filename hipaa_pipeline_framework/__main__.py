@@ -62,6 +62,13 @@ def build_parser():
                              "values for identifier-shaped patterns "
                              "(SSN/email/phone/URL/IP) and quarantine "
                              "any hit as deidentification_failed")
+    parser.add_argument("--quarantine-export-mode", default="standard",
+                        choices=("standard", "safe_harbor"),
+                        help="quarantine-export shape: standard "
+                             "(default) or safe_harbor (optional "
+                             "state/ZIP-3/age/year-only-date fields "
+                             "generalized per-field, blank when "
+                             "ungeneralizable, service_year always)")
     parser.add_argument("--quarantine-date-mode", default="full",
                         choices=("full", "year_only"),
                         help="quarantine-export date granularity: "
@@ -106,11 +113,13 @@ def main(argv=None):
         config["governed_date_mode"] = args.governed_date_mode
         config["governed_export_mode"] = args.governed_export_mode
         config["quarantine_date_mode"] = args.quarantine_date_mode
+        config["quarantine_export_mode"] = args.quarantine_export_mode
         config["safe_harbor_value_scan"] = args.safe_harbor_value_scan
         result = run_pipeline(records, config=config, audit_log=audit)
         write_governed_csv(args.governed, result["governed"])
         write_quarantine_csv(args.quarantine, result["quarantined"],
-                             date_mode=args.quarantine_date_mode)
+                             date_mode=args.quarantine_date_mode,
+                             export_mode=args.quarantine_export_mode)
         if args.audit_csv:
             write_audit_csv(args.audit_csv, audit)
         summary = summarize_run(result)

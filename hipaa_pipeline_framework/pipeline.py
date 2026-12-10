@@ -15,7 +15,9 @@ for one member in the same year on different days both govern.
 Quarantined records are untouched (they stay inside the pipeline
 boundary for review); config quarantine_date_mode="year_only" only
 changes the exported quarantine CSV (service_year, no full date),
-never the in-memory records. The default "full" modes are unchanged.
+never the in-memory records; config
+quarantine_export_mode="safe_harbor" likewise only changes that
+export, adding the optional fields generalized per-field. The default "full" modes are unchanged.
 
 With config governed_export_mode="safe_harbor", governed records
 additionally carry the optional fields in SAFE_HARBOR_PASSTHROUGH

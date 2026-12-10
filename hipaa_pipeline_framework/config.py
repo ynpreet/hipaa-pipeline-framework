@@ -38,11 +38,21 @@ DEFAULT_CONFIG = {
     # deidentification_failed. Only applies in safe_harbor export
     # mode; the standard governed record carries no free text.
     "safe_harbor_value_scan": False,
+    # Quarantine-export shape. "standard" (default) is the fixed
+    # quarantine columns; "safe_harbor" additionally carries the
+    # optional state / ZIP / age / admission / discharge / birth
+    # fields generalized per-field on export (blank when a field
+    # cannot be generalized, never raw) and always writes
+    # service_year, matching the governed safe_harbor shape. Like
+    # quarantine_date_mode it changes only the exported CSV, never
+    # the in-memory quarantined records.
+    "quarantine_export_mode": "standard",
 }
 
 GOVERNED_DATE_MODES = ("full", "year_only")
 QUARANTINE_DATE_MODES = ("full", "year_only")
 GOVERNED_EXPORT_MODES = ("standard", "safe_harbor")
+QUARANTINE_EXPORT_MODES = ("standard", "safe_harbor")
 
 
 def default_pipeline_config():
@@ -70,6 +80,9 @@ def validate_config(config):
     if config.get("governed_export_mode", "standard") not in GOVERNED_EXPORT_MODES:
         errors.append(
             "governed_export_mode must be 'standard' or 'safe_harbor'")
+    if config.get("quarantine_export_mode", "standard") not in QUARANTINE_EXPORT_MODES:
+        errors.append(
+            "quarantine_export_mode must be 'standard' or 'safe_harbor'")
     if not isinstance(config.get("safe_harbor_value_scan", False), bool):
         errors.append("safe_harbor_value_scan must be True or False")
     return errors

@@ -22,6 +22,7 @@ from hipaa_pipeline_framework import (  # noqa: E402
     GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS,
     GOVERNED_YEAR_ONLY_COLUMNS,
     QUARANTINE_COLUMNS,
+    QUARANTINE_SAFE_HARBOR_EXTRA_COLUMNS,
     QUARANTINE_YEAR_ONLY_COLUMNS,
     QuarantineReason,
     date_to_year,
@@ -9450,6 +9451,159 @@ class TestIdentifierValueScan(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn("deidentification_failed", out.getvalue())
         self.assertNotIn("jane@example.com", text)
+
+
+
+class TestSafeHarborQuarantineExport(unittest.TestCase):
+    def _quarantined(self):
+        rich = good_record(state="MA", city="Boston",
+                           zip_code="02125-1234", age="95",
+                           admission_date="2026-03-01",
+                           discharge_date="2026-03-04",
+                           dob="1930-06-01", claim_amount="-5.00")
+        return [(rich, "invalid_amount")]
+
+    def test_safe_harbor_export_generalizes_optional_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, self._quarantined(),
+                                 export_mode="safe_harbor")
+            text = path.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        row = rows[0]
+        self.assertEqual(row["service_year"], "2026")
+        self.assertNotIn("service_date", row)
+        self.assertEqual(row["state"], "MA")
+        self.assertEqual(row["zip_code"], "021")
+        self.assertEqual(row["age"], "90+")
+        self.assertEqual(row["admission_year"], "2026")
+        self.assertEqual(row["discharge_year"], "2026")
+        self.assertEqual(row["birth_year"], "1930")
+        self.assertEqual(row["reason"], "invalid_amount")
+        # reason stays last, extras in declared order before it.
+        keys = list(row.keys())
+        self.assertEqual(keys[-1], "reason")
+        self.assertEqual(
+            [k for k in keys
+             if k in QUARANTINE_SAFE_HARBOR_EXTRA_COLUMNS],
+            ["state", "zip_code", "age", "admission_year",
+             "discharge_year", "birth_year"])
+        for leak in ("2026-03-15", "2026-03-01", "1930-06-01",
+                     "02125", "Boston", "M-100001", "Patient 1"):
+            self.assertNotIn(leak, text)
+
+    def test_ungeneralizable_fields_blank_never_raw(self):
+        bad = good_record(state="jane@example.com", zip_code="0212",
+                          age="old", admission_date="not-a-date",
+                          discharge_date="2026-03-04",
+                          dob="1930-06-01",
+                          date_of_birth="1931-06-01")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, [(bad, "deidentification_failed")],
+                                 export_mode="safe_harbor")
+            text = path.read_text()
+            row = list(csv.DictReader(io.StringIO(text)))[0]
+        # Bad fields blank; the well-formed neighbour still exports.
+        self.assertEqual(row["state"], "")
+        self.assertEqual(row["zip_code"], "")
+        self.assertEqual(row["age"], "")
+        self.assertEqual(row["admission_year"], "")
+        self.assertEqual(row["discharge_year"], "2026")
+        # Conflicting birth years: blank, not a guess.
+        self.assertEqual(row["birth_year"], "")
+        for leak in ("jane@example.com", "0212", "old", "not-a-date",
+                     "1930", "1931"):
+            self.assertNotIn(leak, text)
+
+    def test_restricted_zip_and_idempotent_values(self):
+        rec = good_record(zip_code="03601", age="90+",
+                          admission_year=2025)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, [(rec, "duplicate_record")],
+                                 export_mode="safe_harbor")
+            row = list(csv.DictReader(io.StringIO(
+                path.read_text())))[0]
+        self.assertEqual(row["zip_code"], "000")
+        self.assertEqual(row["age"], "90+")
+        self.assertEqual(row["admission_year"], "2025")
+
+    def test_safe_harbor_overrides_full_date_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, self._quarantined(),
+                                 date_mode="full",
+                                 export_mode="safe_harbor")
+            text = path.read_text()
+        self.assertIn("service_year", text.splitlines()[0])
+        self.assertNotIn("2026-03-15", text)
+
+    def test_standard_default_drops_optional_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, self._quarantined())
+            text = path.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(tuple(rows[0].keys()), QUARANTINE_COLUMNS)
+        self.assertNotIn("021", text.splitlines()[1].split(",")[0])
+
+    def test_invalid_export_mode_refused_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            for bad in ("safe-harbor", "SAFE_HARBOR", "", None, 2026):
+                with self.assertRaises(ValueError):
+                    write_quarantine_csv(path, self._quarantined(),
+                                         export_mode=bad)
+            self.assertFalse(path.exists())
+            write_quarantine_csv(path, [], export_mode="safe_harbor")
+            self.assertEqual(path.read_text().splitlines(),
+                             [",".join(QUARANTINE_YEAR_ONLY_COLUMNS)])
+
+    def test_config_quarantine_export_mode_validated(self):
+        cfg = default_pipeline_config()
+        self.assertEqual(cfg["quarantine_export_mode"], "standard")
+        self.assertTrue(is_secure(cfg))
+        cfg["quarantine_export_mode"] = "safe_harbor"
+        self.assertTrue(is_secure(cfg))
+        # Export shape only: in-memory records untouched.
+        result = run_pipeline([good_record(claim_amount="-5.00",
+                                           zip_code="02125")],
+                              config=cfg)
+        self.assertEqual(result["quarantined"][0][0]["zip_code"],
+                         "02125")
+        for bad in ("safe-harbor", "", None, 2026):
+            cfg["quarantine_export_mode"] = bad
+            self.assertIn(
+                "quarantine_export_mode must be 'standard' or "
+                "'safe_harbor'", validate_config(cfg))
+
+    def test_cli_quarantine_safe_harbor_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "in.csv"
+            inp.write_text(
+                "member_id,service_date,claim_amount,state,zip_code,"
+                "age,admission_date\n"
+                "M-100001,2026-03-15,-5.00,MA,02125,95,2026-03-01\n"
+                "M-100002,2026-03-15,120.50,MA,02125,40,2026-03-01\n")
+            quar = Path(tmp) / "q.csv"
+            with redirect_stdout(io.StringIO()):
+                code = cli_main([str(inp),
+                                 "--governed", str(Path(tmp) / "g.csv"),
+                                 "--quarantine", str(quar),
+                                 "--audit", str(Path(tmp) / "a.jsonl"),
+                                 "--quarantine-export-mode",
+                                 "safe_harbor"])
+            self.assertEqual(code, 0)
+            text = quar.read_text()
+            rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["service_year"], "2026")
+        self.assertEqual(rows[0]["zip_code"], "021")
+        self.assertEqual(rows[0]["age"], "90+")
+        self.assertEqual(rows[0]["admission_year"], "2026")
+        self.assertNotIn("02125", text)
+        self.assertNotIn("2026-03-15", text)
 
 
 if __name__ == "__main__":

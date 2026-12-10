@@ -52,7 +52,10 @@ in this repo. Demos use synthetic data only.
   (default) or `"safe_harbor"` (optional state/ZIP/age/admission/
   discharge/birth fields carried through `safe_harbor_record`
   generalized); `safe_harbor_value_scan` (default `False`) turns on
-  the identifier-shaped value scan in safe_harbor mode; any other
+  the identifier-shaped value scan in safe_harbor mode;
+  `quarantine_export_mode` picks the quarantine-export shape the
+  same way (`"standard"` default, or `"safe_harbor"` with the
+  optional fields generalized per-field on export); any other
   value is refused.
 - `hipaa_pipeline_framework/pipeline.py` — `run_pipeline`: ties the
   blocks together — refuses insecure configs (fail closed), runs
@@ -88,7 +91,11 @@ in this repo. Demos use synthetic data only.
   hash plus reason, never a raw member ID or patient name; with
   `date_mode="year_only"` it writes a `service_year` header instead
   and an unparseable/missing date exports as blank, never as the
-  raw value;
+  raw value; with `export_mode="safe_harbor"` it carries the
+  optional state/ZIP/age/admission/discharge/birth fields
+  generalized per-field (ZIP-3, `"90+"`, year-only dates, blank
+  when a field cannot be generalized — never raw) and always
+  writes `service_year`, matching the governed safe_harbor shape;
   `read_claims_csv` also normalizes datetime-stamped service
   dates ("2026-03-15 10:30:00" or "2026-03-15T09:00:00" read as
   2026-03-15 and govern; an impossible datetime still
@@ -129,7 +136,10 @@ state/ZIP-3/age/year-only-date fields generalized,
 remaining values still contain an identifier-shaped pattern
 (SSN/email/phone/URL/IP), and
 `--quarantine-date-mode year_only` for a year-only quarantine
-export safe to share outside the pipeline boundary.
+export safe to share outside the pipeline boundary, and
+`--quarantine-export-mode safe_harbor` for a quarantine export in
+the governed safe_harbor shape (optional fields generalized
+per-field, ungeneralizable fields blank).
 
 ## Tests
 
@@ -137,7 +147,7 @@ export safe to share outside the pipeline boundary.
 python3 -m unittest discover -s tests -v
 ```
 
-439 stdlib-only tests (Dec 9, 2026, all passing): hash determinism and
+447 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
