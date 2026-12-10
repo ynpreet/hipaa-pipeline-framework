@@ -9421,6 +9421,30 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(find_identifier_values({"f": value}), {},
                              value)
 
+    def test_find_identifier_values_ipv6_and_ssn_separators(self):
+        # IPv6 is an IP address under Safe Harbor (xiv) in full,
+        # "::"-compressed, and loopback forms; an SSN keeps its
+        # 3-2-4 grouping with dot or en/em-dash separators too.
+        for value in ("2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+                      "2001:db8::1", "::1", "fe80::1ff:fe23:4567",
+                      "::ffff:192.0.2.1"):
+            self.assertEqual(
+                find_identifier_values({"notes": f"host {value} seen"}),
+                {"notes": ["ip_address"]}, value)
+        for value in ("123.45.6789", "123–45–6789", "123—45—6789"):
+            self.assertEqual(
+                find_identifier_values({"notes": f"ssn {value}"}),
+                {"notes": ["ssn"]}, value)
+
+    def test_find_identifier_values_colon_lookalikes_pass(self):
+        # Colon-separated values that are not IPv6 addresses must
+        # not trip the scan: times, ratios, MAC addresses.
+        for value in ("10:30:00", "1:2:3", "00:1B:44:11:3A:B7",
+                      "12:34"):
+            self.assertEqual(
+                find_identifier_values({"notes": f"at {value} done"}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

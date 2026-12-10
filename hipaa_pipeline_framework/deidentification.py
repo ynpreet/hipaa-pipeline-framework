@@ -36,6 +36,7 @@ checked for the dataset as a whole. Invalid inputs raise ValueError
 """
 
 import hashlib
+import ipaddress
 import re
 from datetime import datetime
 
@@ -96,10 +97,14 @@ _ZIP_RE = re.compile(r"^(\d{5})(?:-(\d{4}))?$")
 # (iv), URLs (xiii), IP addresses (xiv). Deliberately conservative:
 # an SSN needs its 3-2-4 grouping (a bare 9-digit run is too often a
 # legitimate code), a phone needs separators or parentheses, and an
-# IP needs four valid octets. A match means "identifier-shaped",
+# IPv4 address needs four valid octets. IPv6 addresses (full,
+# "::"-compressed, and loopback forms) are candidate-extracted and
+# validated with ipaddress.IPv6Address, so colon-separated lookalikes
+# that are not addresses — times ("10:30:00"), ratios ("1:2:3"), MAC
+# addresses — do not match. A match means "identifier-shaped",
 # not proof; no match is not proof of absence either.
 _IDENTIFIER_VALUE_PATTERNS = (
-    ("ssn", re.compile(r"\b\d{3}[- ]\d{2}[- ]\d{4}\b")),
+    ("ssn", re.compile(r"\b\d{3}[-. –—]\d{2}[-. –—]\d{4}\b")),
     ("email", re.compile(
         r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
     ("phone", re.compile(
@@ -113,6 +118,26 @@ _IDENTIFIER_VALUE_PATTERNS = (
 
 IDENTIFIER_VALUE_CATEGORIES = tuple(
     name for name, _ in _IDENTIFIER_VALUE_PATTERNS)
+
+# Candidate IPv6 substrings: hex groups joined by colons, allowing
+# empty groups for "::" compression. Candidates are validated with
+# ipaddress.IPv6Address before counting as a hit, so the regex only
+# has to bound the candidate, not prove it is an address. The
+# lookarounds keep a candidate from being carved out of a longer
+# alphanumeric/colon run.
+_IPV6_CANDIDATE_RE = re.compile(
+    r"(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}"
+    r"(?![0-9A-Za-z:])")
+
+
+def _contains_ipv6(value: str) -> bool:
+    for candidate in _IPV6_CANDIDATE_RE.findall(value):
+        try:
+            ipaddress.IPv6Address(candidate)
+        except ValueError:
+            continue
+        return True
+    return False
 
 
 def hash_member_id(member_id: str) -> str:
@@ -179,7 +204,8 @@ def find_identifier_values(record: dict) -> dict:
         if not isinstance(value, str):
             continue
         found = [name for name, pattern in _IDENTIFIER_VALUE_PATTERNS
-                 if pattern.search(value)]
+                 if pattern.search(value)
+                 or (name == "ip_address" and _contains_ipv6(value))]
         if found:
             hits[field] = found
     return hits

@@ -7179,6 +7179,26 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   whether a single digit should follow the %y pivot (6 ->
   2006) is a semantics call, not yet taken.
 
+  Dec 10, 2026 3:05 PM run: closed the value-scan IP/SSN gap.
+  Probe first confirmed IPv6 addresses (full, "::"-compressed,
+  loopback, link-local) and dot/en-dash/em-dash-separated SSNs
+  ("123.45.6789") all passed find_identifier_values undetected,
+  even though IP addresses are Safe Harbor category (xiv) in
+  either family. The scan now candidate-extracts IPv6 substrings
+  and validates them with ipaddress.IPv6Address, so colon
+  lookalikes that are not addresses (times "10:30:00", ratios
+  "1:2:3", MAC addresses) still pass, and the SSN pattern accepts
+  dot/en-dash/em-dash separators alongside hyphen/space. 2 new
+  tests (suite now 451, all passing in 654.9s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), governed / quarantine /
+  summary outputs byte-identical to pre-run. README updated
+  (deidentification line, test count 449 -> 451). Next gap: value
+  scan is still pattern-only (spaced/obfuscated emails such as
+  "john @ example . com" do not match; MAC addresses are not
+  scanned as device identifiers); single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

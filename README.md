@@ -22,7 +22,9 @@ in this repo. Demos use synthetic data only.
   photos; matched case-insensitively, state kept) and reduces
   every date field (`admission_date`, `dob`, ...) to its year.
   `find_identifier_values` additionally scans string *values* for
-  identifier-shaped patterns (SSN, email, phone, URL, IP address)
+  identifier-shaped patterns (SSN incl. dot/en-dash separators,
+  email, phone, URL, IPv4 and IPv6 addresses — IPv6 candidates are
+  validated with `ipaddress`, so times/ratios/MACs do not match)
   wherever they hide — e.g. inside a free-text notes field that
   column-name stripping cannot see into — reporting field +
   category only, never the matched text;
@@ -152,7 +154,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-449 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
+451 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
