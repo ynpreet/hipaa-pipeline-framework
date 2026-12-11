@@ -28,9 +28,12 @@ Common email obfuscations match too (spaced "@"/".", "[at]"/"[dot]"
 bracket forms, and word-form "jane dot doe at example dot com" for
 common TLDs), as do HTML-entity-encoded identifiers
 ("jane&#64;example.com", "123&#45;45&#45;6789"), including
-double-encoded forms. Pattern scanning is still a safety net, not
-proof of absence: other split or encoded identifiers (percent-
-encoding, reversal) will not match, so the caller still has to
+double-encoded forms, as do percent-encoded identifiers
+("jane%40example.com", "123%2D45%2D6789"), including
+double-encoded and mixed entity/percent forms. Pattern scanning
+is still a safety net, not proof of absence: other split or
+encoded identifiers (e.g. reversal) will not match, so the
+caller still has to
 check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -44,6 +47,7 @@ import hashlib
 import html
 import ipaddress
 import re
+from urllib.parse import unquote
 from datetime import datetime
 
 IDENTIFIER_COLUMNS = ("patient_name", "member_id", "ssn", "email", "phone")
@@ -244,22 +248,26 @@ def generalize_age(age) -> str:
 
 
 def _decoded_variants(value: str) -> list:
-    """The value plus its HTML-entity-decoded forms.
+    """The value plus its entity/percent-decoded forms.
 
-    Identifiers exported through HTML/XML tooling often arrive
-    entity-encoded ("jane&#64;example.com", "123&#45;45&#45;6789",
-    "&commat;"), sometimes double-encoded ("jane&amp;#64;...").
-    Decoding is repeated until stable, capped at three passes so a
-    pathological nest of "&amp;" cannot loop; the raw value is
-    always first, so plain identifiers match exactly as before.
-    Only the decoded text is scanned — it is never reported.
+    Identifiers exported through HTML/XML or URL tooling often
+    arrive encoded ("jane&#64;example.com", "jane%40example.com",
+    "123%2D45%2D6789"), sometimes double-encoded
+    ("jane&amp;#64;...", "jane%2540...") or mixed
+    ("jane%26%2364%3B..."). Each pass percent-decodes then
+    entity-decodes; passes repeat until stable, capped at three
+    so a pathological nest cannot loop. Percent-decoding uses
+    unquote, not unquote_plus, so "+" stays a literal plus, and
+    invalid "%" sequences pass through untouched. The raw value
+    is always first, so plain identifiers match exactly as
+    before. Only the decoded text is scanned — never reported.
     """
     variants = [value]
     current = value
     for _ in range(3):
-        if "&" not in current:
+        if "&" not in current and "%" not in current:
             break
-        decoded = html.unescape(current)
+        decoded = html.unescape(unquote(current))
         if decoded == current:
             break
         variants.append(decoded)
@@ -278,9 +286,10 @@ def find_identifier_values(record: dict) -> dict:
     result is safe to log. This complements column-name stripping:
     it catches identifiers hiding in free-text fields under names
     nobody listed. Common email obfuscations (spaced, bracketed,
-    word-form) and HTML-entity-encoded forms (incl. double-encoded)
-    match; it is still a safety net, not a proof — other split or
-    encoded identifiers (percent-encoding, reversal) will not match.
+    word-form), HTML-entity-encoded, and percent-encoded forms
+    (incl. double-encoded and mixed) match; it is still a safety
+    net, not a proof — other split or encoded identifiers (e.g.
+    reversal) will not match.
     """
     hits = {}
     for field, value in record.items():

@@ -9535,14 +9535,46 @@ class TestIdentifierValueScan(unittest.TestCase):
 
     def test_find_identifier_values_entity_lookalikes_pass(self):
         # Decoding must not manufacture hits from ordinary encoded
-        # prose, prices, ratios, or times; percent-encoding is not
-        # decoded (documented gap, not silently half-covered).
+        # prose, prices, ratios, or times.
         for value in ("dose 3.5 mg &amp; rest",
                       "R&amp;D code A&#45;1",
                       "price &#36;5 &lt; &#36;10",
                       "ratio 1&#58;2&#58;3",
-                      "time 10&#58;30&#58;00",
-                      "contact jane%40example.com"):
+                      "time 10&#58;30&#58;00"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
+    def test_find_identifier_values_percent_encoded(self):
+        # Identifiers exported through URL tooling arrive
+        # percent-encoded; decoding before scanning catches
+        # single, double, and mixed entity/percent forms.
+        for value, category in (
+                ("contact jane%40example.com", "email"),
+                ("contact jane%40example%2ecom", "email"),
+                ("contact jane%2540example.com", "email"),
+                ("contact jane%26%2364%3Bexample.com", "email"),
+                ("contact jane&#37;40example.com", "email"),
+                ("ssn 123%2D45%2D6789", "ssn"),
+                ("call 617%2D555%2D0142", "phone"),
+                ("see https%3A%2F%2Fexample.com/x", "url"),
+                ("ip 192%2E168%2E1%2E10", "ip_address"),
+                ("mac AA%3ABB%3ACC%3ADD%3AEE%3AFF",
+                 "device_identifier")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_percent_lookalikes_pass(self):
+        # Decoding must not manufacture hits from ordinary percents,
+        # doses, ratios, or invalid "%" sequences; "+" is literal
+        # (unquote, not unquote_plus).
+        for value in ("50% off today",
+                      "100%25 coverage",
+                      "dose 3%2E5 mg",
+                      "ratio 1%3A2",
+                      "discount 50%40 stores",
+                      "code A+B%20done",
+                      "progress 50%zz done"):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 

@@ -7262,6 +7262,36 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   (percent-encoded or reversed identifiers do not match);
   single-digit trailing-year semantics still an open call.
 
+
+  PUSHED Dec 11 9:05 AM run: remote HEAD verified still f1b4759
+  (suite 453 — the Dec 11 3:05 AM suite-455 block had not landed
+  remotely, so this push carries it too); push landed as commit
+  21ffb9909cb88c98f150080ae639ea3a86611fde ("Value scan:
+  HTML-entity-encoded identifiers incl. double-encoded (suite
+  457)"); all 4 pushed files verified byte-identical remote vs
+  local (blob SHAs). This push note rides on the next run's push.
+
+  Dec 11, 2026 3:05 PM run: closed the percent-encoded
+  identifier value-scan gap. Probe first confirmed percent-encoded
+  email ("jane%40example.com"), SSN ("123%2D45%2D6789"), phone,
+  URL, IPv4, and MAC forms all passed find_identifier_values
+  undetected. _decoded_variants now percent-decodes (unquote,
+  not unquote_plus, so "+" stays literal and invalid "%"
+  sequences pass through) before entity-decoding each pass, so
+  double-encoded ("jane%2540...") and mixed entity/percent
+  ("jane%26%2364%3B...", "jane&#37;40...") forms match too;
+  decoded text is scanned only, never reported. Ordinary
+  percents/doses/ratios ("50% off", "100%25 coverage",
+  "3%2E5 mg") still pass. 2 new tests (suite now 459, all
+  passing in 662.8s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), governed / quarantine / summary outputs
+  byte-identical to pre-run. README updated (deidentification
+  line, test count 457 -> 459). Next gap: value scan is still
+  pattern-only (reversed identifiers do not match);
+  single-digit trailing-year semantics still an open call.
+
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
