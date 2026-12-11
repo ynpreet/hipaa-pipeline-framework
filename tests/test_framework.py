@@ -9404,14 +9404,15 @@ class TestIdentifierValueScan(unittest.TestCase):
         record = {
             "notes": "call 617-555-0142 or jane@example.com, "
                      "ssn 123-45-6789, portal https://example.com/x, "
-                     "ip 192.168.1.10",
+                     "ip 192.168.1.10, device AA:BB:CC:DD:EE:FF",
             "state": "MA",
             "claim_amount": 120.50,
             "service_year": 2026,
         }
         self.assertEqual(
             find_identifier_values(record),
-            {"notes": ["ssn", "email", "phone", "url", "ip_address"]})
+            {"notes": ["ssn", "email", "phone", "url", "ip_address",
+                       "device_identifier"]})
 
     def test_find_identifier_values_no_false_positives(self):
         # Legitimate governed values must not trip the scan: codes,
@@ -9437,13 +9438,45 @@ class TestIdentifierValueScan(unittest.TestCase):
                 {"notes": ["ssn"]}, value)
 
     def test_find_identifier_values_colon_lookalikes_pass(self):
-        # Colon-separated values that are not IPv6 addresses must
-        # not trip the scan: times, ratios, MAC addresses.
-        for value in ("10:30:00", "1:2:3", "00:1B:44:11:3A:B7",
-                      "12:34"):
+        # Colon-separated values that are neither IPv6 addresses
+        # nor MAC addresses must not trip the scan: times, ratios.
+        for value in ("10:30:00", "1:2:3", "12:34"):
             self.assertEqual(
                 find_identifier_values({"notes": f"at {value} done"}),
                 {}, value)
+
+    def test_find_identifier_values_mac_device_identifiers(self):
+        # A MAC address is a device identifier under Safe Harbor
+        # (xii) in colon, hyphen, and Cisco dotted forms, either
+        # case, including at sentence end.
+        for value in ("AA:BB:CC:DD:EE:FF", "aa-bb-cc-dd-ee-ff",
+                      "aabb.ccdd.eeff", "00:1B:44:11:3A:B7",
+                      "DE:AD:BE:EF:00:11."):
+            self.assertEqual(
+                find_identifier_values({"notes": f"device {value} seen"}),
+                {"notes": ["device_identifier"]}, value)
+        # Column-name stripping covers the usual MAC column names.
+        self.assertEqual(
+            safe_harbor_record({"state": "MA",
+                                "mac_address": "AA:BB:CC:DD:EE:FF",
+                                "mac": "aa-bb-cc-dd-ee-ff"}),
+            {"state": "MA"})
+
+    def test_find_identifier_values_mac_lookalikes_pass(self):
+        # Conservative by design: a bare 12-hex run (too often a
+        # code/hash fragment), mixed separators, and 5-/7-pair
+        # forms (no carving a MAC out of a longer run) pass; an
+        # 8-pair EUI-64 form still fails closed as IPv6-shaped.
+        for value in ("AABBCCDDEEFF", "AA:BB-CC:DD-EE:FF",
+                      "AA:BB:CC:DD:EE", "AA:BB:CC:DD:EE:FF:00",
+                      "aabb.ccdd.eeff.0011"):
+            self.assertEqual(
+                find_identifier_values({"notes": f"code {value} done"}),
+                {}, value)
+        self.assertEqual(
+            find_identifier_values(
+                {"notes": "device aa:bb:cc:dd:ee:ff:00:11 seen"}),
+            {"notes": ["ip_address"]})
 
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,

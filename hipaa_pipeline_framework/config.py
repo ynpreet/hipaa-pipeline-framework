@@ -34,7 +34,7 @@ DEFAULT_CONFIG = {
     # Safe Harbor value scan. False (default) generalizes by column
     # name only; True additionally scans the generalized record's
     # remaining string values for identifier-shaped patterns (SSN,
-    # email, phone, URL, IP) and quarantines any hit as
+    # email, phone, URL, IP, MAC) and quarantines any hit as
     # deidentification_failed. Only applies in safe_harbor export
     # mode; the standard governed record carries no free text.
     "safe_harbor_value_scan": False,

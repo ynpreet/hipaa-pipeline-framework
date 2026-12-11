@@ -21,7 +21,7 @@ reduces every date field (service_date, admission_date, dob, ...)
 to its year. Column-name matching is case-insensitive; a column
 under an unlisted name is not detected by name, so
 find_identifier_values additionally scans string *values* for
-identifier-shaped patterns (SSN, email, phone, URL, IP address)
+identifier-shaped patterns (SSN, email, phone, URL, IP address, device/MAC address)
 wherever they hide — e.g. inside a free-text notes field — and
 safe_harbor_record(scan_values=True) fails closed on any hit.
 Pattern scanning is a safety net, not proof of absence: obfuscated
@@ -70,7 +70,8 @@ SAFE_HARBOR_STRIP_COLUMNS = frozenset({
     "license_number", "drivers_license", "passport_number",
     # vehicle / device identifiers
     "vehicle_id", "vin", "license_plate", "plate_number",
-    "device_id", "device_serial", "serial_number",
+    "device_id", "device_serial", "serial_number", "mac_address",
+    "mac",
     # URLs / IPs / biometrics / photos / other unique numbers
     "url", "website", "ip_address", "ip", "biometric_id",
     "fingerprint", "voiceprint", "photo", "photograph",
@@ -94,14 +95,19 @@ _ZIP_RE = re.compile(r"^(\d{5})(?:-(\d{4}))?$")
 # Identifier-shaped value patterns, in reporting order. These catch
 # the Safe Harbor categories that have a recognisable shape wherever
 # they appear in a string value: SSN (vi), email (v), phone/fax
-# (iv), URLs (xiii), IP addresses (xiv). Deliberately conservative:
+# (iv), URLs (xiii), IP addresses (xiv), and device identifiers
+# (xii) in MAC-address form. Deliberately conservative:
 # an SSN needs its 3-2-4 grouping (a bare 9-digit run is too often a
 # legitimate code), a phone needs separators or parentheses, and an
 # IPv4 address needs four valid octets. IPv6 addresses (full,
 # "::"-compressed, and loopback forms) are candidate-extracted and
 # validated with ipaddress.IPv6Address, so colon-separated lookalikes
-# that are not addresses — times ("10:30:00"), ratios ("1:2:3"), MAC
-# addresses — do not match. A match means "identifier-shaped",
+# that are not addresses — times ("10:30:00"), ratios ("1:2:3") — do
+# not match as IPs. A MAC address needs its six hex pairs with one
+# consistent separator (colon, hyphen, or Cisco dotted 4-4-4); a bare
+# 12-hex run is too often a code or hash fragment, so it does not
+# match, and an 8-pair EUI-64 form already fails closed as an
+# IPv6-shaped value. A match means "identifier-shaped",
 # not proof; no match is not proof of absence either.
 _IDENTIFIER_VALUE_PATTERNS = (
     ("ssn", re.compile(r"\b\d{3}[-. –—]\d{2}[-. –—]\d{4}\b")),
@@ -114,6 +120,16 @@ _IDENTIFIER_VALUE_PATTERNS = (
     ("ip_address", re.compile(
         r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}"
         r"(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")),
+    # MAC (EUI-48) device identifier: six hex pairs, one consistent
+    # separator. The lookarounds keep a match from being carved out
+    # of a longer hex/separator run (5- or 7-pair forms, EUI-64),
+    # while still allowing sentence punctuation after it.
+    ("device_identifier", re.compile(
+        r"(?<![0-9A-Fa-f])(?<![0-9A-Fa-f][:-])(?<![0-9A-Fa-f]\.)"
+        r"(?:(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"
+        r"|(?:[0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}"
+        r"|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4})"
+        r"(?![0-9A-Fa-f])(?![:-][0-9A-Fa-f])(?!\.[0-9A-Fa-f])")),
 )
 
 IDENTIFIER_VALUE_CATEGORIES = tuple(
@@ -190,7 +206,7 @@ def find_identifier_values(record: dict) -> dict:
     """Scan a record's string values for identifier-shaped patterns.
 
     Returns {field: [category, ...]} for every field whose value
-    contains an SSN-, email-, phone-, URL-, or IP-shaped substring
+    contains an SSN-, email-, phone-, URL-, IP-, or MAC-shaped substring
     (categories in IDENTIFIER_VALUE_CATEGORIES order); fields with
     no hit, and non-string values, are omitted. Only field names
     and categories are reported, never the matched text, so the

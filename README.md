@@ -24,7 +24,9 @@ in this repo. Demos use synthetic data only.
   `find_identifier_values` additionally scans string *values* for
   identifier-shaped patterns (SSN incl. dot/en-dash separators,
   email, phone, URL, IPv4 and IPv6 addresses — IPv6 candidates are
-  validated with `ipaddress`, so times/ratios/MACs do not match)
+  validated with `ipaddress`, so times/ratios do not match — and
+  MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
+  12-hex run does not match)
   wherever they hide — e.g. inside a free-text notes field that
   column-name stripping cannot see into — reporting field +
   category only, never the matched text;
@@ -141,7 +143,7 @@ governed output (`service_year` column, no full dates in the file),
 state/ZIP-3/age/year-only-date fields generalized,
 `--safe-harbor-value-scan` to quarantine any governed record whose
 remaining values still contain an identifier-shaped pattern
-(SSN/email/phone/URL/IP), and
+(SSN/email/phone/URL/IP/MAC), and
 `--quarantine-date-mode year_only` for a year-only quarantine
 export safe to share outside the pipeline boundary, and
 `--quarantine-export-mode safe_harbor` for a quarantine export in
@@ -154,7 +156,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-451 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
+453 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
@@ -170,7 +172,7 @@ refused, CLI flag), Safe Harbor governed export (optional fields
 generalized, standard mode unchanged, invalid mode refused,
 ungeneralizable record quarantines as deidentification_failed,
 generalized CSV header with no leaks, CLI flag), identifier value
-scan (all five categories found in free text, no false positives on
+scan (all six categories found in free text, no false positives on
 governed values, scan fails closed without echoing the matched
 text, pipeline quarantine + dedupe-key release, non-bool config
 refused, CLI flag), every quality gate (missing field,

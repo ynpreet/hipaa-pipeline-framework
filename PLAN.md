@@ -7199,6 +7199,28 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   scanned as device identifiers); single-digit trailing-year
   semantics still an open call.
 
+
+  Dec 10, 2026 9:05 PM run: closed the MAC device-identifier
+  value-scan gap. Probe first confirmed MAC addresses in colon,
+  hyphen, and Cisco dotted forms all passed find_identifier_values
+  undetected, even though device identifiers are Safe Harbor
+  category (xii). The scan now reports a sixth category,
+  device_identifier, for six hex pairs with one consistent
+  separator (colon, hyphen, or Cisco 4-4-4 dotted), either case,
+  including at sentence end; lookarounds keep a match from being
+  carved out of a longer run, so 5-/7-pair and mixed-separator
+  forms pass, a bare 12-hex run passes (too often a code/hash
+  fragment), and an 8-pair EUI-64 form still fails closed as
+  IPv6-shaped. mac_address/mac added to SAFE_HARBOR_STRIP_COLUMNS.
+  2 new tests (suite now 453, all passing in 664.6s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10), governed /
+  quarantine / summary outputs byte-identical to pre-run. README
+  updated (deidentification/CLI lines, test count 451 -> 453).
+  Next gap: value scan is still pattern-only (spaced/obfuscated
+  emails such as "john @ example . com" do not match);
+  single-digit trailing-year semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
