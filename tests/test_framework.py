@@ -9478,6 +9478,74 @@ class TestIdentifierValueScan(unittest.TestCase):
                 {"notes": "device aa:bb:cc:dd:ee:ff:00:11 seen"}),
             {"notes": ["ip_address"]})
 
+    def test_find_identifier_values_obfuscated_emails(self):
+        # Email is Safe Harbor category (v) even when obfuscated to
+        # dodge naive scanners: spaced "@"/".", bracketed
+        # "[at]"/"[dot]" forms, and word-form "at ... dot ...".
+        for value in ("jane.doe @ example . com",
+                      "jane . doe @ example . com",
+                      "jane.doe@example .com",
+                      "jane.doe [at] example [dot] com",
+                      "jane.doe(at)example(dot)com",
+                      "jane.doe {at} example {dot} com",
+                      "JANE.DOE [AT] EXAMPLE [DOT] COM",
+                      "jane_doe [at] example [dot] co [dot] uk",
+                      "jane dot doe at example dot com",
+                      "jane.doe at example.com",
+                      "jane.doe at example dot co dot uk"):
+            self.assertEqual(
+                find_identifier_values(
+                    {"notes": f"contact {value} please"}),
+                {"notes": ["email"]}, value)
+
+    def test_find_identifier_values_email_lookalikes_pass(self):
+        # Conservative by design: doses, times, and prose with
+        # "at"/"dot" but no address shape pass, as does a word-form
+        # address on an uncommon TLD (word form is restricted to
+        # common TLDs; the "@"/bracket forms are not).
+        for value in ("meet at 3 dot 5 percent",
+                      "the dose is 2.5 mg at noon",
+                      "version 1 dot 2 at startup",
+                      "seen at Boston. Come back tomorrow",
+                      "pain at 10.30 am",
+                      "meet @ noon",
+                      "dose 2 . 5 @ clinic",
+                      "jane at example dot xyz"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
+    def test_find_identifier_values_html_entity_encoded(self):
+        # Identifiers exported through HTML/XML tooling arrive
+        # entity-encoded; decoding before scanning catches decimal,
+        # hex, named, and double-encoded forms across categories.
+        for value, category in (
+                ("contact jane&#64;example.com", "email"),
+                ("contact jane&#x40;example&#46;com", "email"),
+                ("contact jane&commat;example&period;com", "email"),
+                ("contact jane&amp;#64;example.com", "email"),
+                ("ssn 123&#45;45&#45;6789", "ssn"),
+                ("call 617&#46;555&#46;0142", "phone"),
+                ("see https&#58;&#47;&#47;example.com/x", "url"),
+                ("ip 192&#46;168&#46;1&#46;10", "ip_address"),
+                ("mac AA&#58;BB&#58;CC&#58;DD&#58;EE&#58;FF",
+                 "device_identifier")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_entity_lookalikes_pass(self):
+        # Decoding must not manufacture hits from ordinary encoded
+        # prose, prices, ratios, or times; percent-encoding is not
+        # decoded (documented gap, not silently half-covered).
+        for value in ("dose 3.5 mg &amp; rest",
+                      "R&amp;D code A&#45;1",
+                      "price &#36;5 &lt; &#36;10",
+                      "ratio 1&#58;2&#58;3",
+                      "time 10&#58;30&#58;00",
+                      "contact jane%40example.com"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

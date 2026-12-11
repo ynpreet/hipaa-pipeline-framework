@@ -24,8 +24,13 @@ find_identifier_values additionally scans string *values* for
 identifier-shaped patterns (SSN, email, phone, URL, IP address, device/MAC address)
 wherever they hide — e.g. inside a free-text notes field — and
 safe_harbor_record(scan_values=True) fails closed on any hit.
-Pattern scanning is a safety net, not proof of absence: obfuscated
-or split identifiers will not match, so the caller still has to
+Common email obfuscations match too (spaced "@"/".", "[at]"/"[dot]"
+bracket forms, and word-form "jane dot doe at example dot com" for
+common TLDs), as do HTML-entity-encoded identifiers
+("jane&#64;example.com", "123&#45;45&#45;6789"), including
+double-encoded forms. Pattern scanning is still a safety net, not
+proof of absence: other split or encoded identifiers (percent-
+encoding, reversal) will not match, so the caller still has to
 check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -36,6 +41,7 @@ checked for the dataset as a whole. Invalid inputs raise ValueError
 """
 
 import hashlib
+import html
 import ipaddress
 import re
 from datetime import datetime
@@ -92,6 +98,42 @@ RESTRICTED_ZIP3 = frozenset({
 
 _ZIP_RE = re.compile(r"^(\d{5})(?:-(\d{4}))?$")
 
+# Email shapes, including the common obfuscations people write to
+# dodge naive scanners: spaces around "@" and ".", bracketed
+# "[at]"/"(at)"/"{at}" and "[dot]" forms, and word-form
+# "jane dot doe at example dot com". The "@"/bracket forms are
+# unambiguous, so any final TLD of 2+ letters matches. The word
+# form is weaker evidence ("look at example dot com" is prose, not
+# an address), so it is restricted to common TLDs and a domain
+# whose first label starts with a letter — "at 3.5 mg" and
+# "seen at Boston. Come back" do not match. A word-form hit is
+# still only "identifier-shaped": it quarantines for review.
+_EMAIL_LOCAL_LABEL = r"[A-Za-z0-9_%+-]+"
+_EMAIL_DOMAIN_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+_EMAIL_DOT_SEP = (r"(?:\s*\.\s*|\s*[\[({]\s*dot\s*[\])}]\s*"
+                  r"|\s+dot\s+)")
+_EMAIL_LOCAL = _EMAIL_LOCAL_LABEL + r"(?:" + _EMAIL_DOT_SEP \
+    + _EMAIL_LOCAL_LABEL + r")*"
+_EMAIL_DOMAIN = (_EMAIL_DOMAIN_LABEL + r"(?:" + _EMAIL_DOT_SEP
+                 + _EMAIL_DOMAIN_LABEL + r")*" + _EMAIL_DOT_SEP
+                 + r"[A-Za-z]{2,}")
+_EMAIL_STRONG_RE = re.compile(
+    r"\b" + _EMAIL_LOCAL
+    + r"(?:\s*@\s*|\s*[\[({]\s*at\s*[\])}]\s*)"
+    + _EMAIL_DOMAIN + r"\b", re.I)
+_EMAIL_WORD_RE = re.compile(
+    r"\b" + _EMAIL_LOCAL + r"\s+at\s+"
+    + r"[A-Za-z][A-Za-z0-9-]*(?:" + _EMAIL_DOT_SEP
+    + _EMAIL_DOMAIN_LABEL + r")*" + _EMAIL_DOT_SEP
+    + r"(?:com|org|net|edu|gov|mil|int|io|co|ai|me|us|uk|ca|au|de|in"
+    r"|info|biz|health|care|clinic)\b", re.I)
+
+
+def _contains_email(value: str) -> bool:
+    return bool(_EMAIL_STRONG_RE.search(value)
+                or _EMAIL_WORD_RE.search(value))
+
+
 # Identifier-shaped value patterns, in reporting order. These catch
 # the Safe Harbor categories that have a recognisable shape wherever
 # they appear in a string value: SSN (vi), email (v), phone/fax
@@ -111,8 +153,7 @@ _ZIP_RE = re.compile(r"^(\d{5})(?:-(\d{4}))?$")
 # not proof; no match is not proof of absence either.
 _IDENTIFIER_VALUE_PATTERNS = (
     ("ssn", re.compile(r"\b\d{3}[-. –—]\d{2}[-. –—]\d{4}\b")),
-    ("email", re.compile(
-        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    ("email", _EMAIL_STRONG_RE),
     ("phone", re.compile(
         r"(?:\+?1[-. ])?(?:\(\d{3}\) ?|\b\d{3}[-. ])"
         r"\d{3}[-. ]\d{4}\b")),
@@ -202,6 +243,30 @@ def generalize_age(age) -> str:
     return "90+" if years > 89 else str(years)
 
 
+def _decoded_variants(value: str) -> list:
+    """The value plus its HTML-entity-decoded forms.
+
+    Identifiers exported through HTML/XML tooling often arrive
+    entity-encoded ("jane&#64;example.com", "123&#45;45&#45;6789",
+    "&commat;"), sometimes double-encoded ("jane&amp;#64;...").
+    Decoding is repeated until stable, capped at three passes so a
+    pathological nest of "&amp;" cannot loop; the raw value is
+    always first, so plain identifiers match exactly as before.
+    Only the decoded text is scanned — it is never reported.
+    """
+    variants = [value]
+    current = value
+    for _ in range(3):
+        if "&" not in current:
+            break
+        decoded = html.unescape(current)
+        if decoded == current:
+            break
+        variants.append(decoded)
+        current = decoded
+    return variants
+
+
 def find_identifier_values(record: dict) -> dict:
     """Scan a record's string values for identifier-shaped patterns.
 
@@ -212,16 +277,23 @@ def find_identifier_values(record: dict) -> dict:
     and categories are reported, never the matched text, so the
     result is safe to log. This complements column-name stripping:
     it catches identifiers hiding in free-text fields under names
-    nobody listed. It is a safety net, not a proof — split or
-    obfuscated identifiers will not match.
+    nobody listed. Common email obfuscations (spaced, bracketed,
+    word-form) and HTML-entity-encoded forms (incl. double-encoded)
+    match; it is still a safety net, not a proof — other split or
+    encoded identifiers (percent-encoding, reversal) will not match.
     """
     hits = {}
     for field, value in record.items():
         if not isinstance(value, str):
             continue
+        variants = _decoded_variants(value)
         found = [name for name, pattern in _IDENTIFIER_VALUE_PATTERNS
-                 if pattern.search(value)
-                 or (name == "ip_address" and _contains_ipv6(value))]
+                 if any(pattern.search(variant)
+                        or (name == "email"
+                            and _contains_email(variant))
+                        or (name == "ip_address"
+                            and _contains_ipv6(variant))
+                        for variant in variants)]
         if found:
             hits[field] = found
     return hits

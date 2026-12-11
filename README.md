@@ -23,7 +23,10 @@ in this repo. Demos use synthetic data only.
   every date field (`admission_date`, `dob`, ...) to its year.
   `find_identifier_values` additionally scans string *values* for
   identifier-shaped patterns (SSN incl. dot/en-dash separators,
-  email, phone, URL, IPv4 and IPv6 addresses — IPv6 candidates are
+  email incl. spaced/bracketed/word-form obfuscations
+  ("jane [at] example [dot] com") and HTML-entity-encoded forms
+  ("jane&#64;example.com", incl. double-encoded), phone, URL,
+  IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
   12-hex run does not match)
@@ -156,7 +159,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-453 stdlib-only tests (Dec 10, 2026, all passing): hash determinism and
+457 stdlib-only tests (Dec 11, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

@@ -7221,6 +7221,47 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   emails such as "john @ example . com" do not match);
   single-digit trailing-year semantics still an open call.
 
+  Dec 11, 2026 3:05 AM run: closed the spaced/obfuscated-email
+  value-scan gap. Probe first confirmed spaced ("jane.doe @
+  example . com"), bracketed ("[at]"/"[dot]", "(at)", "{at}"),
+  and word-form ("jane dot doe at example dot com") emails all
+  passed find_identifier_values undetected, even though email is
+  Safe Harbor category (v). The scan now matches all three
+  families: "@"/bracket forms with any final TLD of 2+ letters,
+  and the weaker word form restricted to common TLDs with a
+  letter-first domain label, so doses/times/prose ("at 3.5 mg",
+  "seen at Boston. Come back") pass; a word-form address on an
+  uncommon TLD still passes by design. 2 new tests (suite now
+  455, all passing in 652.3s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), governed / quarantine / summary
+  outputs byte-identical to pre-run. README updated
+  (deidentification line, test count 453 -> 455). Next gap:
+  value scan is still pattern-only (other split/encoded
+  identifiers, e.g. reversed or HTML-entity forms, do not
+  match); single-digit trailing-year semantics still an open
+  call.
+
+
+  Dec 11, 2026 9:05 AM run: closed the HTML-entity-encoded
+  identifier value-scan gap. Probe first confirmed entity-encoded
+  email ("jane&#64;example.com", hex "&#x40;", named "&commat;"),
+  SSN ("123&#45;45&#45;6789"), phone, URL, IPv4, and MAC forms all
+  passed find_identifier_values undetected. The scan now also
+  checks HTML-entity-decoded variants of each value (repeated
+  until stable, capped at three passes, so double-encoded
+  "jane&amp;#64;example.com" matches too); decoded text is scanned
+  only, never reported. Ordinary encoded prose/prices/ratios/
+  times still pass; percent-encoding ("jane%40example.com") is
+  deliberately not decoded yet. 2 new tests (suite now 457).
+  Demo re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  governed / quarantine / summary outputs byte-identical to
+  pre-run. README updated (deidentification line, test count
+  455 -> 457). Next gap: value scan is still pattern-only
+  (percent-encoded or reversed identifiers do not match);
+  single-digit trailing-year semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
