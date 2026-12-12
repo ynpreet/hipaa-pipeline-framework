@@ -7312,6 +7312,38 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   identifiers do not match); single-digit trailing-year
   semantics still an open call.
 
+  Dec 12, 2026 3:05 AM run: closed the reversed-identifier
+  value-scan gap. Probe first confirmed reversed email
+  ("moc.elpmaxe@enaj", word-form, percent-encoded, and
+  fullwidth forms), SSN ("9876-54-321"), phone
+  ("7654-321-555"), URL ("moc.elpmaxe//:sptth"), and IPv4
+  ("1.0.0.721") all passed find_identifier_values undetected
+  (a MAC address already matched in either orientation). The
+  decode chain now also runs on the reversed value, so a
+  reversed identifier — including reversed encoded/fullwidth
+  forms — scans as the identifier it reverses to, and a value
+  whose reversal is identifier-shaped quarantines for review;
+  transformed text is scanned only, never reported. Ordinary
+  prose, dates, amounts, ZIP+4, codes, and governed values
+  whose reversal has no identifier shape still pass. 2 new
+  tests (suite now 463, all passing in 651.4s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 /
+  10), governed / quarantine / summary outputs byte-identical
+  to pre-run. README updated (deidentification line, test
+  count 461 -> 463). Next gap: value scan is still
+  pattern-only (base64/ROT13-encoded identifiers do not
+  match); single-digit trailing-year semantics still an open
+  call.
+
+  PUSH PENDING Dec 12 3:05 AM run: three `github push-files`
+  attempts cut off by service restarts; remote HEAD verified
+  still a47110c (suite 461) after each attempt — nothing
+  landed, no duplicate. Next run retries this push first
+  (4 files: hipaa_pipeline_framework/deidentification.py,
+  tests/test_framework.py, README.md, PLAN.md; paths manifest
+  at ~/workspace/eb1a-open-source/.eb1a-paths.bin).
+
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)

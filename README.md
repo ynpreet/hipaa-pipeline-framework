@@ -27,8 +27,9 @@ in this repo. Demos use synthetic data only.
   ("jane [at] example [dot] com") and HTML-entity-encoded forms
   ("jane&#64;example.com", incl. double-encoded) and
   percent-encoded forms ("jane%40example.com", incl.
-  double-encoded and mixed entity/percent) and Unicode-folded
-  forms (fullwidth, circled digits, zero-width-split), phone, URL,
+  double-encoded and mixed entity/percent), Unicode-folded
+  forms (fullwidth, circled digits, zero-width-split), and
+  reversed forms ("moc.elpmaxe@enaj", "9876-54-321"), phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -162,7 +163,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-461 stdlib-only tests (Dec 11, 2026, all passing): hash determinism and
+463 stdlib-only tests (Dec 12, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

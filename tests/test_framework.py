@@ -9613,6 +9613,44 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_reversed(self):
+        # A reversed identifier matches no forward pattern (the
+        # SSN grouping reads 4-2-3, the email TLD comes first),
+        # so the scan also checks the reversed value, decode
+        # chain included: reversed encoded and fullwidth forms
+        # match too. (A MAC address already matches in either
+        # orientation, so it needs no reversed case.)
+        for value, category in (
+                ("contact moc.elpmaxe@enaj please", "email"),
+                ("moc tod elpmaxe ta enaj", "email"),
+                ("contact moc.elpmaxe04%enaj", "email"),
+                ("contact ｍｏｃ．ｅｌｐｍａｘｅ＠ｅｎａｊ",
+                 "email"),
+                ("ssn 9876-54-321 noted", "ssn"),
+                ("ssn 9876.54.321 noted", "ssn"),
+                ("call 7654-321-555 today", "phone"),
+                ("call 2410-555 )716( today", "phone"),
+                ("site moc.elpmaxe//:sptth listed", "url"),
+                ("host 1.0.0.721 seen", "ip_address")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_reversed_lookalikes_pass(self):
+        # Scanning the reversal must not manufacture hits from
+        # ordinary prose, dates, amounts, ZIP+4, codes, or
+        # governed values whose reversal has no identifier shape.
+        for value in ("dose 3.5 mg at 10:30",
+                      "service 2026-03-15 amount 1234.56",
+                      "zip 02125-1234 Boston",
+                      "code ABC-1234-56 reviewed",
+                      "seen at Boston. Come back in 2 weeks",
+                      "total 10000 records, 1589 governed",
+                      "diagnosis E11.9, procedure 99213",
+                      "ｈｅｌｌｏ ｗｏｒｌｄ"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

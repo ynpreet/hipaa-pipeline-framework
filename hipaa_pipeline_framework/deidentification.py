@@ -30,11 +30,12 @@ common TLDs), as do HTML-entity-encoded identifiers
 ("jane&#64;example.com", "123&#45;45&#45;6789"), including
 double-encoded forms, as do percent-encoded identifiers
 ("jane%40example.com", "123%2D45%2D6789"), including
-double-encoded and mixed entity/percent forms, and
+double-encoded and mixed entity/percent forms,
 Unicode-folded forms (fullwidth "ｊａｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ",
-circled digits, zero-width-split "jane\\u200b@example.com"). Pattern scanning
+circled digits, zero-width-split "jane\\u200b@example.com"), and
+reversed forms ("moc.elpmaxe@enaj", "9876-54-321"). Pattern scanning
 is still a safety net, not proof of absence: other split or
-encoded identifiers (e.g. reversal) will not match, so the
+encoded identifiers (e.g. base64 or ROT13) will not match, so the
 caller still has to
 check the dataset as a whole.
 
@@ -271,7 +272,7 @@ def _unicode_fold(value: str) -> str:
 
 
 def _decoded_variants(value: str) -> list:
-    """The value plus its decoded/Unicode-folded forms.
+    """The value plus its decoded/Unicode-folded/reversed forms.
 
     Identifiers exported through HTML/XML or URL tooling often
     arrive encoded ("jane&#64;example.com", "jane%40example.com",
@@ -285,18 +286,28 @@ def _decoded_variants(value: str) -> list:
     stable, capped at three so a pathological nest cannot loop.
     Percent-decoding uses unquote, not unquote_plus, so "+" stays
     a literal plus, and invalid "%" sequences pass through
-    untouched. The raw value is always first, so plain
-    identifiers match exactly as before. Only the decoded text
-    is scanned — never reported.
+    untouched. The same decode chain also runs on the reversed
+    value, so a reversed identifier ("moc.elpmaxe@enaj",
+    "9876-54-321") — including a reversed encoded or fullwidth
+    one — scans as the identifier it reverses to; a value whose
+    reversal is identifier-shaped quarantines for review, the
+    same fail-closed rule as every other form. The raw value is
+    always first, so plain identifiers match exactly as before.
+    Only the transformed text is scanned — never reported.
     """
-    variants = [value]
-    current = value
-    for _ in range(3):
-        decoded = html.unescape(unquote(_unicode_fold(current)))
-        if decoded == current:
-            break
-        variants.append(decoded)
-        current = decoded
+    variants = []
+    for seed in (value, value[::-1]):
+        current = seed
+        chain = [seed]
+        for _ in range(3):
+            decoded = html.unescape(unquote(_unicode_fold(current)))
+            if decoded == current:
+                break
+            chain.append(decoded)
+            current = decoded
+        for variant in chain:
+            if variant not in variants:
+                variants.append(variant)
     return variants
 
 
@@ -312,10 +323,11 @@ def find_identifier_values(record: dict) -> dict:
     it catches identifiers hiding in free-text fields under names
     nobody listed. Common email obfuscations (spaced, bracketed,
     word-form), HTML-entity-encoded, percent-encoded (incl.
-    double-encoded and mixed), and Unicode-folded (fullwidth,
-    circled-digit, zero-width-split) forms match; it is still a safety
+    double-encoded and mixed), Unicode-folded (fullwidth,
+    circled-digit, zero-width-split), and reversed forms match;
+    it is still a safety
     net, not a proof — other split or encoded identifiers (e.g.
-    reversal) will not match.
+    base64 or ROT13) will not match.
     """
     hits = {}
     for field, value in record.items():
