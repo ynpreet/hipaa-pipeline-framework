@@ -30,7 +30,9 @@ common TLDs), as do HTML-entity-encoded identifiers
 ("jane&#64;example.com", "123&#45;45&#45;6789"), including
 double-encoded forms, as do percent-encoded identifiers
 ("jane%40example.com", "123%2D45%2D6789"), including
-double-encoded and mixed entity/percent forms. Pattern scanning
+double-encoded and mixed entity/percent forms, and
+Unicode-folded forms (fullwidth "ｊａｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ",
+circled digits, zero-width-split "jane\\u200b@example.com"). Pattern scanning
 is still a safety net, not proof of absence: other split or
 encoded identifiers (e.g. reversal) will not match, so the
 caller still has to
@@ -47,6 +49,7 @@ import hashlib
 import html
 import ipaddress
 import re
+import unicodedata
 from urllib.parse import unquote
 from datetime import datetime
 
@@ -247,27 +250,49 @@ def generalize_age(age) -> str:
     return "90+" if years > 89 else str(years)
 
 
+# Invisible/format characters that can split an identifier without
+# changing how it renders: soft hyphen, zero-width space/joiners and
+# bidi marks/controls, word joiner, byte-order mark.
+_INVISIBLE_RE = re.compile(
+    "[\u00ad\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
+
+
+def _unicode_fold(value: str) -> str:
+    """NFKC-fold a value with invisible characters removed.
+
+    Fullwidth text ("ｊａｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ",
+    "１２３－４５－６７８９"), circled digits, and ligatures fold to
+    their ASCII forms; zero-width characters splitting an
+    identifier ("jane\\u200b@example.com") are dropped. Scan-only:
+    the folded text is never reported or written back.
+    """
+    return unicodedata.normalize(
+        "NFKC", _INVISIBLE_RE.sub("", value))
+
+
 def _decoded_variants(value: str) -> list:
-    """The value plus its entity/percent-decoded forms.
+    """The value plus its decoded/Unicode-folded forms.
 
     Identifiers exported through HTML/XML or URL tooling often
     arrive encoded ("jane&#64;example.com", "jane%40example.com",
     "123%2D45%2D6789"), sometimes double-encoded
     ("jane&amp;#64;...", "jane%2540...") or mixed
-    ("jane%26%2364%3B..."). Each pass percent-decodes then
-    entity-decodes; passes repeat until stable, capped at three
-    so a pathological nest cannot loop. Percent-decoding uses
-    unquote, not unquote_plus, so "+" stays a literal plus, and
-    invalid "%" sequences pass through untouched. The raw value
-    is always first, so plain identifiers match exactly as
-    before. Only the decoded text is scanned — never reported.
+    ("jane%26%2364%3B..."), and identifiers typed or exported in
+    fullwidth or split by zero-width characters render the same
+    while matching nothing. Each pass Unicode-folds, then
+    percent-decodes, then entity-decodes, so mixed forms
+    ("ｊａｎｅ％４０example.com") unfold too; passes repeat until
+    stable, capped at three so a pathological nest cannot loop.
+    Percent-decoding uses unquote, not unquote_plus, so "+" stays
+    a literal plus, and invalid "%" sequences pass through
+    untouched. The raw value is always first, so plain
+    identifiers match exactly as before. Only the decoded text
+    is scanned — never reported.
     """
     variants = [value]
     current = value
     for _ in range(3):
-        if "&" not in current and "%" not in current:
-            break
-        decoded = html.unescape(unquote(current))
+        decoded = html.unescape(unquote(_unicode_fold(current)))
         if decoded == current:
             break
         variants.append(decoded)
@@ -286,8 +311,9 @@ def find_identifier_values(record: dict) -> dict:
     result is safe to log. This complements column-name stripping:
     it catches identifiers hiding in free-text fields under names
     nobody listed. Common email obfuscations (spaced, bracketed,
-    word-form), HTML-entity-encoded, and percent-encoded forms
-    (incl. double-encoded and mixed) match; it is still a safety
+    word-form), HTML-entity-encoded, percent-encoded (incl.
+    double-encoded and mixed), and Unicode-folded (fullwidth,
+    circled-digit, zero-width-split) forms match; it is still a safety
     net, not a proof — other split or encoded identifiers (e.g.
     reversal) will not match.
     """

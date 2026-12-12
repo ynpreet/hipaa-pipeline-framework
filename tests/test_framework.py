@@ -9578,6 +9578,41 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_unicode_folded(self):
+        # Fullwidth/circled forms render as identifiers but match
+        # no ASCII pattern, and zero-width characters can split
+        # one invisibly; NFKC folding plus invisible-character
+        # removal before scanning catches them, including a
+        # fullwidth percent-encoded mix.
+        for value, category in (
+                ("contact ｊａｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ",
+                 "email"),
+                ("contact ｊａｎｅ％４０example.com", "email"),
+                ("contact jane\u200b@example.com", "email"),
+                ("ssn １２３－４５－６７８９", "ssn"),
+                ("ssn ①②③-④⑤-⑥⑦⑧⑨", "ssn"),
+                ("ssn 123\u00ad-45-6789", "ssn"),
+                ("call ６１７－５５５－０１４２", "phone"),
+                ("see ｈｔｔｐｓ：／／example.com/x", "url"),
+                ("ip １９２．１６８．１．１０", "ip_address"),
+                ("mac ａａ：ｂｂ：ｃｃ：ｄｄ：ｅｅ：ｆｆ",
+                 "device_identifier")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_unicode_lookalikes_pass(self):
+        # Folding must not manufacture hits from ordinary
+        # fullwidth prose, fractions, superscripts, short circled
+        # codes, ligatures, or zero-width characters in words.
+        for value in ("ｄｏｓｅ ３．５ ｍｇ twice daily",
+                      "take ½ tablet at bedtime",
+                      "area x² noted, ratio 1:2:3",
+                      "step ①②③ done",
+                      "ﬁndings normal, follow\u200bup in 2 weeks"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

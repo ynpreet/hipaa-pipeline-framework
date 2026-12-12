@@ -7291,6 +7291,27 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   pattern-only (reversed identifiers do not match);
   single-digit trailing-year semantics still an open call.
 
+  Dec 11, 2026 9:05 PM run: closed the Unicode-folded
+  identifier value-scan gap. Probe first confirmed fullwidth
+  email/SSN/phone/URL/IP/MAC forms, circled-digit SSN, and
+  zero-width/soft-hyphen-split email/SSN all passed
+  find_identifier_values undetected. Each decode pass now
+  NFKC-folds and strips invisible/format characters before
+  percent/entity decoding, so fullwidth, circled-digit,
+  zero-width-split, and mixed fullwidth-percent
+  ("ｊａｎｅ％４０example.com") forms match; folded text is
+  scanned only, never reported. Ordinary fullwidth prose,
+  fractions, superscripts, short circled codes, ligatures, and
+  zero-width characters in words still pass. 2 new tests
+  (suite now 461, all passing in 670.2s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), governed /
+  quarantine / summary outputs byte-identical to pre-run.
+  README updated (deidentification line, test count 459 ->
+  461). Next gap: value scan is still pattern-only (reversed
+  identifiers do not match); single-digit trailing-year
+  semantics still an open call.
+
 
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
