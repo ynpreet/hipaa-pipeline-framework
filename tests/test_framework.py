@@ -9651,6 +9651,50 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_base64_rot13(self):
+        # Base64- and ROT13-encoded identifiers match no plain
+        # pattern (a ROT13 email is the exception: "@" and "."
+        # do not shift, so it already reads as email-shaped).
+        # The scan also checks ROT13 and base64-decoded forms,
+        # incl. URL-safe/unpadded, double-encoded, reversed-token,
+        # and encoded-then-transformed combinations.
+        for value, category in (
+                ("contact amFuZUBleGFtcGxlLmNvbQ== today", "email"),
+                ("contact amFuZUBleGFtcGxlLmNvbQ today", "email"),
+                ("token YW1GdVpVQmxlR0Z0Y0d4bExtTnZiUT09", "email"),
+                ("token amFuZSU0MGV4YW1wbGUuY29t", "email"),
+                ("token ==QbvNmLlxGctFGelBUZuFma", "email"),
+                ("ssn MTIzLTQ1LTY3ODk= noted", "ssn"),
+                ("call NTU1LTEyMy00NTY3 today", "phone"),
+                ("see aHR0cHM6Ly9leGFtcGxlLmNvbS94", "url"),
+                ("see uggcf://rknzcyr.pbz listed", "url"),
+                ("host MTI3LjAuMC4x seen", "ip_address"),
+                ("mac MDA6MWE6MmI6M2M6NGQ6NWU= seen",
+                 "device_identifier"),
+                ("mac 00:1n:2o:3p:4q:5r seen",
+                 "device_identifier"),
+                ("wnar qbg qbr ng rknzcyr qbg pbz", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_base64_rot13_lookalikes_pass(self):
+        # Decoding must not manufacture hits from ordinary prose,
+        # long words, hash fragments, codes, base64 of harmless
+        # text, or ROT13 of harmless prose: a decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, dose 3.5 mg daily",
+                      "pneumonoultramicroscopicsilicovolcanoconiosis",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "code ABC12345XYZ reviewed",
+                      "aGVsbG8gd29ybGQgdGhpcyBpcyBmaW5l",
+                      "ZG9zZSAzLjUgbWc=",
+                      "cngvrag frra ng pyvavp gbqnl",
+                      "internationalization, state-of-the-art care",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

@@ -7345,6 +7345,40 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   at ~/workspace/eb1a-open-source/.eb1a-paths.bin).
 
 
+  PUSHED Dec 12 9:05 AM run: the pending suite-463 push landed
+  as commit 3cc1ba52d31edd913ad10ccb65a6a6e75c255e8f ("Value
+  scan: reversed identifiers incl. reversed encoded/fullwidth
+  forms (suite 463)"); all 4 pushed files verified byte-identical
+  remote vs local (blob SHAs). This push note rides on the next
+  push.
+
+  Dec 12, 2026 9:05 AM run: closed the base64/ROT13-encoded
+  identifier value-scan gap. Probe first confirmed base64 email
+  ("amFuZUBleGFtcGxlLmNvbQ==", URL-safe unpadded, double-encoded,
+  percent-encoded-inside), SSN, phone, URL, IPv4, and MAC forms,
+  plus ROT13 URL ("uggcf://rknzcyr.pbz"), MAC
+  ("00:1n:2o:3p:4q:5r"), and word-form email all passed
+  find_identifier_values undetected (a ROT13 email already
+  matched as email-shaped, since "@" and "." do not shift). The
+  scan now also seeds its decode chain with ROT13 forms and with
+  printable texts that base64 candidate tokens strictly decode
+  to (standard/URL-safe, padding repaired, reversed tokens and
+  one nesting level for double-encoding included), plus
+  ROT13/reversed combinations of decoded texts; decoded text is
+  scanned only, never reported, and still has to match an
+  identifier pattern to count. Ordinary prose, long words, hash
+  fragments, codes, base64 of harmless text, and ROT13 of
+  harmless prose still pass. 2 new tests (suite now 465, all
+  passing in 662.0s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), governed / quarantine / summary outputs
+  byte-identical to pre-run. README updated (deidentification
+  line, test count 463 -> 465). Next gap: value scan is still
+  pattern-only (hex-encoded or other-Caesar-shift identifiers do
+  not match); single-digit trailing-year semantics still an open
+  call.
+
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

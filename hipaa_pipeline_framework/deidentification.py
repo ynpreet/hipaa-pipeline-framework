@@ -32,10 +32,14 @@ double-encoded forms, as do percent-encoded identifiers
 ("jane%40example.com", "123%2D45%2D6789"), including
 double-encoded and mixed entity/percent forms,
 Unicode-folded forms (fullwidth "ｊａｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ",
-circled digits, zero-width-split "jane\\u200b@example.com"), and
-reversed forms ("moc.elpmaxe@enaj", "9876-54-321"). Pattern scanning
+circled digits, zero-width-split "jane\\u200b@example.com"),
+reversed forms ("moc.elpmaxe@enaj", "9876-54-321"), ROT13 forms
+("uggcf://rknzcyr.pbz"), and base64-encoded forms
+("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded, and
+double-encoded). Pattern scanning
 is still a safety net, not proof of absence: other split or
-encoded identifiers (e.g. base64 or ROT13) will not match, so the
+encoded identifiers (e.g. hex-encoded or Caesar-shifted by other
+amounts) will not match, so the
 caller still has to
 check the dataset as a whole.
 
@@ -46,6 +50,9 @@ checked for the dataset as a whole. Invalid inputs raise ValueError
 (fail closed) rather than passing through ungeneralized.
 """
 
+import base64
+import binascii
+import codecs
 import hashlib
 import html
 import ipaddress
@@ -271,6 +278,58 @@ def _unicode_fold(value: str) -> str:
         "NFKC", _INVISIBLE_RE.sub("", value))
 
 
+def _rot13(value: str) -> str:
+    return codecs.encode(value, "rot_13")
+
+
+# Base64 candidate tokens inside a value: standard or URL-safe
+# alphabet, padding optional. Bounded length and count so a huge
+# free-text field cannot make the scan decode unbounded input; an
+# identifier (email, SSN, phone, URL, IP, MAC) base64-encodes to
+# well under the cap.
+_BASE64_CANDIDATE_RE = re.compile(r"[A-Za-z0-9+/=_-]{8,512}")
+
+
+def _base64_decoded_texts(value: str, _depth: int = 0) -> list:
+    """Printable texts that base64 candidate tokens decode to.
+
+    A token counts only if it strictly base64-decodes (standard or
+    URL-safe alphabet, padding repaired) to printable UTF-8 text —
+    ordinary long words and hex/hash fragments almost always
+    decode to binary and are dropped here, and anything that does
+    decode still has to match an identifier pattern before it
+    counts as a hit. A reversed token is tried too, so a reversed
+    base64 identifier scans as what it decodes to. Decoding
+    recurses one level, so double-encoded identifiers
+    ("YW1GdVpVQmxlR0Z0Y0d4bExtTnZiUT09") unfold as well.
+    Scan-only: decoded text is never reported.
+    """
+    texts = []
+    for token in _BASE64_CANDIDATE_RE.findall(value)[:32]:
+        for form in (token, token.rstrip("=")[::-1]):
+            stripped = form.rstrip("=")
+            if len(stripped) % 4 == 1 or "=" in stripped:
+                continue
+            padded = stripped.replace("-", "+").replace("_", "/")
+            padded += "=" * (-len(padded) % 4)
+            try:
+                raw = base64.b64decode(padded, validate=True)
+                text = raw.decode("utf-8")
+            except (binascii.Error, ValueError, UnicodeDecodeError):
+                continue
+            if len(text) < 6 or not all(
+                    ch.isprintable() or ch in " \t\r\n"
+                    for ch in text):
+                continue
+            if text not in texts:
+                texts.append(text)
+            if _depth == 0:
+                for nested in _base64_decoded_texts(text, 1):
+                    if nested not in texts:
+                        texts.append(nested)
+    return texts
+
+
 def _decoded_variants(value: str) -> list:
     """The value plus its decoded/Unicode-folded/reversed forms.
 
@@ -291,12 +350,26 @@ def _decoded_variants(value: str) -> list:
     "9876-54-321") — including a reversed encoded or fullwidth
     one — scans as the identifier it reverses to; a value whose
     reversal is identifier-shaped quarantines for review, the
-    same fail-closed rule as every other form. The raw value is
+    same fail-closed rule as every other form. ROT13 and base64
+    forms seed the chain too: a ROT13 identifier
+    ("uggcf://rknzcyr.pbz", "00:1n:2o:3p:4q:5r" for a MAC — a
+    ROT13 email already matches as email-shaped, since "@" and
+    "." do not shift) and a base64-encoded one
+    ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded,
+    double-encoded, and reversed-token forms) scan as the
+    identifier they decode to, as do ROT13/reversed combinations
+    of a base64-decoded text. The raw value is
     always first, so plain identifiers match exactly as before.
     Only the transformed text is scanned — never reported.
     """
+    seeds = [value, value[::-1],
+             _rot13(value), _rot13(value[::-1])]
+    for source in (value, _rot13(value)):
+        for text in _base64_decoded_texts(source):
+            seeds.extend((text, _rot13(text),
+                          text[::-1], _rot13(text[::-1])))
     variants = []
-    for seed in (value, value[::-1]):
+    for seed in seeds:
         current = seed
         chain = [seed]
         for _ in range(3):
@@ -324,10 +397,12 @@ def find_identifier_values(record: dict) -> dict:
     nobody listed. Common email obfuscations (spaced, bracketed,
     word-form), HTML-entity-encoded, percent-encoded (incl.
     double-encoded and mixed), Unicode-folded (fullwidth,
-    circled-digit, zero-width-split), and reversed forms match;
+    circled-digit, zero-width-split), reversed, ROT13, and
+    base64-encoded (incl. URL-safe, unpadded, and double-encoded)
+    forms match;
     it is still a safety
     net, not a proof — other split or encoded identifiers (e.g.
-    base64 or ROT13) will not match.
+    hex-encoded) will not match.
     """
     hits = {}
     for field, value in record.items():
