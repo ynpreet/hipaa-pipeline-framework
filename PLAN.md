@@ -7379,6 +7379,36 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   call.
 
 
+  PUSHED Dec 12 9:05 AM run: the suite-465 push landed as
+  commit a7e9193b715df8a84b43c9a7c3a6f4a96f142f96 ("Value
+  scan: base64/ROT13-encoded identifiers incl. double-encoded
+  (suite 465)"); remote HEAD verified still a7e9193 before this
+  run's push. This push note rides on this run's push below.
+
+  Dec 12, 2026 3:05 PM run: closed the hex-encoded identifier
+  value-scan gap. Probe first confirmed hex email (continuous
+  either case, spaced/colon/hyphen byte pairs, "\x" escapes,
+  double-encoded, hex-of-base64, base64-of-hex, reversed-token,
+  in prose), SSN, phone, URL, IPv4, and MAC forms all passed
+  find_identifier_values undetected. The scan now also seeds
+  its decode chain with printable texts that hex candidate
+  tokens strictly decode to (continuous runs, byte pairs with
+  one consistent separator, "\x" escapes, reversed tokens, one
+  nesting level for double-encoding, and one hex/base64 cross
+  level), plus ROT13/reversed combinations of decoded texts;
+  decoded text is scanned only, never reported, and still has
+  to match an identifier pattern to count. Ordinary prose,
+  hash fragments, long hex codes, hex of harmless text, dates,
+  amounts, and ZIP+4 still pass. 2 new tests (suite now 467,
+  all passing in 674.5s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), governed / quarantine / summary outputs
+  byte-identical to pre-run. README updated (deidentification
+  line, test count 465 -> 467). Next gap: value scan is still
+  pattern-only (other-Caesar-shift identifiers do not match);
+  single-digit trailing-year semantics still an open call.
+
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

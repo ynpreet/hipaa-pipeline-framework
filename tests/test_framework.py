@@ -9695,6 +9695,63 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_hex(self):
+        # A hex-encoded identifier matches no plain pattern, so
+        # the scan also checks hex-decoded forms: continuous
+        # (either case), byte pairs joined by space/colon/hyphen,
+        # "\x" escapes, double-encoded, reversed-token, and
+        # hex/base64 cross-encoded combinations.
+        for value, category in (
+                ("contact 6a616e65406578616d706c652e636f6d please",
+                 "email"),
+                ("contact 6A616E65406578616D706C652E636F6D please",
+                 "email"),
+                ("6a 61 6e 65 40 65 78 61 6d 70 6c 65 2e 63 6f 6d",
+                 "email"),
+                ("6a:61:6e:65:40:65:78:61:6d:70:6c:65:2e:63:6f:6d",
+                 "email"),
+                ("6a-61-6e-65-40-65-78-61-6d-70-6c-65-2e-63-6f-6d",
+                 "email"),
+                ("\\x6a\\x61\\x6e\\x65\\x40\\x65\\x78\\x61\\x6d\\x70"
+                 "\\x6c\\x65\\x2e\\x63\\x6f\\x6d", "email"),
+                ("ssn 3132332d34352d36373839 noted", "ssn"),
+                ("call 3535352d3132332d34353637 today", "phone"),
+                ("see 68747470733a2f2f6578616d706c652e636f6d listed",
+                 "url"),
+                ("host 3132372e302e302e31 seen", "ip_address"),
+                ("mac 30303a31313a32323a33333a34343a3535 seen",
+                 "device_identifier"),
+                ("token 3661363136653635343036353738363136643730"
+                 "366336353265363336663664", "email"),
+                ("token 616d46755a55426c654746746347786c4c6d4e7662"
+                 "513d3d", "email"),
+                ("token NmE2MTZlNjU0MDY1Nzg2MTZkNzA2YzY1MmU2MzZm"
+                 "NmQ=", "email"),
+                ("token d6f636e256c607d61687560456e616a6", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_hex_lookalikes_pass(self):
+        # Decoding must not manufacture hits from hash fragments,
+        # long hex codes, hex of harmless text, or ordinary
+        # prose/dates/amounts: a decoded text still has to match
+        # an identifier pattern to count.
+        for value in ("deadbeefcafebabe12345678",
+                      "68656c6c6f20776f726c642c206e6f206964656e7469"
+                      "66696572732068657265",
+                      "0123456789abcdef0123456789abcdef",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "68 65 6c 6c 6f 20 77 6f 72 6c 64 20 6f 6b",
+                      "\\x68\\x65\\x6c\\x6c\\x6f\\x20\\x77\\x6f\\x72"
+                      "\\x6c\\x64\\x20\\x6f\\x6b",
+                      "patient seen at clinic, dose 3.5 mg daily",
+                      "service 2026-03-15 amount 1234.56",
+                      "zip 02125-1234 Boston",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

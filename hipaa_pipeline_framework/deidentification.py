@@ -34,11 +34,13 @@ double-encoded and mixed entity/percent forms,
 Unicode-folded forms (fullwidth "ｊａｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ",
 circled digits, zero-width-split "jane\\u200b@example.com"),
 reversed forms ("moc.elpmaxe@enaj", "9876-54-321"), ROT13 forms
-("uggcf://rknzcyr.pbz"), and base64-encoded forms
+("uggcf://rknzcyr.pbz"), base64-encoded forms
 ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded, and
-double-encoded). Pattern scanning
+double-encoded), and hex-encoded forms
+("6a616e65406578616d706c652e636f6d", incl. spaced/colon/hyphen
+byte pairs, "\\x" escapes, and double-encoded). Pattern scanning
 is still a safety net, not proof of absence: other split or
-encoded identifiers (e.g. hex-encoded or Caesar-shifted by other
+encoded identifiers (e.g. Caesar-shifted by other
 amounts) will not match, so the
 caller still has to
 check the dataset as a whole.
@@ -330,6 +332,62 @@ def _base64_decoded_texts(value: str, _depth: int = 0) -> list:
     return texts
 
 
+# Hex candidate forms inside a value: a continuous hex run, byte
+# pairs joined by one consistent separator (space, colon, or
+# hyphen), or "\x" escapes. Bounded length and count so a huge
+# free-text field cannot make the scan decode unbounded input; an
+# identifier (email, SSN, phone, URL, IP, MAC) hex-encodes to well
+# under the caps. At least six bytes, so short codes never decode.
+_HEX_CANDIDATE_RES = (
+    re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{12,1024}"
+               r"(?![0-9A-Fa-f])"),
+    re.compile(r"(?<![0-9A-Fa-f])"
+               r"(?:(?:[0-9A-Fa-f]{2} ){5,127}[0-9A-Fa-f]{2}"
+               r"|(?:[0-9A-Fa-f]{2}:){5,127}[0-9A-Fa-f]{2}"
+               r"|(?:[0-9A-Fa-f]{2}-){5,127}[0-9A-Fa-f]{2})"
+               r"(?![0-9A-Fa-f])"),
+    re.compile(r"(?:\\x[0-9A-Fa-f]{2}){6,128}", re.I),
+)
+
+
+def _hex_decoded_texts(value: str, _depth: int = 0) -> list:
+    """Printable texts that hex candidate tokens decode to.
+
+    A token counts only if it strictly hex-decodes to printable
+    UTF-8 text — hash fragments and ordinary long hex codes almost
+    always decode to binary and are dropped here, and anything
+    that does decode still has to match an identifier pattern
+    before it counts as a hit. The reversed token is tried too,
+    so a reversed hex identifier scans as what it decodes to.
+    Decoding recurses one level, so double-encoded identifiers
+    unfold as well. Scan-only: decoded text is never reported.
+    """
+    texts = []
+    candidates = []
+    for pattern in _HEX_CANDIDATE_RES:
+        candidates.extend(pattern.findall(value))
+    for token in candidates[:32]:
+        hex_digits = re.sub(r"[^0-9A-Fa-f]", "", token)
+        for form in (hex_digits, hex_digits[::-1]):
+            if len(form) % 2:
+                continue
+            try:
+                text = bytes.fromhex(form).decode("utf-8")
+            except (ValueError, UnicodeDecodeError):
+                continue
+            if len(text) < 6 or not all(
+                    ch.isprintable() or ch in " \t\r\n"
+                    for ch in text):
+                continue
+            if text not in texts:
+                texts.append(text)
+            if _depth == 0:
+                for nested in _hex_decoded_texts(text, 1):
+                    if nested not in texts:
+                        texts.append(nested)
+    return texts
+
+
 def _decoded_variants(value: str) -> list:
     """The value plus its decoded/Unicode-folded/reversed forms.
 
@@ -358,7 +416,11 @@ def _decoded_variants(value: str) -> list:
     ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded,
     double-encoded, and reversed-token forms) scan as the
     identifier they decode to, as do ROT13/reversed combinations
-    of a base64-decoded text. The raw value is
+    of a base64-decoded text. Hex-encoded forms seed the chain
+    the same way ("6a616e65406578616d706c652e636f6d", byte pairs
+    spaced/colon/hyphen-joined, "\\x" escapes, double-encoded,
+    and reversed-token forms), and one cross level unfolds
+    hex-of-base64 and base64-of-hex identifiers. The raw value is
     always first, so plain identifiers match exactly as before.
     Only the transformed text is scanned — never reported.
     """
@@ -368,6 +430,15 @@ def _decoded_variants(value: str) -> list:
         for text in _base64_decoded_texts(source):
             seeds.extend((text, _rot13(text),
                           text[::-1], _rot13(text[::-1])))
+            for nested in _hex_decoded_texts(text):
+                seeds.extend((nested, _rot13(nested),
+                              nested[::-1], _rot13(nested[::-1])))
+        for text in _hex_decoded_texts(source):
+            seeds.extend((text, _rot13(text),
+                          text[::-1], _rot13(text[::-1])))
+            for nested in _base64_decoded_texts(text):
+                seeds.extend((nested, _rot13(nested),
+                              nested[::-1], _rot13(nested[::-1])))
     variants = []
     for seed in seeds:
         current = seed
@@ -397,12 +468,13 @@ def find_identifier_values(record: dict) -> dict:
     nobody listed. Common email obfuscations (spaced, bracketed,
     word-form), HTML-entity-encoded, percent-encoded (incl.
     double-encoded and mixed), Unicode-folded (fullwidth,
-    circled-digit, zero-width-split), reversed, ROT13, and
-    base64-encoded (incl. URL-safe, unpadded, and double-encoded)
-    forms match;
+    circled-digit, zero-width-split), reversed, ROT13,
+    base64-encoded (incl. URL-safe, unpadded, and double-encoded),
+    and hex-encoded (incl. byte-pair, "\\x"-escape, and
+    double-encoded) forms match;
     it is still a safety
     net, not a proof — other split or encoded identifiers (e.g.
-    hex-encoded) will not match.
+    Caesar-shifted by other amounts) will not match.
     """
     hits = {}
     for field, value in record.items():

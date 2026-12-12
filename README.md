@@ -30,9 +30,11 @@ in this repo. Demos use synthetic data only.
   double-encoded and mixed entity/percent), Unicode-folded
   forms (fullwidth, circled digits, zero-width-split), and
   reversed forms ("moc.elpmaxe@enaj", "9876-54-321"), ROT13 forms
-  ("uggcf://rknzcyr.pbz"), and base64-encoded forms
+  ("uggcf://rknzcyr.pbz"), base64-encoded forms
   ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded, and
-  double-encoded), phone, URL,
+  double-encoded), and hex-encoded forms
+  ("6a616e65406578616d706c652e636f6d", incl. spaced/colon/hyphen
+  byte pairs, "\x" escapes, and double-encoded), phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -166,7 +168,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-465 stdlib-only tests (Dec 12, 2026, all passing): hash determinism and
+467 stdlib-only tests (Dec 12, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
