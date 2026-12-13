@@ -7473,6 +7473,46 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   transforms do not match); single-digit trailing-year
   semantics still an open call.
 
+
+  PUSHED Dec 13 3:05 AM run: the suite-471 push landed as
+  commit 9988fa2ffd5bb7b6e0a0f846f956d5e47ed63368 ("Value
+  scan: Caesar shift applied after base64/hex encoding
+  (suite 471)") after two service-restart cutoffs verified
+  nothing landed (remote HEAD still 12197d6, suite 469);
+  remote HEAD verified at 9988fa2 after the push. This push
+  note rides on the next run's push.
+
+
+  Dec 13, 2026 9:05 AM run: closed the Atbash identifier
+  value-scan gap (the Dec 13 3:05 AM next gap, Atbash half).
+  Probe first confirmed Atbash-mirrored URL
+  ("sggkh://vcznkov.xln") and word-form/bracket email
+  ("qzmv wlg wlv zg vcznkov wlg xln", "qzmv [zg] vcznkov
+  [wlg] xln") passed find_identifier_values undetected
+  (digits and "@"/"." do not mirror, so SSN/phone/IP and
+  "@" email already matched; a mirrored MAC already
+  quarantined via the Caesar seeds). The scan now seeds
+  its decode chain with the Atbash mirror of the value and
+  its reversal, plus mirror/reversed-mirror combinations
+  of base64/hex-decoded texts, so base64-of-Atbash and
+  hex-of-Atbash unfold too, and the base64/hex decode also
+  runs on the mirror of the value, so a mirror applied to
+  a base64/hex token after encoding
+  ("znUfAFYovTUgxTcoOnMeyJ==") unfolds — mirroring is its
+  own inverse. Mirrored text is scanned only, never
+  reported, and still has to match an identifier pattern
+  to count. Ordinary prose, dates, amounts, codes,
+  ratios/times, and mirrored encodings of harmless text
+  still pass. 2 new tests (suite now 473, all passing in
+  659.0s). Demo re-verified: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), governed / quarantine / summary outputs
+  byte-identical to pre-run. README updated
+  (deidentification line, test count 471 -> 473). Next
+  gap: value scan is still pattern-only (keyboard-shift
+  transforms do not match); single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

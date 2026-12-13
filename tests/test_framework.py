@@ -9839,6 +9839,58 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_atbash(self):
+        # An Atbash-mirrored identifier (a<->z, b<->y, ...) matches
+        # no plain pattern for the letter-bearing shapes (digits
+        # and "@"/"." do not mirror, so SSN/phone/IP and "@"
+        # email already match), so the scan also checks the
+        # mirror: URL, word-form and bracket email, reversed
+        # mirror, a mirror applied to a base64/hex token AFTER
+        # encoding (the base64/hex decode also runs on the
+        # mirror of the value; mirroring is its own inverse),
+        # and base64/hex-of-Atbash combinations.
+        for value, category in (
+                ("see sggkh://vcznkov.xln listed", "url"),
+                ("contact qzmv wlg wlv zg vcznkov wlg xln please",
+                 "email"),
+                ("contact qzmv [zg] vcznkov [wlg] xln please",
+                 "email"),
+                ("see nlx.voknzcv//:hkggs listed", "url"),
+                ("token znUfAFYovTUgxTcoOnMeyJ== noted", "email"),
+                ("see zSI0xSN6Ob9ovTUgxTcoOnMeyJ== listed", "url"),
+                ("ssn NGRaOGJ1OGB3LWp= noted", "ssn"),
+                ("contact 6z616v65406578616w706x652v636u6w please",
+                 "email"),
+                ("ssn 3132332w34352w36373839 noted", "ssn"),
+                ("token cXptdiB3bGcgd2x2IHpnIHZjem5rb3Ygd2xnIHhsbg=="
+                 " noted", "email"),
+                ("token 717a6d7620776c6720776c76207a672076637a6e6b6f"
+                 "7620776c6720786c6e noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_atbash_lookalikes_pass(self):
+        # Mirroring must not manufacture hits from ordinary
+        # prose, dates, amounts, codes, ratios/times, or
+        # Atbash-mirrored encodings of harmless text: a mirrored
+        # or decoded text still has to match an identifier
+        # pattern to count.
+        for value in ("patient seen at clinic, follow up in two "
+                      "weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "seen at Boston. Come back in June",
+                      "the quick brown fox jumps over the lazy dog",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "xTU0zDEfwXYawTUryTFtwT9pBCp=",
+                      "a3pncnZtZyBoZ3p5b3YgZ2x3emI=",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

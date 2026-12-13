@@ -40,10 +40,13 @@ Caesar-shifted forms at any shift ("kwwsv://hadpsoh.frp",
 double-encoded), and hex-encoded forms
 ("6a616e65406578616d706c652e636f6d", incl. spaced/colon/hyphen
 byte pairs, "\\x" escapes, and double-encoded), including a
-Caesar shift applied to a base64 or hex token after encoding.
+Caesar shift applied to a base64 or hex token after encoding,
+and Atbash-mirrored forms ("sggkh://vcznkov.xln",
+"qzmv wlg wlv zg vcznkov wlg xln"), including an Atbash
+mirror applied to a base64/hex token after encoding.
 Pattern scanning is still a safety net, not proof of absence:
-other split or encoded identifiers (e.g. an Atbash or
-keyboard-shift transform) will not match, so the caller still has to
+other split or encoded identifiers (e.g. a keyboard-shift
+transform) will not match, so the caller still has to
 check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -317,6 +320,30 @@ def _caesar_shifts(value: str) -> list:
     return [value.translate(table) for table in _CAESAR_TABLES]
 
 
+# Atbash mirror table: a<->z, b<->y, ... within each case.
+# Digits and punctuation do not move, so a mirrored SSN/phone/IP
+# and a mirrored "@" email already match unmirrored and the
+# mirror matters for the letter-bearing shapes (URL, word-form/
+# bracket email).
+_ATBASH_TABLE = str.maketrans(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA")
+
+
+def _atbash(value: str) -> str:
+    """The Atbash mirror of a value (its own inverse).
+
+    A mirrored identifier ("sggkh://vcznkov.xln",
+    "qzmv wlg wlv zg vcznkov wlg xln" for a word-form email)
+    matches no plain pattern, but mirroring it again restores
+    it, so the scan checks the mirror too. Ordinary prose does
+    not manufacture hits: the mirror still has to match an
+    identifier pattern to count. Scan-only: mirrored text is
+    never reported.
+    """
+    return value.translate(_ATBASH_TABLE)
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -459,21 +486,32 @@ def _decoded_variants(value: str) -> list:
     the value, so a shift applied to a base64/hex token after
     encoding ("dpIxCXEohJIwfJaoOpQyeT==", Caesar-3 of the
     base64 email) unfolds too — exactly one shift restores the
-    token. The raw value is always first, so
+    token. Atbash-mirrored forms seed the chain the same way
+    ("sggkh://vcznkov.xln", reversed-mirror and mirror-of-
+    decoded-text combinations included), and the base64/hex
+    decode also runs on the mirror of the value, so a mirror
+    applied to a base64/hex token after encoding
+    ("znUfAFYovTUgxTcoOnMeyJ==", Atbash of the base64 email)
+    unfolds too — mirroring is its own inverse. The raw value
+    is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
     """
-    seeds = [value, value[::-1]]
+    seeds = [value, value[::-1], _atbash(value),
+             _atbash(value[::-1])]
     seeds.extend(_caesar_shifts(value))
     seeds.extend(_caesar_shifts(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
         seeds.append(text[::-1])
+        seeds.append(_atbash(text))
+        seeds.append(_atbash(text[::-1]))
         seeds.extend(_caesar_shifts(text))
         seeds.extend(_caesar_shifts(text[::-1]))
 
-    for source in (value, *_caesar_shifts(value)):
+    for source in (value, _atbash(value),
+                   *_caesar_shifts(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -518,10 +556,11 @@ def find_identifier_values(record: dict) -> dict:
     base64-encoded (incl. URL-safe, unpadded, and double-encoded),
     and hex-encoded (incl. byte-pair, "\\x"-escape, and
     double-encoded) forms match, including a Caesar shift
-    applied to a base64/hex token after encoding;
-    it is still a safety
+    applied to a base64/hex token after encoding, and
+    Atbash-mirrored forms, including a mirror applied to a
+    base64/hex token after encoding; it is still a safety
     net, not a proof — other split or encoded identifiers (e.g.
-    an Atbash or keyboard-shift transform) will not match.
+    a keyboard-shift transform) will not match.
     """
     hits = {}
     for field, value in record.items():
