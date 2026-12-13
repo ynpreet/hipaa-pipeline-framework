@@ -7448,6 +7448,31 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   trailing-year semantics still an open call.
 
 
+
+  Dec 13, 2026 3:05 AM run: closed the Caesar-after-encoding
+  identifier value-scan gap (the Dec 12 9:05 PM next gap).
+  Probe first confirmed Caesar shifts 1/3/7/25 applied to a
+  base64 or hex token after encoding (email, SSN, URL, MAC)
+  all passed find_identifier_values undetected; shift 13
+  already matched because the ROT13 form was seeded. The
+  base64/hex decode now runs on every Caesar shift of the
+  value, so exactly one shift restores the token and
+  Caesar-after-base64/hex — incl. byte-pair and "\x"-escape
+  hex, whose "x" shifts too — scans as the identifier it
+  encodes; decoded text is scanned only, never reported, and
+  still has to match an identifier pattern to count. The
+  now-redundant ROT13 seed/helper was removed (shift 13 is
+  one of the 25). Caesar-shifted encodings of harmless text,
+  ordinary prose, codes, and hash fragments still pass.
+  2 new tests (suite now 471). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), governed / quarantine /
+  summary outputs byte-identical to pre-run. README updated
+  (deidentification line, test count 469 -> 471). Next gap:
+  value scan is still pattern-only (Atbash or keyboard-shift
+  transforms do not match); single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

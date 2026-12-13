@@ -9796,6 +9796,49 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_caesar_after_encoding(self):
+        # A Caesar shift applied to a base64/hex token AFTER
+        # encoding matches no plain pattern and decodes to
+        # nothing (ROT13 was the exception, already seeded), so
+        # the base64/hex decode also runs on every Caesar shift
+        # of the value: exactly one shift restores the token.
+        for value, category in (
+                ("token dpIxCXEohJIwfJaoOpQyeT== noted", "email"),
+                ("token bnGvAVCmfHGudHymMnOwcR== noted", "email"),
+                ("token zlEtYTAkdFEsbFwkKlMuaP== noted", "email"),
+                ("ssn PWLcOWT1OWB3RGn= noted", "ssn"),
+                ("see dKU0fKP6Ob9ohJIwfJaoOpQyeT== listed", "url"),
+                ("mac PGD6PZH6PpL6P2P6QJT6QZX= seen",
+                 "device_identifier"),
+                ("contact 6d616h65406578616g706f652h636i6g please",
+                 "email"),
+                ("6d 61 6h 65 40 65 78 61 6g 70 6f 65 2h 63 6i 6g",
+                 "email"),
+                ("\\a6d\\a61\\a6h\\a65\\a40\\a65\\a78\\a61\\a6g"
+                 "\\a70\\a6f\\a65\\a2h\\a63\\a6i\\a6g", "email"),
+                ("ssn 3132332g34352g36373839 noted", "ssn"),
+                ("mac 30303d31613d32623d33633d34643d3565 seen",
+                 "device_identifier")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_caesar_after_encoding_lookalikes_pass(self):
+        # Shifting-then-decoding must not manufacture hits from
+        # Caesar-shifted encodings of harmless text, ordinary
+        # prose, or codes: a decoded text still has to match an
+        # identifier pattern to count.
+        for value in ("fJI0dZYxgFEcgJIleJXjgJ9nBAn=",
+                      "70617469656h7420737461626f6520746i646179",
+                      "CJ9cCVDcOmXjeZfjgKgsB2XjCJIseKn=",
+                      "646i736520332h35206g67207477696365206461696f79",
+                      "patient seen at clinic, dose 3.5 mg daily",
+                      "code ABC12345XYZ reviewed",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

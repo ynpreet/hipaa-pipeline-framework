@@ -39,11 +39,11 @@ Caesar-shifted forms at any shift ("kwwsv://hadpsoh.frp",
 ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded, and
 double-encoded), and hex-encoded forms
 ("6a616e65406578616d706c652e636f6d", incl. spaced/colon/hyphen
-byte pairs, "\\x" escapes, and double-encoded). Pattern scanning
-is still a safety net, not proof of absence: other split or
-encoded identifiers (e.g. a Caesar shift applied to a base64 or
-hex token after encoding) will not match, so the
-caller still has to
+byte pairs, "\\x" escapes, and double-encoded), including a
+Caesar shift applied to a base64 or hex token after encoding.
+Pattern scanning is still a safety net, not proof of absence:
+other split or encoded identifiers (e.g. an Atbash or
+keyboard-shift transform) will not match, so the caller still has to
 check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -55,7 +55,6 @@ checked for the dataset as a whole. Invalid inputs raise ValueError
 
 import base64
 import binascii
-import codecs
 import hashlib
 import html
 import ipaddress
@@ -284,10 +283,6 @@ def _unicode_fold(value: str) -> str:
         "NFKC", _INVISIBLE_RE.sub("", value))
 
 
-def _rot13(value: str) -> str:
-    return codecs.encode(value, "rot_13")
-
-
 # Caesar translation tables for every non-zero shift. Letters
 # shift within their own case; digits and punctuation do not
 # move, so a shifted SSN/phone/IP already matches unshifted and
@@ -460,8 +455,11 @@ def _decoded_variants(value: str) -> list:
     pairs spaced/colon/hyphen-joined, "\\x" escapes,
     double-encoded, and reversed-token forms), and one cross
     level unfolds hex-of-base64 and base64-of-hex identifiers.
-    A Caesar shift applied to a base64/hex token after encoding
-    still does not decode. The raw value is always first, so
+    The base64/hex decode also runs on every Caesar shift of
+    the value, so a shift applied to a base64/hex token after
+    encoding ("dpIxCXEohJIwfJaoOpQyeT==", Caesar-3 of the
+    base64 email) unfolds too — exactly one shift restores the
+    token. The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
     """
@@ -475,7 +473,7 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_caesar_shifts(text))
         seeds.extend(_caesar_shifts(text[::-1]))
 
-    for source in (value, _rot13(value)):
+    for source in (value, *_caesar_shifts(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -519,11 +517,11 @@ def find_identifier_values(record: dict) -> dict:
     Caesar-shifted at any shift (incl. ROT13),
     base64-encoded (incl. URL-safe, unpadded, and double-encoded),
     and hex-encoded (incl. byte-pair, "\\x"-escape, and
-    double-encoded) forms match;
+    double-encoded) forms match, including a Caesar shift
+    applied to a base64/hex token after encoding;
     it is still a safety
     net, not a proof — other split or encoded identifiers (e.g.
-    a Caesar shift applied to a base64/hex token after encoding)
-    will not match.
+    an Atbash or keyboard-shift transform) will not match.
     """
     hits = {}
     for field, value in record.items():
