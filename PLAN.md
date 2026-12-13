@@ -7513,6 +7513,45 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   transforms do not match); single-digit trailing-year
   semantics still an open call.
 
+
+  PUSHED Dec 13 9:05 AM run: the suite-473 push landed as
+  commit e56fbda70954c3e6f34496760575f0680bafb4a9 ("Value
+  scan: Atbash-mirrored identifiers incl. mirror after
+  base64/hex encoding (suite 473)"); all four pushed files
+  verified byte-identical to local by blob SHA at that
+  commit. This push note rides on the next run's push.
+
+  Dec 13, 2026 3:05 PM run: closed the keyboard-shift
+  identifier value-scan gap (the Dec 13 9:05 AM next gap).
+  Probe first confirmed QWERTY one-key shifts left and right
+  of URL ("jyy[d://rcs,[;r/vp,", "grroa:..wzanokw,xin"),
+  word-form/bracket email, and MAC all passed
+  find_identifier_values undetected. The scan now seeds its
+  decode chain with both keyboard shifts of the value and
+  its reversal, plus shift/reversed-shift combinations of
+  base64/hex-decoded texts, so base64-of-shifted and
+  hex-of-shifted unfold too, and the base64/hex decode also
+  runs on the shifts of the value, so a shift applied to a
+  hex token after encoding unfolds (the hex alphabet shifts
+  reversibly). Each shift is scanned strictly and keeping
+  row-edge characters in place, since a "/" or "=" that had
+  no right neighbour stayed put when shifted right and a
+  row-start "a" likewise when shifted left — strict decoding
+  alone corrupted those. A shift after base64 encoding is
+  NOT claimed: it is lossy at punctuation boundaries ("l"
+  and "L" both shift to ";"), so no single decode restores
+  the token. Shifted text is scanned only, never reported,
+  and still has to match an identifier pattern to count.
+  Ordinary prose, dates, amounts, codes, ratios/times, and
+  shifted encodings of harmless text still pass. 2 new tests
+  (suite now 475, all passing in 673.8s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10). README updated
+  (deidentification line, test count 473 -> 475). Next gap:
+  value scan is still pattern-only (other keyboard layouts,
+  e.g. Dvorak transforms, do not match); single-digit
+  trailing-year semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

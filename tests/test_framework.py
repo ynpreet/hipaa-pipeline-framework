@@ -9891,6 +9891,67 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_keyboard_shift(self):
+        # A QWERTY keyboard-shifted identifier (one key left or
+        # right; digits and row punctuation move too, unlike
+        # Caesar/Atbash) matches no plain pattern, so the scan
+        # also checks both shifts, strictly and keeping row-edge
+        # characters in place (a "/" or "=" that had no right
+        # neighbour stayed put; a row-start "a" likewise):
+        # URL, word-form and bracket email, MAC, SSN, reversed
+        # shift, a shift applied to a hex token AFTER encoding
+        # (the hex alphabet shifts reversibly; a shift after
+        # base64 encoding is lossy -- "l"/"L" both shift to
+        # ";" -- and is not claimed), and base64/hex-of-shifted
+        # combinations.
+        for value, category in (
+                ("see jyy[d://rcs,[;r/vp, listed", "url"),
+                ("see grroa:..wzanokw,xin listed", "url"),
+                ("contact ksmr fpy fpr sy rcs,[;r fpy vp, please",
+                 "email"),
+                ("contact habw sir siw ar wzanokw sir xin please",
+                 "email"),
+                ("contact ksmr ]sy\\ rcs,[;r ]fpy\\ vp, please",
+                 "email"),
+                ("contact habw par[ wzanokw psir[ xin please",
+                 "email"),
+                ("see ,pv/r;[,scr//:d[yyj listed", "url"),
+                ("device --:2s:3n:4v:5f:6r seen",
+                 "device_identifier"),
+                ("ssn 234=56=7890 noted", "ssn"),
+                ("contact 7s727r765-7689727f8-7v763r747g7f"
+                 " please", "email"),
+                ("contact 5a5`5w543954675`5s695x541w525d5s"
+                 " please", "email"),
+                ("token a3NtciBmcHkgZnByIHN5IHJjcyxbO3IgZnB5"
+                 "IHZwLA== noted", "email"),
+                ("token 6b736d722066707920667072207379207263"
+                 "732c5b3b72206670792076702c noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_keyboard_lookalikes_pass(self):
+        # Keyboard shifting must not manufacture hits from
+        # ordinary prose, dates, amounts, codes, ratios/times,
+        # or shifted encodings of harmless text: a shifted or
+        # decoded text still has to match an identifier pattern
+        # to count.
+        for value in ("patient seen at clinic, follow up in two "
+                      "weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "seen at Boston. Come back in June",
+                      "the quick brown fox jumps over the lazy dog",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "X,0dnH04OJBeOH;iOJT4nuN4XEBtve==",
+                      "777g7v7v7g883-868-3-707r3-85887g3-8876767n84",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

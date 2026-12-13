@@ -39,7 +39,10 @@ in this repo. Demos use synthetic data only.
   Caesar shift applied to a base64/hex token after encoding,
   and Atbash-mirrored forms ("sggkh://vcznkov.xln",
   "qzmv wlg wlv zg vcznkov wlg xln"), incl. a mirror applied
-  to a base64/hex token after encoding, phone, URL,
+  to a base64/hex token after encoding, and QWERTY
+  keyboard-shifted forms one key left or right
+  ("jyy[d://rcs,[;r/vp,", "ksmr fpy fpr sy rcs,[;r fpy vp,"),
+  incl. a shift applied to a hex token after encoding, phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -173,7 +176,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-473 stdlib-only tests (Dec 13, 2026, all passing): hash determinism and
+475 stdlib-only tests (Dec 13, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

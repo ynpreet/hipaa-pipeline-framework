@@ -43,11 +43,17 @@ byte pairs, "\\x" escapes, and double-encoded), including a
 Caesar shift applied to a base64 or hex token after encoding,
 and Atbash-mirrored forms ("sggkh://vcznkov.xln",
 "qzmv wlg wlv zg vcznkov wlg xln"), including an Atbash
-mirror applied to a base64/hex token after encoding.
+mirror applied to a base64/hex token after encoding, and
+QWERTY keyboard-shifted forms one key left or right
+("jyy[d://rcs,[;r/vp,", "ksmr fpy fpr sy rcs,[;r fpy vp,"),
+including a keyboard shift applied to a hex token after
+encoding (a shift after base64 encoding is lossy at
+punctuation boundaries -- "l" and "L" both shift to ";" --
+so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
-other split or encoded identifiers (e.g. a keyboard-shift
-transform) will not match, so the caller still has to
-check the dataset as a whole.
+other split or encoded identifiers (e.g. a transform on
+another keyboard layout, such as Dvorak) will not match, so
+the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
 themselves certify a dataset as de-identified. All 18 identifier
@@ -344,6 +350,60 @@ def _atbash(value: str) -> str:
     return value.translate(_ATBASH_TABLE)
 
 
+# QWERTY keyboard rows, for the one-key shift transform (typing
+# with hands offset one key left or right, or deliberately
+# shifting to dodge a scanner). Unlike Caesar/Atbash, digits and
+# row punctuation move too, so a shifted SSN ("234=56=7890"),
+# URL ("jyy[d://rcs,[;r/vp,"), MAC ("--:2s:3n:4v:5f:6r"), and
+# word-form email ("ksmr fpy fpr sy rcs,[;r fpy vp,") all match
+# no plain pattern. Characters at a row end have no neighbour
+# on one side and stay put in that direction.
+_KEYBOARD_ROWS = ("`1234567890-=", "qwertyuiop[]\\",
+                  "asdfghjkl;'", "zxcvbnm,./")
+
+
+def _keyboard_table(direction: int, keep_edge: bool = False) -> dict:
+    table = {}
+    for row in _KEYBOARD_ROWS:
+        for index, ch in enumerate(row):
+            # Decoding is ambiguous at a row edge: a "/" in a
+            # right-shifted value is either a "." shifted right
+            # or a "/" that had no right neighbour and stayed
+            # put (likewise "=" padding, or a row-start "a" in a
+            # left-shifted value). keep_edge leaves the edge
+            # characters the encoder could not move untouched;
+            # the strict table shifts them. Both are scanned.
+            if keep_edge and ((direction < 0
+                               and index == len(row) - 1)
+                              or (direction > 0 and index == 0)):
+                continue
+            neighbour = index + direction
+            if 0 <= neighbour < len(row):
+                target = row[neighbour]
+                table[ord(ch)] = target
+                if ch.isalpha():
+                    table[ord(ch.upper())] = (
+                        target.upper() if target.isalpha() else target)
+    return table
+
+
+_KEYBOARD_TABLES = (_keyboard_table(-1), _keyboard_table(-1, True),
+                    _keyboard_table(1), _keyboard_table(1, True))
+
+
+def _keyboard_shifts(value: str) -> list:
+    """The value shifted one QWERTY key left and one key right,
+    each strictly and keeping row-edge characters in place.
+
+    A keyboard-shifted identifier matches no plain pattern, but
+    one of these shifts restores it, so the scan checks them
+    all. Ordinary prose does not manufacture hits: the shifted
+    text still has to match an identifier pattern to count.
+    Scan-only: shifted text is never reported.
+    """
+    return [value.translate(table) for table in _KEYBOARD_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -492,8 +552,17 @@ def _decoded_variants(value: str) -> list:
     decode also runs on the mirror of the value, so a mirror
     applied to a base64/hex token after encoding
     ("znUfAFYovTUgxTcoOnMeyJ==", Atbash of the base64 email)
-    unfolds too — mirroring is its own inverse. The raw value
-    is always first, so
+    unfolds too — mirroring is its own inverse. QWERTY
+    keyboard-shifted forms seed the chain the same way
+    ("jyy[d://rcs,[;r/vp,", reversed-shift and shift-of-
+    decoded-text combinations included), and the base64/hex
+    decode also runs on the keyboard shifts of the value, so
+    a shift applied to a hex token after encoding
+    ("7s727r765-7689727f8-7v763r747g7f", right-shift of the
+    hex email) unfolds too — the hex alphabet shifts
+    reversibly, unlike base64, where a shift is lossy at
+    punctuation boundaries ("l" and "L" both shift to ";").
+    The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
     """
@@ -501,6 +570,8 @@ def _decoded_variants(value: str) -> list:
              _atbash(value[::-1])]
     seeds.extend(_caesar_shifts(value))
     seeds.extend(_caesar_shifts(value[::-1]))
+    seeds.extend(_keyboard_shifts(value))
+    seeds.extend(_keyboard_shifts(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -509,9 +580,12 @@ def _decoded_variants(value: str) -> list:
         seeds.append(_atbash(text[::-1]))
         seeds.extend(_caesar_shifts(text))
         seeds.extend(_caesar_shifts(text[::-1]))
+        seeds.extend(_keyboard_shifts(text))
+        seeds.extend(_keyboard_shifts(text[::-1]))
 
     for source in (value, _atbash(value),
-                   *_caesar_shifts(value)):
+                   *_caesar_shifts(value),
+                   *_keyboard_shifts(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -556,11 +630,14 @@ def find_identifier_values(record: dict) -> dict:
     base64-encoded (incl. URL-safe, unpadded, and double-encoded),
     and hex-encoded (incl. byte-pair, "\\x"-escape, and
     double-encoded) forms match, including a Caesar shift
-    applied to a base64/hex token after encoding, and
+    applied to a base64/hex token after encoding,
     Atbash-mirrored forms, including a mirror applied to a
-    base64/hex token after encoding; it is still a safety
-    net, not a proof — other split or encoded identifiers (e.g.
-    a keyboard-shift transform) will not match.
+    base64/hex token after encoding, and QWERTY
+    keyboard-shifted forms one key left or right, including a
+    shift applied to a hex token after encoding; it is
+    still a safety net, not a proof — other split or encoded
+    identifiers (e.g. a transform on another keyboard layout,
+    such as Dvorak) will not match.
     """
     hits = {}
     for field, value in record.items():
