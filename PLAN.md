@@ -7409,6 +7409,45 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   single-digit trailing-year semantics still an open call.
 
 
+  PUSHED Dec 12 3:05 PM run: the suite-467 push landed as
+  commit f11a8c2163b948ba76c5ce2b5d1f47ed3d340082 ("Value
+  scan: hex-encoded identifiers incl. byte-pair/escape/
+  double-encoded forms (suite 467)"); remote HEAD verified
+  still f11a8c2 before this run's push. This push note rides
+  on this run's push below.
+
+  Dec 12, 2026 9:05 PM run: closed the other-Caesar-shift
+  identifier value-scan gap. Probe first confirmed Caesar
+  shifts 1/3/7/25 of URL ("kwwsv://hadpsoh.frp"), www, MAC
+  ("00:1d:2e:3f:4g:5h", colon/hyphen/Cisco forms), and
+  word-form/bracket email all passed find_identifier_values
+  undetected (shift 13/ROT13 already matched; a shifted "@"
+  email already matched as email-shaped, since "@" and "."
+  do not shift; digits do not shift, so SSN/phone/IP already
+  matched). The scan now seeds its decode chain with all 25
+  Caesar shifts of the value and its reversal, plus
+  Caesar/reversed combinations of base64/hex-decoded texts,
+  so base64-of-Caesar and hex-of-Caesar unfold too; shifted
+  text is scanned only, never reported, and still has to
+  match an identifier pattern to count. The MAC lookarounds
+  widened from hex to alphanumeric so a shift cannot carve a
+  six-pair match out of a seven-pair lookalike
+  ("AA:BB:CC:DD:EE:FF:00" briefly matched, caught by the
+  existing lookalike test). Ordinary prose, dates, amounts,
+  ZIP+4, codes, and ratios/times still pass; a value like
+  "gg:gg:gg:gg:gg:gg" now quarantines, since one shift makes
+  it MAC-shaped — the same fail-closed rule as reversed
+  forms. 2 new tests (suite now 469, all passing in 649.8s).
+  Demo re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 /
+  10), governed / quarantine / summary outputs byte-identical
+  to pre-run. README updated (deidentification line, test
+  count 467 -> 469). Next gap: value scan is still
+  pattern-only (a Caesar shift applied to a base64/hex token
+  after encoding does not decode); single-digit
+  trailing-year semantics still an open call.
+
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

@@ -9752,6 +9752,50 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_caesar(self):
+        # A Caesar-shifted identifier matches no plain pattern
+        # (digits do not shift, so SSN/phone/IP already match;
+        # the letter-bearing shapes do not), so the scan also
+        # checks all 25 shifts: URL, www, MAC in colon/hyphen/
+        # Cisco form, word-form and bracket email, reversed
+        # Caesar, and base64/hex-of-Caesar combinations.
+        for value, category in (
+                ("see kwwsv://hadpsoh.frp/sruwdo listed", "url"),
+                ("see iuuq://fybnqmf.dpn listed", "url"),
+                ("see vvv.dwzlokd.bnl listed", "url"),
+                ("mac 00:1d:2e:3f:4g:5h seen", "device_identifier"),
+                ("mac 00-1h-2i-3j-4k-5l seen", "device_identifier"),
+                ("mac 001z.2a3b.4c5d seen", "device_identifier"),
+                ("contact qhul kva kvl ha lehtwsl kva jvt please",
+                 "email"),
+                ("contact kbof [bu] fybnqmf [epu] dpn please",
+                 "email"),
+                ("see prf.hospdah//:vswwk listed", "url"),
+                ("token a3d3c3Y6Ly9oYWRwc29oLmZycA== noted", "url"),
+                ("token 7168756c206b7661206b766c206861206c65687477"
+                 "736c206b7661206a7674 noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_caesar_lookalikes_pass(self):
+        # Shifting must not manufacture hits from ordinary prose,
+        # dates, amounts, codes, or ratios/times: a shifted text
+        # still has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in two "
+                      "weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "seen at Boston. Come back in June",
+                      "the quick brown fox jumps over the lazy dog",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "zip 02125-1234 Boston",
+                      "aaa. bbb. ccc.",
+                      "word://something else entirely"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

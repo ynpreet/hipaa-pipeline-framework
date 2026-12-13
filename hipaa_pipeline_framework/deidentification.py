@@ -33,15 +33,16 @@ double-encoded forms, as do percent-encoded identifiers
 double-encoded and mixed entity/percent forms,
 Unicode-folded forms (fullwidth "ｊａｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ",
 circled digits, zero-width-split "jane\\u200b@example.com"),
-reversed forms ("moc.elpmaxe@enaj", "9876-54-321"), ROT13 forms
-("uggcf://rknzcyr.pbz"), base64-encoded forms
+reversed forms ("moc.elpmaxe@enaj", "9876-54-321"),
+Caesar-shifted forms at any shift ("kwwsv://hadpsoh.frp",
+"00:1d:2e:3f:4g:5h" for a MAC, incl. ROT13), base64-encoded forms
 ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded, and
 double-encoded), and hex-encoded forms
 ("6a616e65406578616d706c652e636f6d", incl. spaced/colon/hyphen
 byte pairs, "\\x" escapes, and double-encoded). Pattern scanning
 is still a safety net, not proof of absence: other split or
-encoded identifiers (e.g. Caesar-shifted by other
-amounts) will not match, so the
+encoded identifiers (e.g. a Caesar shift applied to a base64 or
+hex token after encoding) will not match, so the
 caller still has to
 check the dataset as a whole.
 
@@ -180,14 +181,17 @@ _IDENTIFIER_VALUE_PATTERNS = (
         r"(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")),
     # MAC (EUI-48) device identifier: six hex pairs, one consistent
     # separator. The lookarounds keep a match from being carved out
-    # of a longer hex/separator run (5- or 7-pair forms, EUI-64),
-    # while still allowing sentence punctuation after it.
+    # of a longer alphanumeric/separator run (5- or 7-pair forms,
+    # EUI-64) — alphanumeric, not just hex, so a Caesar shift that
+    # moves the seventh pair out of hex range cannot carve a
+    # six-pair match out of a seven-pair lookalike — while still
+    # allowing sentence punctuation after it.
     ("device_identifier", re.compile(
-        r"(?<![0-9A-Fa-f])(?<![0-9A-Fa-f][:-])(?<![0-9A-Fa-f]\.)"
+        r"(?<![0-9A-Za-z])(?<![0-9A-Za-z][:-])(?<![0-9A-Za-z]\.)"
         r"(?:(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"
         r"|(?:[0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}"
         r"|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4})"
-        r"(?![0-9A-Fa-f])(?![:-][0-9A-Fa-f])(?!\.[0-9A-Fa-f])")),
+        r"(?![0-9A-Za-z])(?![:-][0-9A-Za-z])(?!\.[0-9A-Za-z])")),
 )
 
 IDENTIFIER_VALUE_CATEGORIES = tuple(
@@ -282,6 +286,40 @@ def _unicode_fold(value: str) -> str:
 
 def _rot13(value: str) -> str:
     return codecs.encode(value, "rot_13")
+
+
+# Caesar translation tables for every non-zero shift. Letters
+# shift within their own case; digits and punctuation do not
+# move, so a shifted SSN/phone/IP already matches unshifted and
+# the shifts matter for the letter-bearing shapes (URL, MAC,
+# word-form/bracket email).
+_CAESAR_TABLES = tuple(
+    str.maketrans(
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "".join(chr((ord(ch) - base + shift) % 26 + base)
+                for base, alphabet in ((97, "abcdefghijklmnopqrstuvwxyz"),
+                                       (65, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+                for ch in alphabet))
+    for shift in range(1, 26))
+
+
+def _caesar_shifts(value: str) -> list:
+    """All 25 Caesar shifts of a value (shift 13 is ROT13).
+
+    A shifted identifier ("kwwsv://hadpsoh.frp",
+    "00:1d:2e:3f:4g:5h" for a MAC, "mdqh grw grh dw hadpsoh grw
+    frp" for a word-form email) matches no plain pattern, but
+    exactly one shift restores it, so the scan checks them all.
+    Ordinary prose does not manufacture hits: shifting can only
+    produce a word-form email if the prose already contains
+    words whose letter differences match "at"/"dot"/a common
+    TLD at one consistent shift, and a shifted text still has
+    to match an identifier pattern to count. Scan-only: shifted
+    text is never reported.
+    """
+    if not any(ch.isalpha() for ch in value):
+        return []
+    return [value.translate(table) for table in _CAESAR_TABLES]
 
 
 # Base64 candidate tokens inside a value: standard or URL-safe
@@ -408,38 +446,46 @@ def _decoded_variants(value: str) -> list:
     "9876-54-321") — including a reversed encoded or fullwidth
     one — scans as the identifier it reverses to; a value whose
     reversal is identifier-shaped quarantines for review, the
-    same fail-closed rule as every other form. ROT13 and base64
-    forms seed the chain too: a ROT13 identifier
-    ("uggcf://rknzcyr.pbz", "00:1n:2o:3p:4q:5r" for a MAC — a
-    ROT13 email already matches as email-shaped, since "@" and
-    "." do not shift) and a base64-encoded one
-    ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded,
-    double-encoded, and reversed-token forms) scan as the
-    identifier they decode to, as do ROT13/reversed combinations
-    of a base64-decoded text. Hex-encoded forms seed the chain
-    the same way ("6a616e65406578616d706c652e636f6d", byte pairs
-    spaced/colon/hyphen-joined, "\\x" escapes, double-encoded,
-    and reversed-token forms), and one cross level unfolds
-    hex-of-base64 and base64-of-hex identifiers. The raw value is
-    always first, so plain identifiers match exactly as before.
-    Only the transformed text is scanned — never reported.
+    same fail-closed rule as every other form. Caesar-shifted
+    and base64 forms seed the chain too: a Caesar identifier at
+    any shift ("kwwsv://hadpsoh.frp", "00:1d:2e:3f:4g:5h" for a
+    MAC, ROT13 included — a shifted "@" email already matches as
+    email-shaped, since "@" and "." do not shift) and a
+    base64-encoded one ("amFuZUBleGFtcGxlLmNvbQ==", incl.
+    URL-safe, unpadded, double-encoded, and reversed-token
+    forms) scan as the identifier they decode to, as do
+    Caesar/reversed combinations of a base64-decoded text, so
+    base64-of-Caesar unfolds too. Hex-encoded forms seed the
+    chain the same way ("6a616e65406578616d706c652e636f6d", byte
+    pairs spaced/colon/hyphen-joined, "\\x" escapes,
+    double-encoded, and reversed-token forms), and one cross
+    level unfolds hex-of-base64 and base64-of-hex identifiers.
+    A Caesar shift applied to a base64/hex token after encoding
+    still does not decode. The raw value is always first, so
+    plain identifiers match exactly as before. Only the
+    transformed text is scanned — never reported.
     """
-    seeds = [value, value[::-1],
-             _rot13(value), _rot13(value[::-1])]
+    seeds = [value, value[::-1]]
+    seeds.extend(_caesar_shifts(value))
+    seeds.extend(_caesar_shifts(value[::-1]))
+
+    def add_decoded(text):
+        seeds.append(text)
+        seeds.append(text[::-1])
+        seeds.extend(_caesar_shifts(text))
+        seeds.extend(_caesar_shifts(text[::-1]))
+
     for source in (value, _rot13(value)):
         for text in _base64_decoded_texts(source):
-            seeds.extend((text, _rot13(text),
-                          text[::-1], _rot13(text[::-1])))
+            add_decoded(text)
             for nested in _hex_decoded_texts(text):
-                seeds.extend((nested, _rot13(nested),
-                              nested[::-1], _rot13(nested[::-1])))
+                add_decoded(nested)
         for text in _hex_decoded_texts(source):
-            seeds.extend((text, _rot13(text),
-                          text[::-1], _rot13(text[::-1])))
+            add_decoded(text)
             for nested in _base64_decoded_texts(text):
-                seeds.extend((nested, _rot13(nested),
-                              nested[::-1], _rot13(nested[::-1])))
+                add_decoded(nested)
     variants = []
+    seen = set()
     for seed in seeds:
         current = seed
         chain = [seed]
@@ -450,7 +496,8 @@ def _decoded_variants(value: str) -> list:
             chain.append(decoded)
             current = decoded
         for variant in chain:
-            if variant not in variants:
+            if variant not in seen:
+                seen.add(variant)
                 variants.append(variant)
     return variants
 
@@ -468,13 +515,15 @@ def find_identifier_values(record: dict) -> dict:
     nobody listed. Common email obfuscations (spaced, bracketed,
     word-form), HTML-entity-encoded, percent-encoded (incl.
     double-encoded and mixed), Unicode-folded (fullwidth,
-    circled-digit, zero-width-split), reversed, ROT13,
+    circled-digit, zero-width-split), reversed,
+    Caesar-shifted at any shift (incl. ROT13),
     base64-encoded (incl. URL-safe, unpadded, and double-encoded),
     and hex-encoded (incl. byte-pair, "\\x"-escape, and
     double-encoded) forms match;
     it is still a safety
     net, not a proof — other split or encoded identifiers (e.g.
-    Caesar-shifted by other amounts) will not match.
+    a Caesar shift applied to a base64/hex token after encoding)
+    will not match.
     """
     hits = {}
     for field, value in record.items():
