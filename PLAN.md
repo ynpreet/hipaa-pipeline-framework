@@ -7586,6 +7586,47 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   not match); single-digit trailing-year semantics still
   an open call.
 
+  PUSHED Dec 13, 2026 9:05 PM run: the suite-477 push landed
+  as commit 3371149bed9ac06e29e4ddc07e43f32dd6d52812
+  ("Value scan: Dvorak-layout identifiers incl. layout after
+  hex encoding (suite 477)"); remote files at that commit
+  verified against local Dec 14 (only the Dec 14 Colemak
+  edits differ; PLAN.md identical). This push note rides on
+  the next run's push.
+
+  Dec 14, 2026 3:05 AM run: closed the Colemak-layout
+  identifier value-scan gap (the Dec 13 9:05 PM next gap).
+  Probe first confirmed Colemak transforms in both
+  directions of URL ("hgg;r://fxam;if.cym",
+  "hffrd://kxamruk.c;m"), word-form/bracket email, "@"
+  email ("nakf@fxam;if.cym" -- the ";" on the "p" key
+  breaks the domain), and MAC all passed
+  find_identifier_values undetected. The scan now seeds its
+  decode chain with both layout mappings (QWERTY->Colemak
+  and Colemak->QWERTY, same physical key positions) of the
+  value and its reversal, plus layout/reversed-layout
+  combinations of base64/hex-decoded texts, so
+  base64-of-layout and hex-of-layout unfold too, and the
+  base64/hex decode also runs on both mappings of the
+  value, so a layout transform applied to a hex token after
+  encoding unfolds (the hex alphabet maps reversibly). A
+  layout transform after base64 encoding is NOT claimed: it
+  is lossy at case boundaries ("P" stays put while "p"
+  moves to ";"), so no single decode restores the token --
+  probe-confirmed before narrowing the claim. Mapped text
+  is scanned only, never reported, and still has to match
+  an identifier pattern to count. Ordinary prose, dates,
+  amounts, codes, ratios/times, and transformed encodings
+  of harmless text still pass. 2 new tests (suite now 479,
+  all passing in 646.1s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), governed/quarantine/summary
+  outputs byte-identical. README updated (deidentification
+  line, test count 477 -> 479). Next gap: value scan is
+  still pattern-only (other keyboard layouts, e.g. Workman
+  transforms, do not match); single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

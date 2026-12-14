@@ -55,10 +55,16 @@ either direction ("dyylo:zz.qamln.vjrm",
 transform applied to a hex token after encoding (a layout
 transform after base64 encoding is lossy -- an uppercase
 letter whose layout target is punctuation, e.g. "Z", stays
-put while "z" moves to ";" -- so that form is not claimed).
+put while "z" moves to ";" -- so that form is not claimed),
+and Colemak-layout forms in either direction
+("hgg;r://fxam;if.cym", "nakf syg syf ag fxam;if syg cym"),
+including a Colemak transform applied to a hex token after
+encoding (a Colemak transform after base64 encoding is
+lossy -- "P" stays put while "p" moves to ";" -- so that
+form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Colemak) will not match, so
+another keyboard layout, such as Workman) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -455,6 +461,38 @@ def _dvorak_variants(value: str) -> list:
     return [value.translate(table) for table in _DVORAK_TABLES]
 
 
+# Colemak rows at the same physical key positions as QWERTY,
+# for the same layout transform. Digits, "-", "=", and "'"
+# stay, but ";" moves onto the "p" key, so a transformed
+# URL ("hgg;r://fxam;if.cym"), "@" email
+# ("nakf@fxam;if.cym" -- the ";" breaks the domain),
+# word-form email ("nakf syg syf ag fxam;if syg cym"), and
+# MAC ("00:1a:2b:3c:4s:5f") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase text
+# -- including on hex tokens. Uppercase letters whose
+# target is punctuation stay put ("P" while "p" moves to
+# ";"), so a Colemak transform after base64 encoding is
+# lossy and is not claimed.
+_COLEMAK_ROWS = ("`1234567890-=", "qwfpgjluy;[]\\",
+                 "arstdhneio'", "zxcvbkm,./")
+
+_COLEMAK_TABLES = (_layout_table(_QWERTY_ROWS, _COLEMAK_ROWS),
+                   _layout_table(_COLEMAK_ROWS, _QWERTY_ROWS))
+
+
+def _colemak_variants(value: str) -> list:
+    """The value mapped QWERTY->Colemak and Colemak->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _COLEMAK_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -623,6 +661,16 @@ def _decoded_variants(value: str) -> list:
     word-form email) unfolds too — the hex alphabet maps
     reversibly, unlike base64, where an uppercase letter
     whose layout target is punctuation stays put.
+    Colemak-layout forms seed the chain the same way
+    ("hgg;r://fxam;if.cym", reversed-layout and layout-of-
+    decoded-text combinations included), and the base64/hex
+    decode also runs on both Colemak mappings of the value,
+    so a Colemak transform applied to a hex token after
+    encoding ("6a616f6520646t7420646t65206174206578616s"
+    "706c6520646t7420636t6s", QWERTY->Colemak of the hex
+    word-form email) unfolds too — the hex alphabet maps
+    reversibly, unlike base64, where "P" stays put while
+    "p" moves to ";".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -635,6 +683,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_keyboard_shifts(value[::-1]))
     seeds.extend(_dvorak_variants(value))
     seeds.extend(_dvorak_variants(value[::-1]))
+    seeds.extend(_colemak_variants(value))
+    seeds.extend(_colemak_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -647,11 +697,14 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_keyboard_shifts(text[::-1]))
         seeds.extend(_dvorak_variants(text))
         seeds.extend(_dvorak_variants(text[::-1]))
+        seeds.extend(_colemak_variants(text))
+        seeds.extend(_colemak_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
                    *_keyboard_shifts(value),
-                   *_dvorak_variants(value)):
+                   *_dvorak_variants(value),
+                   *_colemak_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -702,10 +755,12 @@ def find_identifier_values(record: dict) -> dict:
     keyboard-shifted forms one key left or right, including a
     shift applied to a hex token after encoding, and
     Dvorak-layout forms in either direction, including a
-    layout transform applied to a hex token after encoding;
-    it is still a safety net, not a proof — other
+    layout transform applied to a hex token after encoding,
+    and Colemak-layout forms in either direction, including
+    a Colemak transform applied to a hex token after
+    encoding; it is still a safety net, not a proof — other
     split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Colemak) will not match.
+    another keyboard layout, such as Workman) will not match.
     """
     hits = {}
     for field, value in record.items():

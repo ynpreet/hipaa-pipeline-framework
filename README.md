@@ -46,6 +46,9 @@ in this repo. Demos use synthetic data only.
   Dvorak-layout forms in either direction
   ("dyylo:zz.qamln.vjrm", "hab. ery er. ay .qamln. ery jrm"),
   incl. a layout transform applied to a hex token after
+  encoding, and Colemak-layout forms in either direction
+  ("hgg;r://fxam;if.cym", "nakf syg syf ag fxam;if syg cym"),
+  incl. a Colemak transform applied to a hex token after
   encoding, phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -180,7 +183,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-477 stdlib-only tests (Dec 13, 2026, all passing): hash determinism and
+479 stdlib-only tests (Dec 14, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

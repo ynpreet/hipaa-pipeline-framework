@@ -10013,6 +10013,70 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_colemak_layout(self):
+        # A Colemak-layout identifier (typed on one layout while
+        # the system was set to the other, either direction;
+        # ";" moves onto the "p" key, unlike Caesar/Atbash)
+        # matches no plain pattern, so the scan also checks
+        # both layout mappings: URL, word-form, bracket, and
+        # "@" email (the ";" breaks the domain), MAC, reversed
+        # layout, a layout transform applied to a hex token
+        # AFTER encoding (the hex alphabet maps reversibly; a
+        # Colemak transform after base64 encoding is lossy --
+        # "P" stays put while "p" moves to ";" -- and is not
+        # claimed), and base64/hex-of-layout combinations.
+        for value, category in (
+                ("see hgg;r://fxam;if.cym listed", "url"),
+                ("see hffrd://kxamruk.c;m listed", "url"),
+                ("contact nakf syg syf ag fxam;if syg cym please",
+                 "email"),
+                ("contact yajk g;f g;k af kxamruk g;f c;m please",
+                 "email"),
+                ("contact nakf [ag] fxam;if [syg] cym please",
+                 "email"),
+                ("contact yajk [af] kxamruk [g;f] c;m please",
+                 "email"),
+                ("contact nakf@fxam;if.cym please", "email"),
+                ("see myc.fi;maxf//:r;ggh listed", "url"),
+                ("device 00:1a:2b:3c:4s:5f seen",
+                 "device_identifier"),
+                ("device 00:1a:2b:3c:4g:5k seen",
+                 "device_identifier"),
+                ("contact 6a616f6520646t7420646t652061742065"
+                 "78616s706c6520646t7420636t6s please", "email"),
+                ("contact 6a616k6520646e7420646e652061742065"
+                 "78616g706c6520646e7420636e6g please", "email"),
+                ("token bmFrZiBzeWcgc3lmIGFnIGZ4YW07aWYgc3ln"
+                 "IGN5bQ== noted", "email"),
+                ("token 6e616b662073796720737966206167206678"
+                 "616d3b6966207379672063796d noted", "email"),
+                ("token eWFqayBnO2YgZztrIGFmIGt4YW1ydWsgZztm"
+                 "IGM7bQ== noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_colemak_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes, ratios/times,
+        # or transformed encodings of harmless text: a mapped
+        # or decoded text still has to match an identifier
+        # pattern to count.
+        for value in ("patient seen at clinic, follow up in two "
+                      "weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "seen at Boston. Come back in June",
+                      "the quick brown fox jumps over the lazy dog",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "cDT0aWVlsCBzZWVlUDT0UDKraW5;Jw==",
+                      "70617469656f74207365656f20617420636c696f6963",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
