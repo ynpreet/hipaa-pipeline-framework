@@ -10077,6 +10077,70 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_workman_layout(self):
+        # A Workman-layout identifier (typed on one layout while
+        # the system was set to the other, either direction;
+        # ";" moves onto the "p" key, unlike Caesar/Atbash)
+        # matches no plain pattern, so the scan also checks
+        # both layout mappings: URL, word-form, bracket, and
+        # "@" email (the ";" breaks the domain), MAC, reversed
+        # layout, a layout transform applied to a hex token
+        # AFTER encoding (the hex alphabet maps reversibly; a
+        # Workman transform after base64 encoding is lossy --
+        # "P" stays put while "p" moves to ";" -- and is not
+        # claimed), and base64/hex-of-layout combinations.
+        for value, category in (
+                ("see ybb;s://rxal;or.mpl listed", "url"),
+                ("see dffos://kxacomk.vlc listed", "url"),
+                ("contact nakr hpb hpr ab rxal;or hpb mpl please",
+                 "email"),
+                ("contact yajk wlf wlk af kxacomk wlf vlc please",
+                 "email"),
+                ("contact nakr [ab] rxal;or [hpb] mpl please",
+                 "email"),
+                ("contact yajk [af] kxacomk [wlf] vlc please",
+                 "email"),
+                ("contact nakr@rxal;or.mpl please", "email"),
+                ("see lpm.ro;laxr//:s;bby listed", "url"),
+                ("device 00:1a:2v:3m:4h:5r seen",
+                 "device_identifier"),
+                ("device 00:1a:2t:3v:4w:5k seen",
+                 "device_identifier"),
+                ("contact 6a616r6520646t7420646t652061742065"
+                 "78616h706m6520646t7420636t6h please", "email"),
+                ("contact 6a616k6520646u7420646u652061742065"
+                 "78616w706v6520646u7420636u6w please", "email"),
+                ("token bmFrciBocGIgaHByIGFiIHJ4YWw7b3IgaHBi"
+                 "IG1wbA== noted", "email"),
+                ("token 6e616b722068706220687072206162207278"
+                 "616c3b6f7220687062206d706c noted", "email"),
+                ("token eWFqayB3bGYgd2xrIGFmIGt4YWNvbWsgd2xm"
+                 "IHZsYw== noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_workman_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes, ratios/times,
+        # or transformed encodings of harmless text: a mapped
+        # or decoded text still has to match an identifier
+        # pattern to count.
+        for value in ("patient seen at clinic, follow up in two "
+                      "weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "seen at Boston. Come back in June",
+                      "the quick brown fox jumps over the lazy dog",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "O2FidXJrYiBzcnJrIGFiIG1vdWt1bQ==",
+                      "3b616275726b62207372726b206162206d6f756b756d",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

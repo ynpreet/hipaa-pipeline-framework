@@ -7627,6 +7627,45 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   transforms, do not match); single-digit trailing-year
   semantics still an open call.
 
+  PUSHED Dec 14, 2026 3:05 AM run: the suite-479 push landed
+  as commit e218bdf1af6e7f9dd401609f5be1b4dcbbdafc1c
+  (push client timed out but commit landed; all 4 files
+  verified byte-identical at that commit). This push note
+  rides on the next run's push.
+
+  Dec 14, 2026 9:05 AM run: closed the Workman-layout
+  identifier value-scan gap (the Dec 14 3:05 AM next gap).
+  Probe first confirmed Workman transforms in both
+  directions of URL ("ybb;s://rxal;or.mpl",
+  "dffos://kxacomk.vlc"), word-form/bracket email, "@"
+  email ("nakr@rxal;or.mpl" -- the ";" on the "p" key
+  breaks the domain), and MAC all passed
+  find_identifier_values undetected. The scan now seeds its
+  decode chain with both layout mappings (QWERTY->Workman
+  and Workman->QWERTY, same physical key positions) of the
+  value and its reversal, plus layout/reversed-layout
+  combinations of base64/hex-decoded texts, so
+  base64-of-layout and hex-of-layout unfold too, and the
+  base64/hex decode also runs on both mappings of the
+  value, so a layout transform applied to a hex token after
+  encoding unfolds (the hex alphabet maps reversibly). A
+  layout transform after base64 encoding is NOT claimed: it
+  is lossy at case boundaries ("P" stays put while "p"
+  moves to ";"), so no single decode restores the token --
+  probe-confirmed before narrowing the claim. Mapped text
+  is scanned only, never reported, and still has to match
+  an identifier pattern to count. Ordinary prose, dates,
+  amounts, codes, ratios/times, and transformed encodings
+  of harmless text still pass. 2 new tests (suite now 481,
+  all passing in 652.9s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), governed/quarantine/summary
+  outputs byte-identical. README updated (deidentification
+  line, test count 479 -> 481). Next gap: value scan is
+  still pattern-only (other keyboard layouts, e.g. QWERTZ
+  transforms, do not match); single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
