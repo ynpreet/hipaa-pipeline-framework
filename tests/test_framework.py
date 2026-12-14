@@ -9952,6 +9952,67 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_dvorak_layout(self):
+        # A Dvorak-layout identifier (typed on one layout while
+        # the system was set to the other, either direction;
+        # row punctuation moves too, unlike Caesar/Atbash)
+        # matches no plain pattern, so the scan also checks
+        # both layout mappings: URL, word-form and bracket
+        # email, MAC, SSN, reversed layout, a layout transform
+        # applied to a hex token AFTER encoding (the hex
+        # alphabet maps reversibly; a layout transform after
+        # base64 encoding is lossy -- "Z" stays put while "z"
+        # moves to ";" -- and is not claimed), and
+        # base64/hex-of-layout combinations.
+        for value, category in (
+                ("see dyylo:zz.qamln.vjrm listed", "url"),
+                ("see jkkr;:[[dbamrpdeism listed", "url"),
+                ("contact hab. ery er. ay .qamln. ery jrm please",
+                 "email"),
+                ("contact cald hsk hsd ak dbamrpd hsk ism please",
+                 "email"),
+                ("contact hab. /ay= .qamln. /ery= jrm please",
+                 "email"),
+                ("contact cald -ak= dbamrpd -hsk= ism please",
+                 "email"),
+                ("see mrjv.nlmaq.zz:olyyd listed", "url"),
+                ("device 00:1a:2x:3j:4e:5. seen",
+                 "device_identifier"),
+                ("ssn 123[45[6789 noted", "ssn"),
+                ("ssn 123'45'6789 noted", "ssn"),
+                ("contact 6a616.6520646u7420646u652061742065"
+                 "78616e706j6520646u7420636u6e please", "email"),
+                ("contact 6a616d6520646y7420646y652061742065"
+                 "78616h706i6520646y7420636y6h please", "email"),
+                ("token aGFiLiBlcnkgZXIuIGF5IC5xYW1sbi4gZXJ5"
+                 "IGpybQ== noted", "email"),
+                ("token 6861622e206572792065722e206179202e"
+                 "71616d6c6e2e20657279206a726d noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_dvorak_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes, ratios/times,
+        # or transformed encodings of harmless text: a mapped
+        # or decoded text still has to match an identifier
+        # pattern to count.
+        for value in ("patient seen at clinic, follow up in two "
+                      "weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "seen at Boston. Come back in June",
+                      "the quick brown fox jumps over the lazy dog",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "jIU0aWKgeJX;ZWKgCIU0CIBoaW5lF,]]",
+                      "70617469656.74207365656.20617420636j696.6963",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

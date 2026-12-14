@@ -49,10 +49,16 @@ QWERTY keyboard-shifted forms one key left or right
 including a keyboard shift applied to a hex token after
 encoding (a shift after base64 encoding is lossy at
 punctuation boundaries -- "l" and "L" both shift to ";" --
-so that form is not claimed).
+so that form is not claimed), and Dvorak-layout forms in
+either direction ("dyylo:zz.qamln.vjrm",
+"hab. ery er. ay .qamln. ery jrm"), including a Dvorak
+transform applied to a hex token after encoding (a layout
+transform after base64 encoding is lossy -- an uppercase
+letter whose layout target is punctuation, e.g. "Z", stays
+put while "z" moves to ";" -- so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Dvorak) will not match, so
+another keyboard layout, such as Colemak) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -404,6 +410,51 @@ def _keyboard_shifts(value: str) -> list:
     return [value.translate(table) for table in _KEYBOARD_TABLES]
 
 
+# QWERTY and Dvorak rows at the same physical key positions,
+# for the layout transform (text typed on one layout while the
+# system was set to the other, or deliberately transformed to
+# dodge a scanner). Unlike Caesar/Atbash, digits stay but row
+# punctuation moves, so a transformed SSN ("123[45[6789"),
+# URL ("dyylo:zz.qamln.vjrm"), MAC ("00:1a:2x:3j:4e:5."),
+# and word-form email ("hab. ery er. ay .qamln. ery jrm")
+# all match no plain pattern. The two layouts permute the
+# same character set, so each direction is the other's exact
+# inverse on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay put
+# ("Z" while "z" moves to ";"), so a layout transform after
+# base64 encoding is lossy and is not claimed.
+_QWERTY_ROWS = ("`1234567890-=", "qwertyuiop[]\\",
+                "asdfghjkl;'", "zxcvbnm,./")
+_DVORAK_ROWS = ("`1234567890[]", "',.pyfgcrl/=\\",
+                "aoeuidhtns-", ";qjkxbmwvz")
+
+
+def _layout_table(source_rows, target_rows) -> dict:
+    table = {}
+    for source_row, target_row in zip(source_rows, target_rows):
+        for source, target in zip(source_row, target_row):
+            table[ord(source)] = target
+            if source.isalpha() and target.isalpha():
+                table[ord(source.upper())] = target.upper()
+    return table
+
+
+_DVORAK_TABLES = (_layout_table(_QWERTY_ROWS, _DVORAK_ROWS),
+                  _layout_table(_DVORAK_ROWS, _QWERTY_ROWS))
+
+
+def _dvorak_variants(value: str) -> list:
+    """The value mapped QWERTY->Dvorak and Dvorak->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _DVORAK_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -562,6 +613,16 @@ def _decoded_variants(value: str) -> list:
     hex email) unfolds too — the hex alphabet shifts
     reversibly, unlike base64, where a shift is lossy at
     punctuation boundaries ("l" and "L" both shift to ";").
+    Dvorak-layout forms seed the chain the same way
+    ("dyylo:zz.qamln.vjrm", reversed-layout and layout-of-
+    decoded-text combinations included), and the base64/hex
+    decode also runs on both layout mappings of the value,
+    so a layout transform applied to a hex token after
+    encoding ("6a616.6520646u7420646u65206174206578616e"
+    "706j6520646u7420636u6e", QWERTY->Dvorak of the hex
+    word-form email) unfolds too — the hex alphabet maps
+    reversibly, unlike base64, where an uppercase letter
+    whose layout target is punctuation stays put.
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -572,6 +633,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_caesar_shifts(value[::-1]))
     seeds.extend(_keyboard_shifts(value))
     seeds.extend(_keyboard_shifts(value[::-1]))
+    seeds.extend(_dvorak_variants(value))
+    seeds.extend(_dvorak_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -582,10 +645,13 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_caesar_shifts(text[::-1]))
         seeds.extend(_keyboard_shifts(text))
         seeds.extend(_keyboard_shifts(text[::-1]))
+        seeds.extend(_dvorak_variants(text))
+        seeds.extend(_dvorak_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
-                   *_keyboard_shifts(value)):
+                   *_keyboard_shifts(value),
+                   *_dvorak_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -634,10 +700,12 @@ def find_identifier_values(record: dict) -> dict:
     Atbash-mirrored forms, including a mirror applied to a
     base64/hex token after encoding, and QWERTY
     keyboard-shifted forms one key left or right, including a
-    shift applied to a hex token after encoding; it is
-    still a safety net, not a proof — other split or encoded
-    identifiers (e.g. a transform on another keyboard layout,
-    such as Dvorak) will not match.
+    shift applied to a hex token after encoding, and
+    Dvorak-layout forms in either direction, including a
+    layout transform applied to a hex token after encoding;
+    it is still a safety net, not a proof — other
+    split or encoded identifiers (e.g. a transform on
+    another keyboard layout, such as Colemak) will not match.
     """
     hits = {}
     for field, value in record.items():

@@ -42,7 +42,11 @@ in this repo. Demos use synthetic data only.
   to a base64/hex token after encoding, and QWERTY
   keyboard-shifted forms one key left or right
   ("jyy[d://rcs,[;r/vp,", "ksmr fpy fpr sy rcs,[;r fpy vp,"),
-  incl. a shift applied to a hex token after encoding, phone, URL,
+  incl. a shift applied to a hex token after encoding, and
+  Dvorak-layout forms in either direction
+  ("dyylo:zz.qamln.vjrm", "hab. ery er. ay .qamln. ery jrm"),
+  incl. a layout transform applied to a hex token after
+  encoding, phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -176,7 +180,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-475 stdlib-only tests (Dec 13, 2026, all passing): hash determinism and
+477 stdlib-only tests (Dec 13, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

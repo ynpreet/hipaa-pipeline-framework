@@ -7552,6 +7552,40 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   e.g. Dvorak transforms, do not match); single-digit
   trailing-year semantics still an open call.
 
+  Dec 13, 2026 9:05 PM run: closed the Dvorak-layout
+  identifier value-scan gap (the Dec 13 3:05 PM next gap).
+  Probe first confirmed Dvorak transforms in both
+  directions of URL ("dyylo:zz.qamln.vjrm",
+  "jkkr;:[[dbamrpdeism"), word-form/bracket email, MAC,
+  and SSN all passed find_identifier_values undetected.
+  The scan now seeds its decode chain with both layout
+  mappings (QWERTY->Dvorak and Dvorak->QWERTY, same
+  physical key positions) of the value and its reversal,
+  plus layout/reversed-layout combinations of
+  base64/hex-decoded texts, so base64-of-layout and
+  hex-of-layout unfold too, and the base64/hex decode
+  also runs on both mappings of the value, so a layout
+  transform applied to a hex token after encoding
+  unfolds (the hex alphabet maps reversibly). A layout
+  transform after base64 encoding is NOT claimed: it is
+  lossy at case boundaries (an uppercase letter whose
+  layout target is punctuation, e.g. "Z", stays put while
+  "z" moves to ";"), so no single decode restores the
+  token -- probe-confirmed before narrowing the claim.
+  Mapped text is scanned only, never reported, and still
+  has to match an identifier pattern to count. Ordinary
+  prose, dates, amounts, codes, ratios/times, and
+  transformed encodings of harmless text still pass.
+  2 new tests (suite now 477, all passing in 661.7s).
+  Demo re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 /
+  10), governed/quarantine/summary outputs byte-identical.
+  README updated (deidentification line, test count
+  475 -> 477). Next gap: value scan is still pattern-only
+  (other keyboard layouts, e.g. Colemak transforms, do
+  not match); single-digit trailing-year semantics still
+  an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
