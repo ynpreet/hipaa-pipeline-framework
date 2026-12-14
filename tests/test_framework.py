@@ -10141,6 +10141,66 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_qwertz_layout(self):
+        # A QWERTZ-layout identifier (typed on one layout while
+        # the system was set to the other, either direction;
+        # "y"/"z" swap and "-" lands as "ß" or "/", unlike
+        # Caesar/Atbash) matches no plain pattern, so the scan
+        # also checks both layout mappings: SSN, phone,
+        # hyphenated email, URL, hyphen MAC, reversed layout,
+        # and base64/hex-of-layout combinations. A QWERTZ
+        # transform after base64 encoding is lossy at "+" and
+        # is not claimed; the hex alphabet is unchanged, so a
+        # transform after hex encoding is already plain hex.
+        for value, category in (
+                ("ssn 123ß45ß6789 noted", "ssn"),
+                ("ssn 123/45/6789 noted", "ssn"),
+                ("call 617ß555ß0142 please", "phone"),
+                ("call 617/555/0142 please", "phone"),
+                ("contact janeßdoe@example.com please", "email"),
+                ("see https:--mzßclinic.example.org-visit listed",
+                 "url"),
+                ("device 00ß1aß2bß3cß4dß5e seen",
+                 "device_identifier"),
+                ("device 00/1a/2b/3c/4d/5e seen",
+                 "device_identifier"),
+                ("ssn 9876ß54ß321 noted", "ssn"),
+                ("token MTIzw580NcOfNjc4OQ== noted", "ssn"),
+                ("token MTIzLzQ1LzY3ODk= noted", "ssn"),
+                ("token 313233c39f3435c39f36373839 noted", "ssn"),
+                ("token 3132332f34352f36373839 noted", "ssn"),
+                ("token amFuZcOfZG9lQGV4YW1wbGUuY29t noted",
+                 "email"),
+                ("token 6a616e65c39f646f65406578616d706c652e"
+                 "636f6d noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_qwertz_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose (incl. German text with umlauts/ß),
+        # dates, amounts, codes, ratios/times, or transformed
+        # encodings of harmless text: a mapped or decoded text
+        # still has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in two "
+                      "weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "Grüße aus München, Größe 3.5, Straße 12",
+                      "the quick brown fox jumps over the lazy dog",
+                      "happy birthday to you",
+                      "happz birthdaz to zou",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "service 2026/03/15 amount 1234.56",
+                      "aGFwcHogYmlydGhkYXogdG8gem91",
+                      "686170707a20626972746864617a20746f207a6f75",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}), {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

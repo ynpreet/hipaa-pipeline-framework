@@ -66,10 +66,17 @@ direction ("ybb;s://rxal;or.mpl",
 "nakr hpb hpr ab rxal;or hpb mpl"), including a Workman
 transform applied to a hex token after encoding (a Workman
 transform after base64 encoding is lossy the same way, so
-that form is not claimed).
+that form is not claimed), and QWERTZ-layout forms in
+either direction ("123ß45ß6789", "123/45/6789",
+"https:--mzßclinic.example.org-visit"), including
+base64/hex-encoded QWERTZ forms (a QWERTZ transform after
+base64 encoding is lossy at "+" -- it stays put while the
+inverse mapping sends "+" to "]" -- so that form is not
+claimed; the hex alphabet is unchanged by QWERTZ, so a
+transform after hex encoding is already plain hex).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as QWERTZ) will not match, so
+another keyboard layout, such as AZERTY) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -530,6 +537,45 @@ def _workman_variants(value: str) -> list:
     return [value.translate(table) for table in _WORKMAN_TABLES]
 
 
+# QWERTZ (German) rows at the same physical key positions as
+# QWERTY, for the same layout transform. Unlike the layouts
+# above, QWERTZ does not permute the same character set:
+# "y"/"z" swap, "-" moves onto the "/" key (so a hyphen
+# typed on one layout while set to the other lands as "ß"
+# or "/"), and the bracket/semicolon/quote keys carry
+# "ü"/"+"/"#"/"ö"/"ä". A transformed SSN
+# ("123ß45ß6789", "123/45/6789"), phone, hyphenated email
+# ("janeßdoe@example.com"), URL
+# ("https:--mzßclinic.example.org-visit"), and hyphen MAC
+# all match no plain pattern. The two row sets are still
+# exact inverses of each other on their own characters
+# ("-"->"ß"->"-", "/"->"-"->"/", "="->"´"->"=", and so
+# on), so each direction restores the other. The hex
+# alphabet (digits, "a"-"f") is unchanged, so a QWERTZ
+# transform after hex encoding is already plain hex and
+# needs no claim; after base64 encoding it is lossy at
+# "+" (it stays put going QWERTY->QWERTZ, while the
+# inverse mapping sends "+" to "]"), so that form is not
+# claimed. Uppercase "Ä"/"Ö"/"Ü" are not mapped.
+_QWERTZ_ROWS = ("^1234567890ß´", "qwertzuiopü+#",
+                "asdfghjklöä", "yxcvbnm,.-")
+
+_QWERTZ_TABLES = (_layout_table(_QWERTY_ROWS, _QWERTZ_ROWS),
+                  _layout_table(_QWERTZ_ROWS, _QWERTY_ROWS))
+
+
+def _qwertz_variants(value: str) -> list:
+    """The value mapped QWERTY->QWERTZ and QWERTZ->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _QWERTZ_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -717,7 +763,15 @@ def _decoded_variants(value: str) -> list:
     "706m6520646t7420636t6h", QWERTY->Workman of the hex
     word-form email) unfolds too — the hex alphabet maps
     reversibly, unlike base64, where "P" stays put while
-    "p" moves to ";".
+    "p" moves to ";". QWERTZ-layout forms seed the chain
+    the same way ("123ß45ß6789", "123/45/6789",
+    reversed-layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on both
+    QWERTZ mappings of the value, so base64/hex-of-QWERTZ
+    unfolds; a QWERTZ transform after base64 encoding is
+    lossy at "+" and is not claimed, and the hex alphabet
+    is unchanged by QWERTZ, so a transform after hex
+    encoding is already plain hex.
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -734,6 +788,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_colemak_variants(value[::-1]))
     seeds.extend(_workman_variants(value))
     seeds.extend(_workman_variants(value[::-1]))
+    seeds.extend(_qwertz_variants(value))
+    seeds.extend(_qwertz_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -750,13 +806,16 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_colemak_variants(text[::-1]))
         seeds.extend(_workman_variants(text))
         seeds.extend(_workman_variants(text[::-1]))
+        seeds.extend(_qwertz_variants(text))
+        seeds.extend(_qwertz_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
                    *_keyboard_shifts(value),
                    *_dvorak_variants(value),
                    *_colemak_variants(value),
-                   *_workman_variants(value)):
+                   *_workman_variants(value),
+                   *_qwertz_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -812,9 +871,11 @@ def find_identifier_values(record: dict) -> dict:
     a Colemak transform applied to a hex token after
     encoding, and Workman-layout forms in either direction,
     including a Workman transform applied to a hex token
-    after encoding; it is still a safety net, not a proof —
+    after encoding, and QWERTZ-layout forms in either
+    direction, including base64/hex-encoded QWERTZ forms;
+    it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as QWERTZ) will not match.
+    another keyboard layout, such as AZERTY) will not match.
     """
     hits = {}
     for field, value in record.items():

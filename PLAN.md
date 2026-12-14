@@ -7666,6 +7666,49 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   transforms, do not match); single-digit trailing-year
   semantics still an open call.
 
+  PUSHED Dec 14, 2026 9:05 AM run: the suite-481 push
+  landed as commit c80793bc254cbc89d78115064e156706bff45a28
+  (all 4 files verified byte-identical at that commit).
+  This push note rides on the next run's push.
+
+  Dec 14, 2026 3:05 PM run: closed the QWERTZ-layout
+  identifier value-scan gap (the Dec 14 9:05 AM next gap).
+  Probe first confirmed QWERTZ transforms in both
+  directions of SSN ("123ß45ß6789", "123/45/6789"), phone
+  ("617ß555ß0142", "617/555/0142"), hyphenated email
+  ("janeßdoe@example.com"), URL
+  ("https:--mzßclinic.example.org-visit"), and hyphen MAC
+  all passed find_identifier_values undetected, as did
+  base64/hex-of-QWERTZ. Unlike Dvorak/Colemak/Workman,
+  QWERTZ does not permute the same character set ("y"/"z"
+  swap, "-" lands as "ß" or "/", bracket/semicolon/quote
+  keys carry "ü"/"+"/"#"/"ö"/"ä"), but the two row sets
+  are exact inverses on their own characters, so the scan
+  now seeds its decode chain with both mappings of the
+  value and its reversal, plus layout/reversed-layout
+  combinations of base64/hex-decoded texts, so
+  base64-of-layout and hex-of-layout unfold too, and the
+  base64/hex decode also runs on both mappings of the
+  value. A layout transform after base64 encoding is NOT
+  claimed: it is lossy at "+" (it stays put going
+  QWERTY->QWERTZ while the inverse mapping sends "+" to
+  "]"). The hex alphabet is unchanged by QWERTZ, so a
+  transform after hex encoding is already plain hex and
+  needs no claim. Mapped text is scanned only, never
+  reported, and still has to match an identifier pattern
+  to count. Ordinary prose (incl. German umlaut/ß text),
+  dates, amounts, codes, ratios/times, and transformed
+  encodings of harmless text still pass. 2 new tests
+  (suite now 483, all passing in 659.9s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 /
+  10), governed/quarantine/summary outputs
+  byte-identical. README updated (deidentification line,
+  test count 481 -> 483). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. AZERTY
+  transforms, do not match); single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
