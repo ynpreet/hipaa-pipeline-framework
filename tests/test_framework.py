@@ -207,6 +207,33 @@ class TestQualityGates(unittest.TestCase):
                 good_record(claim_amount=bad_amount), set())
             self.assertEqual(reason, QuarantineReason.BAD_AMOUNT)
 
+    def test_non_finite_and_bool_amounts_quarantined(self):
+        # NaN/inf parse as floats and NaN is not <= 0, so without a
+        # finiteness check they governed; True is float 1.0.
+        # (False is falsy, so it already quarantines as missing.)
+        for bad_amount in ("nan", "NaN", "inf", "-inf",
+                           float("nan"), float("inf"), True):
+            clean, reason = validate_record(
+                good_record(claim_amount=bad_amount), set())
+            self.assertIsNone(clean, bad_amount)
+            self.assertEqual(reason, QuarantineReason.BAD_AMOUNT,
+                             bad_amount)
+
+    def test_non_string_date_quarantined_not_raised(self):
+        # A JSON feed can hand over an int date; that must quarantine
+        # the one record, not crash the run with TypeError.
+        for bad_date in (20260101, 2026.0101, ["2026-01-01"]):
+            clean, reason = validate_record(
+                good_record(service_date=bad_date), set())
+            self.assertIsNone(clean, bad_date)
+            self.assertEqual(reason, QuarantineReason.BAD_DATE,
+                             bad_date)
+        result = run_pipeline(
+            [good_record(service_date=20260101), good_record()])
+        self.assertEqual(result["governed_count"], 1)
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.BAD_DATE: 1})
+
     def test_exact_duplicate_quarantined_second_time(self):
         seen = set()
         clean, reason = validate_record(good_record(), seen)

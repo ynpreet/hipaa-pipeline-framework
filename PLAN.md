@@ -7826,6 +7826,31 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   on the GitHub App workflows permission and licence
   choice still Preet's call (both Dec 15 3:05 AM).
 
+  Dec 15, 2026 3:05 PM run: quality-gate hardening
+  instead of another identifier transform. Probe first
+  confirmed real holes in validate_record: claim_amount
+  "nan"/"inf" governed (NaN is not <= 0, so the positive-
+  amount check passed it; a governed NaN/inf poisons
+  downstream sums and JSON), True governed as 1.0, and a
+  non-string service_date (e.g. int 20260101 from a JSON
+  feed) raised TypeError out of strptime, crashing the
+  whole run instead of quarantining the one record. Fix:
+  amounts must be finite and non-bool (math.isfinite);
+  date parsing also catches TypeError -> unparseable_date.
+  2 new tests (suite now 489, all passing in 658.5s; first
+  suite attempt was cut by a runtime restart at ~6 min
+  with no result, re-run in full). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs byte-identical.
+  README updated (quality line, test count 487 -> 489).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Halmak transforms, do not
+  match); single-digit trailing-year semantics still an
+  open call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

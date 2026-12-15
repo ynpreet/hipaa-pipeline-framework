@@ -5,6 +5,7 @@ any gate is quarantined with a reason — never silently dropped.
 Dates are validated against the real calendar (2026-02-30 fails).
 """
 
+import math
 from datetime import datetime
 
 
@@ -23,11 +24,18 @@ def validate_record(record, seen):
             return None, QuarantineReason.MISSING_FIELD
     try:
         datetime.strptime(record["service_date"], "%Y-%m-%d")
-    except ValueError:
+    except (ValueError, TypeError):
+        # TypeError: a non-string date (e.g. an int epoch day from a
+        # JSON feed) quarantines like any other bad date instead of
+        # crashing the whole run.
         return None, QuarantineReason.BAD_DATE
     try:
+        if isinstance(record["claim_amount"], bool):
+            raise ValueError
         amount = float(record["claim_amount"])
-        if amount <= 0:
+        # NaN compares False to everything, so "amount <= 0" alone
+        # lets NaN (and +inf) govern and poison downstream sums/JSON.
+        if not math.isfinite(amount) or amount <= 0:
             raise ValueError
     except (ValueError, TypeError):
         return None, QuarantineReason.BAD_AMOUNT
