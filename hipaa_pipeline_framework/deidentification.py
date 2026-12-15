@@ -73,10 +73,21 @@ base64/hex-encoded QWERTZ forms (a QWERTZ transform after
 base64 encoding is lossy at "+" -- it stays put while the
 inverse mapping sends "+" to "]" -- so that form is not
 claimed; the hex alphabet is unchanged by QWERTZ, so a
-transform after hex encoding is already plain hex).
+transform after hex encoding is already plain hex), and
+AZERTY-layout forms in either direction
+("&é\")'()-è_ç", "12364567890",
+"jqne)doe@exq,ple:co,", "https:!!,w)clinic:exq,ple:org!visit"),
+including base64/hex-encoded AZERTY forms and a
+QWERTY->AZERTY transform applied to a base64/hex token
+after encoding (that direction is exactly reversible on
+both alphabets; the reverse transform after encoding is
+lossy at digits and "/", which AZERTY carries shifted,
+so that form is not claimed, and AZERTY->QWERTY digit
+forms containing "6" are ambiguous with the hyphen and
+are not claimed either).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as AZERTY) will not match, so
+another keyboard layout, such as Norman) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -202,15 +213,30 @@ def _contains_email(value: str) -> bool:
 # IPv6-shaped value. A match means "identifier-shaped",
 # not proof; no match is not proof of absence either.
 _IDENTIFIER_VALUE_PATTERNS = (
-    ("ssn", re.compile(r"\b\d{3}[-. –—]\d{2}[-. –—]\d{4}\b")),
+    # The lookarounds keep an SSN match from being carved
+    # out of a longer digit/separator run (a double-encoded
+    # hex token an AZERTY restore mapping hyphenated at
+    # every "6"), while still allowing sentence punctuation
+    # after it.
+    ("ssn", re.compile(
+        r"(?<![0-9])(?<![0-9][-.])"
+        r"\d{3}[-. –—]\d{2}[-. –—]\d{4}"
+        r"(?![0-9])(?![-.][0-9])")),
     ("email", _EMAIL_STRONG_RE),
     ("phone", re.compile(
         r"(?:\+?1[-. ])?(?:\(\d{3}\) ?|\b\d{3}[-. ])"
         r"\d{3}[-. ]\d{4}\b")),
     ("url", re.compile(r"\b(?:https?://|www\.)[^\s]+", re.I)),
+    # The lookarounds keep an IPv4 match from being carved
+    # out of a longer dotted run (a version string, or
+    # colon-separated hex an AZERTY inverse mapping turned
+    # dotted), while still allowing sentence punctuation
+    # after it.
     ("ip_address", re.compile(
-        r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}"
-        r"(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")),
+        r"(?<![0-9])(?<![0-9]\.)"
+        r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}"
+        r"(?:25[0-5]|2[0-4]\d|1?\d?\d)"
+        r"(?![0-9])(?!\.[0-9])")),
     # MAC (EUI-48) device identifier: six hex pairs, one consistent
     # separator. The lookarounds keep a match from being carved out
     # of a longer alphanumeric/separator run (5- or 7-pair forms,
@@ -576,6 +602,72 @@ def _qwertz_variants(value: str) -> list:
     return [value.translate(table) for table in _QWERTZ_TABLES]
 
 
+# AZERTY (French) rows at the same physical key positions as
+# QWERTY, for the same layout transform. Like QWERTZ, AZERTY
+# does not permute the same character set: "a"/"q" and
+# "z"/"w" swap, "m" sits on the ";" key, and the number row
+# carries accented/symbol characters unshifted (digits need
+# Shift), so a hyphen typed on one layout while set to the
+# other lands as ")" or "6". A transformed SSN
+# ("&é\")'()-è_ç", "12364567890"), phone, hyphenated email
+# ("jqne)doe@exq,ple:co,"), URL
+# ("https:!!,w)clinic:exq,ple:org!visit"), and hyphen MAC
+# all match no plain pattern. The QWERTY->AZERTY direction
+# is restored by the inverse row mapping. The reverse
+# direction needs a third table: digits and "/" are not in
+# the AZERTY base rows (they are shifted), so they stay put
+# going AZERTY->QWERTY while "-" lands as "6" -- the restore
+# table is the QWERTY->AZERTY mapping with digit keys
+# (except "6"->"-") and the "/" key removed. That makes
+# an original "6" indistinguishable from a hyphen, so
+# AZERTY->QWERTY digit forms containing "6" (an SSN
+# "12364566789") are ambiguous and are not claimed.
+# A QWERTY->AZERTY transform
+# after base64/hex encoding is exactly reversible on both
+# alphabets (every base64/hex character maps to a distinct
+# character the inverse mapping restores, "M" included: it
+# stays put in both directions), so that form unfolds too;
+# the reverse transform after encoding is lossy at digits
+# and "/" (AZERTY carries them shifted, so they stay put
+# going AZERTY->QWERTY while the inverse mapping sends
+# them to symbols), so that form is not claimed. Uppercase
+# "É"/"È"/"Ç"/"À"/"Ù" are not mapped.
+_AZERTY_ROWS = ("²&é\"'(-è_çà)=", "azertyuiop^$*",
+                "qsdfghjklmù", "wxcvbn,;:!")
+
+_AZERTY_RESTORE_TABLE = _layout_table(_QWERTY_ROWS, _AZERTY_ROWS)
+for _digit in "123457890":
+    _AZERTY_RESTORE_TABLE.pop(ord(_digit), None)
+_AZERTY_RESTORE_TABLE.pop(ord("/"), None)
+# ":" is ambiguous in QWERTY->AZERTY text: an original "."
+# lands as ":" (the AZERTY ":" key sits at the QWERTY "."
+# position) while an original ":" stays put (it is not in
+# the QWERTY base rows). The inverse row mapping restores
+# the dotted forms (email, IP); a second inverse variant
+# with the ":" key dropped restores URL schemes
+# ("https:!!..." -> "https://..."). Both run.
+_AZERTY_INVERSE_TABLE = _layout_table(_AZERTY_ROWS, _QWERTY_ROWS)
+_AZERTY_INVERSE_COLON_TABLE = dict(_AZERTY_INVERSE_TABLE)
+_AZERTY_INVERSE_COLON_TABLE.pop(ord(":"), None)
+_AZERTY_TABLES = (_layout_table(_QWERTY_ROWS, _AZERTY_ROWS),
+                  _AZERTY_INVERSE_TABLE,
+                  _AZERTY_INVERSE_COLON_TABLE,
+                  _AZERTY_RESTORE_TABLE)
+
+
+def _azerty_variants(value: str) -> list:
+    """The value mapped QWERTY->AZERTY, AZERTY->QWERTY, and
+    through the AZERTY->QWERTY restore table.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    them all. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _AZERTY_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -771,7 +863,18 @@ def _decoded_variants(value: str) -> list:
     unfolds; a QWERTZ transform after base64 encoding is
     lossy at "+" and is not claimed, and the hex alphabet
     is unchanged by QWERTZ, so a transform after hex
-    encoding is already plain hex.
+    encoding is already plain hex. AZERTY-layout forms
+    seed the chain the same way ("&é\")'()-è_ç",
+    "12364567890", reversed-layout and layout-of-decoded-
+    text combinations included), and the base64/hex decode
+    also runs on both AZERTY mappings of the value, so
+    base64/hex-of-AZERTY unfolds and a QWERTY->AZERTY
+    transform applied to a base64/hex token after encoding
+    ("q,FuWS&kbéVQWXhhbXBsWS(jbéà=", AZERTY of the base64
+    email) unfolds too — that direction is exactly
+    reversible on both alphabets, unlike the reverse
+    transform after encoding, which is lossy at digits
+    and "/".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -790,6 +893,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_workman_variants(value[::-1]))
     seeds.extend(_qwertz_variants(value))
     seeds.extend(_qwertz_variants(value[::-1]))
+    seeds.extend(_azerty_variants(value))
+    seeds.extend(_azerty_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -808,6 +913,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_workman_variants(text[::-1]))
         seeds.extend(_qwertz_variants(text))
         seeds.extend(_qwertz_variants(text[::-1]))
+        seeds.extend(_azerty_variants(text))
+        seeds.extend(_azerty_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -815,7 +922,8 @@ def _decoded_variants(value: str) -> list:
                    *_dvorak_variants(value),
                    *_colemak_variants(value),
                    *_workman_variants(value),
-                   *_qwertz_variants(value)):
+                   *_qwertz_variants(value),
+                   *_azerty_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -872,10 +980,15 @@ def find_identifier_values(record: dict) -> dict:
     encoding, and Workman-layout forms in either direction,
     including a Workman transform applied to a hex token
     after encoding, and QWERTZ-layout forms in either
-    direction, including base64/hex-encoded QWERTZ forms;
+    direction, including base64/hex-encoded QWERTZ forms,
+    and AZERTY-layout forms in either direction, including
+    base64/hex-encoded AZERTY forms and a QWERTY->AZERTY
+    transform applied to a base64/hex token after encoding
+    (AZERTY->QWERTY digit forms containing "6" are
+    ambiguous with the hyphen and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as AZERTY) will not match.
+    another keyboard layout, such as Norman) will not match.
     """
     hits = {}
     for field, value in record.items():

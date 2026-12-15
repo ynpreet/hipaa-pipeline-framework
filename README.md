@@ -54,7 +54,12 @@ in this repo. Demos use synthetic data only.
   incl. a Workman transform applied to a hex token after
   encoding, and QWERTZ-layout forms in either direction
   ("123ß45ß6789", "123/45/6789"), incl. base64/hex-encoded
-  QWERTZ forms, phone, URL,
+  QWERTZ forms, and AZERTY-layout forms in either direction
+  ("&é\")'()-è_ç", "12364567890"), incl. base64/hex-encoded
+  AZERTY forms and a QWERTY->AZERTY transform applied to a
+  base64/hex token after encoding (AZERTY->QWERTY digit
+  forms containing "6" are ambiguous with the hyphen and
+  are not claimed), phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -188,7 +193,7 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-483 stdlib-only tests (Dec 14, 2026, all passing): hash determinism and
+485 stdlib-only tests (Dec 14, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

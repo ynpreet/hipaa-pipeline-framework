@@ -7709,6 +7709,53 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   transforms, do not match); single-digit trailing-year
   semantics still an open call.
 
+  PUSHED Dec 14, 2026 3:05 PM run: the suite-483 push
+  landed as commit 0bad17f709b9ae79b23ca74665d691198fb15033
+  (all 4 files verified byte-identical at that commit).
+  This push note rides on the next run's push.
+
+  Dec 14, 2026 9:05 PM run: closed the AZERTY-layout
+  identifier value-scan gap (the Dec 14 3:05 PM next
+  gap). Probe first confirmed AZERTY transforms in both
+  directions of SSN ("&é\")'()-è_ç", "12364566789"),
+  phone, hyphenated/dotted email, URL, hyphen MAC,
+  word-form email, and IP all passed
+  find_identifier_values undetected, as did
+  base64/hex-of-AZERTY and a QWERTY->AZERTY transform
+  after base64/hex encoding. AZERTY does not permute the
+  same character set ("a"/"q" and "z"/"w" swap, "m" on
+  the ";" key, number row accented unshifted), and the
+  two directions restore differently: QWERTY->AZERTY is
+  restored by the inverse row mapping (plus a
+  colon-preserving inverse variant, since ":" is
+  ambiguous between an original "." and an original
+  ":"), while AZERTY->QWERTY needs a third restore table
+  (digits and "/" stay put going that way, "-" lands as
+  "6"). An original "6" is therefore indistinguishable
+  from a hyphen, so AZERTY->QWERTY digit forms
+  containing "6" are NOT claimed; the reverse transform
+  after base64/hex encoding is lossy at digits and "/"
+  and is not claimed either, while QWERTY->AZERTY after
+  encoding is exactly reversible on both alphabets and
+  unfolds. Two false positives surfaced and were fixed
+  with anti-carving lookarounds in the same style as the
+  MAC pattern: IPv4 carved out of colon-hex an inverse
+  mapping turned dotted, and SSN carved out of a
+  double-hex token the restore table hyphenated at
+  every "6". Mapped text is scanned only, never
+  reported, and still has to match an identifier pattern
+  to count. Ordinary prose (incl. French accented text),
+  dates, amounts, codes, and ratios/times still pass.
+  2 new tests (suite now 485, all passing in 660.9s).
+  Demo re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 /
+  10), governed/quarantine/summary outputs
+  byte-identical. README updated (deidentification line,
+  test count 483 -> 485). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. Norman
+  transforms, do not match); single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

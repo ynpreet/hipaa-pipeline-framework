@@ -10201,6 +10201,86 @@ class TestIdentifierValueScan(unittest.TestCase):
             self.assertEqual(
                 find_identifier_values({"notes": value}), {}, value)
 
+    def test_find_identifier_values_azerty_layout(self):
+        # An AZERTY-layout identifier (typed on one layout
+        # while the system was set to the other, either
+        # direction; "a"/"q" and "z"/"w" swap, "m" sits on
+        # the ";" key, and "-" lands as ")" or "6", unlike
+        # Caesar/Atbash) matches no plain pattern, so the
+        # scan also checks both layout mappings: SSN, phone,
+        # hyphenated email, URL, hyphen MAC, reversed
+        # layout, base64/hex-of-layout combinations, and a
+        # QWERTY->AZERTY transform applied to a base64/hex
+        # token after encoding (exactly reversible on both
+        # alphabets). The reverse transform after encoding
+        # is lossy at digits and "/" and is not claimed, and
+        # AZERTY->QWERTY digit forms containing "6" are
+        # ambiguous with the hyphen and are not claimed
+        # either (the SSN/phone cases below avoid "6").
+        for value, category in (
+                ("ssn &é\")'()-è_ç noted", "ssn"),
+                ("ssn 12364567890 noted", "ssn"),
+                ("call -&è)((()à&'é please", "phone"),
+                ("call 212655560142 please", "phone"),
+                ("contact jqne)doe@exq,ple:co, please",
+                 "email"),
+                ("see https:!!,w)clinic:exq,ple:org!visit "
+                 "listed", "url"),
+                ("see https.//;w6clinic.exq;ple.org/visit "
+                 "listed", "url"),
+                ("device qq)bb)cc)dd)ee)ff seen",
+                 "device_identifier"),
+                ("device qq6bb6cc6dd6ee6ff seen",
+                 "device_identifier"),
+                ("ssn ç_è-)(')\"é& noted", "ssn"),
+                ("token JsOpIiknKCktw6hfw6c= noted", "ssn"),
+                ("token MTIzNjQ1Njc4OTA= noted", "ssn"),
+                ("token 26c3a922292728292dc3a85fc3a7 noted",
+                 "ssn"),
+                ("token 3132333634353637383930 noted", "ssn"),
+                ("token anFuZSlkb2VAZXhxLHBsZTpjbyw= noted",
+                 "email"),
+                ("token 6a716e6529646f65406578712c706c653a"
+                 "636f2c noted", "email"),
+                ("token q,FuWS&kbéVQWXhhbXBsWS(jbéà= noted",
+                 "email"),
+                ("token -q-&-e-(éd-'-f-('à-(è_-&-dèà-c-(ée"
+                 "-\"-f-d noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_azerty_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose (incl. French text with accents),
+        # dates, amounts, codes, ratios/times, or
+        # transformed encodings of harmless text: a mapped
+        # or decoded text still has to match an identifier
+        # pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "santé publique et données cliniques",
+                      "rendez-vous le 14 décembre à 9h30",
+                      "coût total 1 250,50 euros, ratio 3:2",
+                      "où est le dossier numéro 42 ?",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "hqppy birthdqy to you",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "aHFwcHkgYmlydGhkcXkgdG8geW91",
+                      "687170707920626972746864717920746f20"
+                      "796f75",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
