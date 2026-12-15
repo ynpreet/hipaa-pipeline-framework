@@ -59,7 +59,10 @@ in this repo. Demos use synthetic data only.
   AZERTY forms and a QWERTY->AZERTY transform applied to a
   base64/hex token after encoding (AZERTY->QWERTY digit
   forms containing "6" are ambiguous with the hyphen and
-  are not claimed), phone, URL,
+  are not claimed), and Norman-layout forms in either
+  direction ("ykk;s://mj-corprc.dxam;od.lfg/vrsrk",
+  "napd elk eld ak dxam;od elk clm"), incl. a Norman
+  transform applied to a hex token after encoding, phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -198,7 +201,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-485 stdlib-only tests (Dec 14, 2026, all passing): hash determinism and
+487 stdlib-only tests (Dec 15, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

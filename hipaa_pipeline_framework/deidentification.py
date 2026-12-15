@@ -84,10 +84,15 @@ both alphabets; the reverse transform after encoding is
 lossy at digits and "/", which AZERTY carries shifted,
 so that form is not claimed, and AZERTY->QWERTY digit
 forms containing "6" are ambiguous with the hyphen and
-are not claimed either).
+are not claimed either), and Norman-layout forms in either
+direction ("ykk;s://mj-corprc.dxam;od.lfg/vrsrk",
+"napd elk eld ak dxam;od elk clm"), including a Norman
+transform applied to a hex token after encoding (a Norman
+transform after base64 encoding is lossy the same way, so
+that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Norman) will not match, so
+another keyboard layout, such as Halmak) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -668,6 +673,37 @@ def _azerty_variants(value: str) -> list:
     return [value.translate(table) for table in _AZERTY_TABLES]
 
 
+# Norman rows at the same physical key positions as QWERTY,
+# for the same layout transform. Digits, "-", "=", and "'"
+# stay, but ";" moves onto the "p" key, so a transformed
+# URL ("ykk;s://mj-corprc.dxam;od.lfg/vrsrk"), word-form
+# email ("napd elk eld ak dxam;od elk clm"), and MAC
+# ("aa:bb:cc:ee:dd:tt") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase text
+# -- including on hex tokens. Uppercase letters whose
+# target is punctuation stay put ("P" while "p" moves to
+# ";"), so a Norman transform after base64 encoding is
+# lossy and is not claimed.
+_NORMAN_ROWS = ("`1234567890-=", "qwdfkjurl;[]\\",
+                "asetgynioh'", "zxcvbpm,./")
+
+_NORMAN_TABLES = (_layout_table(_QWERTY_ROWS, _NORMAN_ROWS),
+                  _layout_table(_NORMAN_ROWS, _QWERTY_ROWS))
+
+
+def _norman_variants(value: str) -> list:
+    """The value mapped QWERTY->Norman and Norman->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _NORMAN_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -874,7 +910,16 @@ def _decoded_variants(value: str) -> list:
     email) unfolds too — that direction is exactly
     reversible on both alphabets, unlike the reverse
     transform after encoding, which is lossy at digits
-    and "/".
+    and "/". Norman-layout forms seed the chain the same way
+    ("ykk;s://mj-corprc.dxam;od.lfg/vrsrk", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Norman mappings
+    of the value, so a Norman transform applied to a hex
+    token after encoding
+    ("6a616d6520646t7420646t65206174206578616e706c6520646t"
+    "7420636t6e", QWERTY->Norman of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly, unlike
+    base64, where "P" stays put while "p" moves to ";".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -895,6 +940,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_qwertz_variants(value[::-1]))
     seeds.extend(_azerty_variants(value))
     seeds.extend(_azerty_variants(value[::-1]))
+    seeds.extend(_norman_variants(value))
+    seeds.extend(_norman_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -915,6 +962,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_qwertz_variants(text[::-1]))
         seeds.extend(_azerty_variants(text))
         seeds.extend(_azerty_variants(text[::-1]))
+        seeds.extend(_norman_variants(text))
+        seeds.extend(_norman_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -923,7 +972,8 @@ def _decoded_variants(value: str) -> list:
                    *_colemak_variants(value),
                    *_workman_variants(value),
                    *_qwertz_variants(value),
-                   *_azerty_variants(value)):
+                   *_azerty_variants(value),
+                   *_norman_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -985,10 +1035,12 @@ def find_identifier_values(record: dict) -> dict:
     base64/hex-encoded AZERTY forms and a QWERTY->AZERTY
     transform applied to a base64/hex token after encoding
     (AZERTY->QWERTY digit forms containing "6" are
-    ambiguous with the hyphen and are not claimed);
+    ambiguous with the hyphen and are not claimed), and
+    Norman-layout forms in either direction, including a
+    Norman transform applied to a hex token after encoding;
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Norman) will not match.
+    another keyboard layout, such as Halmak) will not match.
     """
     hits = {}
     for field, value in record.items():
