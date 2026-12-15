@@ -193,6 +193,10 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
+CI (`.github/workflows/tests.yml`) runs the same suite plus the
+synthetic demo on Python 3.9 and 3.12 for every push to `main` and
+every pull request.
+
 485 stdlib-only tests (Dec 14, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age

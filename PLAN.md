@@ -7756,6 +7756,30 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   transforms, do not match); single-digit trailing-year
   semantics still an open call.
 
+  Dec 15, 2026 3:05 AM run: adoption-readiness block
+  instead of another identifier transform. The repo had
+  no CI and no .gitignore, so an outside user or
+  reviewer had no machine-checked signal that the
+  suite passes anywhere but the author's machine.
+  Added `.github/workflows/tests.yml` (push to main +
+  pull requests, Python 3.9 and 3.12 matrix matching
+  `requires-python >=3.9`, read-only token, 30-minute
+  step timeout because the 485-test suite takes ~11
+  minutes locally, then the synthetic demo) and a
+  `.gitignore` for caches/build artefacts. All package,
+  test, and demo sources parse under Python 3.9 grammar
+  (checked with `ast.parse(feature_version=(3,9))`);
+  workflow YAML validated locally. Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs byte-identical.
+  Still open, and deliberately NOT decided by this
+  job: the repo has no LICENSE file, so it is not yet
+  legally open source for adopters — licence choice
+  (e.g. MIT vs Apache-2.0) is Preet's call. Next gap:
+  Norman/other layouts; single-digit trailing-year
+  semantics still an open call.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
