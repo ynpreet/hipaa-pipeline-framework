@@ -7761,12 +7761,21 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   no CI and no .gitignore, so an outside user or
   reviewer had no machine-checked signal that the
   suite passes anywhere but the author's machine.
-  Added `.github/workflows/tests.yml` (push to main +
+  Prepared `.github/workflows/tests.yml` (push to main +
   pull requests, Python 3.9 and 3.12 matrix matching
   `requires-python >=3.9`, read-only token, 30-minute
   step timeout because the 485-test suite takes ~11
-  minutes locally, then the synthetic demo) and a
-  `.gitignore` for caches/build artefacts. All package,
+  minutes locally, then the synthetic demo) and added a
+  `.gitignore` for caches/build artefacts. The workflow
+  file itself could NOT be pushed from this job: GitHub
+  returned 403 "Resource not accessible by integration"
+  on tree creation — the Muse GitHub App lacks the
+  workflows permission. The file is ready locally at
+  `.github/workflows/tests.yml`; Preet needs to add it
+  via the GitHub web UI (or grant the App workflows
+  access) for CI to go live. `.gitignore`, README, and
+  this PLAN note pushed as commit
+  475aff0b8741ea524c73570cdecfccaae2e01848. All package,
   test, and demo sources parse under Python 3.9 grammar
   (checked with `ast.parse(feature_version=(3,9))`);
   workflow YAML validated locally. Demo re-verified:

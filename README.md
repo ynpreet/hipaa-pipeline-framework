@@ -193,7 +193,8 @@ per-field, ungeneralizable fields blank).
 python3 -m unittest discover -s tests -v
 ```
 
-CI (`.github/workflows/tests.yml`) runs the same suite plus the
+A CI workflow (`.github/workflows/tests.yml`, prepared locally;
+pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
