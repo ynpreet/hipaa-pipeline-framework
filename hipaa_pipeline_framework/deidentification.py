@@ -89,10 +89,15 @@ direction ("ykk;s://mj-corprc.dxam;od.lfg/vrsrk",
 "napd elk eld ak dxam;od elk clm"), including a Norman
 transform applied to a hex token after encoding (a Norman
 transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Halmak-layout forms in
+either direction (".zzjh:yypf-vouguvkrmspjorkdb,ycuhuz",
+"asgr ndz ndr sz rmspjor ndz vdp"), including a Halmak
+transform applied to a hex token after encoding (a Halmak
+transform after base64 encoding is lossy the same way, so
 that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Halmak) will not match, so
+another keyboard layout, such as Engram) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -713,6 +718,38 @@ def _norman_variants(value: str) -> list:
     return [value.translate(table) for table in _NORMAN_TABLES]
 
 
+# Halmak rows at the same physical key positions as QWERTY,
+# for the same layout transform. Digits, "-", "=", "[", "]",
+# "\\", and "'" stay, but "." moves onto the "h" key, "/"
+# onto the "b" key, and ";" onto the "y" key, so a
+# transformed URL (".zzjh:yypf-vouguvkrmspjorkdb,ycuhuz"),
+# word-form email ("asgr ndz ndr sz rmspjor ndz vdp"), and
+# MAC ("ss:vv:nn:rr:tt:11") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase text
+# -- including on hex tokens. Uppercase letters whose
+# target is punctuation stay put ("Y" while "y" moves to
+# ";"), so a Halmak transform after base64 encoding is
+# lossy and is not claimed.
+_HALMAK_ROWS = ("`1234567890-=", "wlrbz;qudj[]\\",
+                "shnt,.aeoi'", "fmvc/gpxky")
+
+_HALMAK_TABLES = (_layout_table(_QWERTY_ROWS, _HALMAK_ROWS),
+                  _layout_table(_HALMAK_ROWS, _QWERTY_ROWS))
+
+
+def _halmak_variants(value: str) -> list:
+    """The value mapped QWERTY->Halmak and Halmak->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _HALMAK_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -929,6 +966,16 @@ def _decoded_variants(value: str) -> list:
     "7420636t6e", QWERTY->Norman of the hex word-form email)
     unfolds too -- the hex alphabet maps reversibly, unlike
     base64, where "P" stays put while "p" moves to ";".
+    Halmak-layout forms seed the chain the same way
+    (".zzjh:yypf-vouguvkrmspjorkdb,ycuhuz", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Halmak mappings
+    of the value, so a Halmak transform applied to a hex
+    token after encoding
+    ("6s616r6520646t7420646t65206174206578616n706v6520646t"
+    "7420636t6n", QWERTY->Halmak of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly, unlike
+    base64, where "Y" stays put while "y" moves to ";".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -951,6 +998,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_azerty_variants(value[::-1]))
     seeds.extend(_norman_variants(value))
     seeds.extend(_norman_variants(value[::-1]))
+    seeds.extend(_halmak_variants(value))
+    seeds.extend(_halmak_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -973,6 +1022,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_azerty_variants(text[::-1]))
         seeds.extend(_norman_variants(text))
         seeds.extend(_norman_variants(text[::-1]))
+        seeds.extend(_halmak_variants(text))
+        seeds.extend(_halmak_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -982,7 +1033,8 @@ def _decoded_variants(value: str) -> list:
                    *_workman_variants(value),
                    *_qwertz_variants(value),
                    *_azerty_variants(value),
-                   *_norman_variants(value)):
+                   *_norman_variants(value),
+                   *_halmak_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):

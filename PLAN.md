@@ -7923,6 +7923,44 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   governed / 8,411 quarantined, reasons unchanged,
   runtime 3.74s) before pushing.
 
+  Dec 16, 2026 3:05 PM run: Halmak-layout value scan
+  (_halmak_variants in deidentification.py, wired into
+  _decoded_variants seeds, decoded-text combinations, and
+  the base64/hex decode sources, mirroring Norman).
+  Halmak rows verified against two published sources
+  (thetypingcat.com layout page; kaievns/halmak Karabiner
+  mapping) before coding. Probe first confirmed
+  Halmak-transformed identifiers governed undetected in
+  both directions: URL
+  (".zzjh:yypf-vouguvkrmspjorkdb,ycuhuz"), word-form
+  email ("asgr ndz ndr sz rmspjor ndz vdp"), MAC
+  ("ss:vv:nn:rr:tt:11"), reversed layout, base64/hex of
+  the Halmak word-form email, and a Halmak transform
+  applied to the hex token after encoding; an SSN is
+  unchanged by Halmak (digits and "-" stay) and already
+  matched. Fix: both layout mappings scan as seeds; the
+  layouts permute the same character set, so each
+  direction is the other's exact inverse on lowercase
+  text including hex tokens; a Halmak transform after
+  base64 encoding is lossy ("Y" stays put while "y"
+  moves to ";") and is not claimed. Module docstring's
+  not-claimed example moved from Halmak to Engram.
+  2 new tests (suite now 495, all passing in 670.8s).
+  Demo re-verified same run (10,000 in -> 1,589 governed,
+  8,411 quarantined, reasons unchanged 3,557 / 3,198 /
+  1,646 / 10; runtime 3.91s; governed, quarantine, and
+  summary.json outputs byte-identical to pre-run outputs;
+  audit.csv and audit.jsonl identical ignoring the
+  timestamp column; zero SSN-shaped and zero
+  email-shaped strings in all outputs). README updated
+  (Halmak clause, test count 493 -> 495).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Engram transforms, do not
+  match); single-digit trailing-year semantics still an
+  open call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

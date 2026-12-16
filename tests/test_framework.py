@@ -10415,6 +10415,71 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_halmak_layout(self):
+        # A Halmak-layout identifier (typed on one layout
+        # while the system was set to the other, either
+        # direction; "." moves onto the "h" key and "/"
+        # onto the "b" key, unlike Caesar/Atbash) matches
+        # no plain pattern, so the scan also checks both
+        # layout mappings: URL, word-form email, MAC,
+        # reversed layout, base64/hex-of-layout
+        # combinations, and a Halmak transform applied to
+        # a hex token after encoding (the hex alphabet
+        # maps reversibly). A Halmak transform after
+        # base64 encoding is lossy -- "Y" stays put while
+        # "y" moves to ";" -- and is not claimed.
+        for value, category in (
+                ("see .zzjh:yypf-vouguvkrmspjorkdb,ycuhuz "
+                 "listed", "url"),
+                ("see sffma:bbxt-vw;d;vhk,jxmwkhlenbc;a;f "
+                 "listed", "url"),
+                ("contact asgr ndz ndr sz rmspjor ndz vdp "
+                 "please", "email"),
+                ("contact pjdk olf olk jf k,jxmwk olf vlx "
+                 "please", "email"),
+                ("device ss:vv:nn:rr:tt:11 seen",
+                 "device_identifier"),
+                ("device jj:vv:oo:kk:zz:11 seen",
+                 "device_identifier"),
+                ("see zuhucy,bdkrojpsmrkvuguov-fpyy:hjzz. "
+                 "listed", "url"),
+                ("token YXNnciBuZHogbmRyIHN6IHJtc3Bqb3Ig"
+                 "bmR6IHZkcA== noted", "email"),
+                ("token 61736772206e647a206e647220737a20"
+                 "726d73706a6f72206e647a20766470 noted",
+                 "email"),
+                ("token 6s616r6520646t7420646t6520617420"
+                 "6578616n706v6520646t7420636t6n noted",
+                 "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_halmak_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      ".sjj; /ubz.ns; zd ;dq",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "bHM7IHpkICxkIHRidXJnbg==",
+                      "6c733b207a64202c642074627572676e",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
