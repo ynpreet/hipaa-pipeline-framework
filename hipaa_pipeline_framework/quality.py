@@ -19,9 +19,23 @@ class QuarantineReason:
 
 def validate_record(record, seen):
     """Validate one record. `seen` is a set of dedupe keys, mutated here."""
+    if not isinstance(record, dict):
+        # A non-dict row (None/list from a malformed JSON feed)
+        # quarantines like a record with no fields, not a crash.
+        return None, QuarantineReason.MISSING_FIELD
     for field in ("member_id", "service_date", "claim_amount"):
         if not record.get(field):
             return None, QuarantineReason.MISSING_FIELD
+    member_id = record["member_id"]
+    if isinstance(member_id, bool) or not isinstance(
+            member_id, (str, int)) or (
+            isinstance(member_id, str) and not member_id.strip()):
+        # A blank or non-string/non-int ID (list/dict/bytes/float
+        # from a JSON feed) has no usable identity to hash; it
+        # quarantines instead of governing under a hash of spaces
+        # or crashing in hash_member_id. An int ID governs, hashed
+        # as its decimal string form.
+        return None, QuarantineReason.MISSING_FIELD
     try:
         datetime.strptime(record["service_date"], "%Y-%m-%d")
     except (ValueError, TypeError):

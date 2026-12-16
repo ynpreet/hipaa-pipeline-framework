@@ -281,8 +281,17 @@ def _contains_ipv6(value: str) -> bool:
     return False
 
 
-def hash_member_id(member_id: str) -> str:
-    return hashlib.sha256(member_id.encode()).hexdigest()[:16]
+def hash_member_id(member_id) -> str:
+    """Hash a member ID: str as-is, int via its decimal string form
+    (so 123 and "123" hash identically and dedupe together, as JSON
+    feeds often carry numeric IDs). Anything else (bool, float,
+    list, dict, bytes, None) raises ValueError — fail closed rather
+    than crash with AttributeError or hash a repr."""
+    if isinstance(member_id, bool) or not isinstance(
+            member_id, (str, int)):
+        raise ValueError("member_id must be a string or integer")
+    return hashlib.sha256(
+        str(member_id).encode()).hexdigest()[:16]
 
 
 def strip_identifiers(record: dict) -> dict:

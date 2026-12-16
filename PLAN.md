@@ -7851,6 +7851,33 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still Preet's
   call (both Dec 15 3:05 AM).
 
+  Dec 15, 2026 9:05 PM run: quality-gate hardening
+  continued. Probe first confirmed member_id type holes:
+  an int/list/dict/bytes member_id (routine from JSON
+  feeds) crashed the whole run with AttributeError in
+  hash_member_id, a whitespace-only ID governed under a
+  hash of spaces, and a non-dict row (None/list) crashed
+  validate_record. Fix: an int ID governs, hashed as its
+  decimal string form so 123 and "123" dedupe together;
+  blank or bool/float/list/dict/bytes IDs and non-dict
+  rows quarantine as missing_required_field;
+  hash_member_id raises ValueError (fail closed) on
+  unusable types; the quarantine CSV export (both modes)
+  writes such rows with a blank member_hash instead of
+  crashing. 2 new tests (suite now 491, all passing in
+  672.8s; first suite attempt was cut by a runtime
+  restart, re-run in full). Demo re-verified: 10,000 in
+  -> 1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs byte-identical.
+  README updated (quality line, test count 489 -> 491).
+  Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. Halmak
+  transforms, do not match); single-digit trailing-year
+  semantics still an open call; CI workflow still blocked
+  on the GitHub App workflows permission and licence
+  choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

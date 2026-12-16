@@ -79,8 +79,11 @@ in this repo. Demos use synthetic data only.
   claims-like records: required fields, real-calendar date validation
   (a non-string date quarantines instead of crashing the run),
   positive finite amounts (NaN/inf/bool amounts quarantine, never
-  govern), dedupe. Failures are quarantined with a reason,
-  never silently dropped.
+  govern), member IDs as string or int (an int ID hashes as its
+  decimal string form and dedupes with it; a blank or
+  list/dict/bytes/bool/float ID, or a non-dict row, quarantines
+  instead of governing under a hash of spaces or crashing), dedupe.
+  Failures are quarantined with a reason, never silently dropped.
 - `hipaa_pipeline_framework/audit.py` — append-only JSON-lines audit
   trail for governed and quarantined records; every entry carries a
   UTC timestamp, `AuditLog.entries()` reads the trail back in
@@ -203,7 +206,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-489 stdlib-only tests (Dec 15, 2026, all passing): hash determinism and
+491 stdlib-only tests (Dec 15, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

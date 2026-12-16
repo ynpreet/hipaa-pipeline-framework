@@ -10700,6 +10700,8 @@ def _quarantine_safe_harbor_extras(record):
     export blank rather than guessing.
     """
     extras = {}
+    if not isinstance(record, dict):
+        return extras
     state = record.get("state", "")
     if state not in (None, ""):
         extras["state"] = ("" if find_identifier_values(
@@ -10815,9 +10817,16 @@ def write_quarantine_csv(path, quarantined, date_mode="full",
         writer = csv.DictWriter(f, fieldnames=list(columns))
         writer.writeheader()
         for (record, reason), extra in zip(quarantined, extras):
+            if not isinstance(record, dict):
+                record = {}
             member_id = record.get("member_id", "")
+            try:
+                member_hash = (hash_member_id(member_id)
+                               if member_id else "")
+            except ValueError:
+                member_hash = ""
             row = {
-                "member_hash": hash_member_id(member_id) if member_id else "",
+                "member_hash": member_hash,
                 "claim_amount": record.get("claim_amount", ""),
                 "diagnosis_code": record.get("diagnosis_code", ""),
                 "reason": reason,

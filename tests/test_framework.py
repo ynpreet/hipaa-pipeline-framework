@@ -234,6 +234,47 @@ class TestQualityGates(unittest.TestCase):
         self.assertEqual(result["reasons"],
                          {QuarantineReason.BAD_DATE: 1})
 
+    def test_int_member_id_governs_and_dedupes_with_string_form(self):
+        # JSON feeds often carry numeric IDs: an int ID governs,
+        # hashed as its decimal string form, so 123 and "123" are
+        # the same member for dedupe. hash_member_id fails closed
+        # (ValueError) on types with no usable identity.
+        self.assertEqual(hash_member_id(123), hash_member_id("123"))
+        for bad_id in (True, 1.5, ["M-1"], {"a": 1}, b"M-1", None):
+            with self.assertRaises(ValueError):
+                hash_member_id(bad_id)
+        result = run_pipeline([good_record(member_id=123),
+                               good_record(member_id="123")])
+        self.assertEqual(result["governed_count"], 1)
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.DUPLICATE: 1})
+
+    def test_blank_or_non_string_member_id_and_non_dict_record(self):
+        # A blank ID governed under a hash of spaces, and a
+        # list/dict/bytes ID or a non-dict row crashed the whole
+        # run with AttributeError; all quarantine as missing now,
+        # and the quarantine export writes them without crashing.
+        for bad_id in ("   ", ["M-1"], {"a": 1}, b"M-1", True, 1.5):
+            clean, reason = validate_record(
+                good_record(member_id=bad_id), set())
+            self.assertIsNone(clean, bad_id)
+            self.assertEqual(reason, QuarantineReason.MISSING_FIELD,
+                             bad_id)
+        result = run_pipeline([None, ["x"], good_record()])
+        self.assertEqual(result["governed_count"], 1)
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.MISSING_FIELD: 2})
+        with tempfile.TemporaryDirectory() as tmp:
+            for mode in ("standard", "safe_harbor"):
+                path = Path(tmp) / (mode + ".csv")
+                write_quarantine_csv(path, result["quarantined"],
+                                     export_mode=mode)
+                rows = list(csv.DictReader(
+                    io.StringIO(path.read_text())))
+                self.assertEqual(len(rows), 2)
+                self.assertTrue(all(
+                    row["member_hash"] == "" for row in rows))
+
     def test_exact_duplicate_quarantined_second_time(self):
         seen = set()
         clean, reason = validate_record(good_record(), seen)
