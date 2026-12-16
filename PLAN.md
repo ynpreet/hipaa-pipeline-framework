@@ -7878,6 +7878,51 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   on the GitHub App workflows permission and licence
   choice still Preet's call (both Dec 15 3:05 AM).
 
+  Dec 16, 2026 3:05 AM run: diagnosis-code gate
+  (safe_diagnosis_code in deidentification.py, wired into
+  quality.validate_record and both CSV writers). Probe
+  first confirmed diagnosis_code — the one free-text-ish
+  field governed output keeps — governed verbatim even
+  when it carried an SSN ("SSN 123-45-6789"), an email, or
+  a phone, and non-string codes (dict/list/bool) governed
+  too; the quarantine CSV, claimed share-safe in every
+  export mode, exported the same values raw. Fix: an
+  identifier-shaped or unusable (bool/list/dict/bytes/
+  float) code quarantines as deidentification_failed,
+  checked before dedupe so an identical repeat
+  quarantines with the same reason; an int code governs
+  as its decimal string form, missing/None/empty as "";
+  write_governed_csv and write_quarantine_csv blank an
+  unsafe code even in hand-built records that bypassed
+  the gates. 2 new tests (suite now 493, all passing in
+  654.5s). Demo re-verified: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), governed/quarantine/summary outputs
+  byte-identical; demo runtime 3.64s (up from ~0.6s —
+  the per-record identifier scan of diagnosis_code).
+  README updated (quality line, test count 491 -> 493).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Halmak transforms, do not
+  match); single-digit trailing-year semantics still an
+  open call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+  PUSH BLOCKED Dec 16, 2026 3:05 AM run: three
+  push-files attempts each died in a service restart;
+  remote head verified unchanged after each
+  (61e1376, suite 491). The verified suite-493 change
+  is local only; the next run should re-push these
+  files (deidentification/quality/io/__init__, tests,
+  README, PLAN) before or with its own block.
+  Dec 16, 2026 9:05 AM run: re-push of the suite-493
+  change. Remote head re-verified at 61e1376 (suite
+  491); local-vs-remote blob comparison showed exactly
+  the 7 expected files differ, all other tracked files
+  identical. Diagnosis-gate tests re-run locally (2/2
+  passing) and demo re-verified (10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged,
+  runtime 3.74s) before pushing.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

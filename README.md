@@ -82,7 +82,14 @@ in this repo. Demos use synthetic data only.
   govern), member IDs as string or int (an int ID hashes as its
   decimal string form and dedupes with it; a blank or
   list/dict/bytes/bool/float ID, or a non-dict row, quarantines
-  instead of governing under a hash of spaces or crashing), dedupe.
+  instead of governing under a hash of spaces or crashing), dedupe,
+  and a diagnosis-code gate (`safe_diagnosis_code`): the one
+  free-text-ish field governed output keeps is scanned, so an
+  identifier hiding in it ("SSN 123-45-6789", an email, a phone) or
+  an unusable non-string/non-int code quarantines as
+  deidentification_failed instead of governing verbatim (an int
+  code governs as its decimal string form); both CSV writers blank
+  an unsafe code even in hand-built records that bypassed the gates.
   Failures are quarantined with a reason, never silently dropped.
 - `hipaa_pipeline_framework/audit.py` — append-only JSON-lines audit
   trail for governed and quarantined records; every entry carries a
@@ -206,7 +213,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-491 stdlib-only tests (Dec 15, 2026, all passing): hash determinism and
+493 stdlib-only tests (Dec 16, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

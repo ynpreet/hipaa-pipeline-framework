@@ -1068,6 +1068,29 @@ def find_identifier_values(record: dict) -> dict:
     return hits
 
 
+def safe_diagnosis_code(value):
+    """Return a diagnosis code safe to carry into governed output.
+
+    diagnosis_code is the one free-text-ish field the governed
+    record keeps, so it is also where an identifier can hide: a
+    value like "SSN 123-45-6789" or an email address must never
+    govern or export just because its column name was allowed.
+    Returns "" for a missing/empty code, the code itself (an int
+    code as its decimal string form) when it carries no
+    identifier-shaped pattern, and None when the value is unusable
+    (bool/list/dict/bytes/float) or identifier-shaped — callers
+    quarantine or blank it, never pass it through.
+    """
+    if value is None or value == "":
+        return ""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    code = value if isinstance(value, str) else str(value)
+    if find_identifier_values({"diagnosis_code": code}):
+        return None
+    return code
+
+
 def safe_harbor_record(record: dict, scan_values: bool = False) -> dict:
     """Return a Safe Harbor-generalized copy of a record.
 

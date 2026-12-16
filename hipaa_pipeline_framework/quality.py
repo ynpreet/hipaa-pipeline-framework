@@ -53,8 +53,18 @@ def validate_record(record, seen):
             raise ValueError
     except (ValueError, TypeError):
         return None, QuarantineReason.BAD_AMOUNT
-    from .deidentification import hash_member_id
+    from .deidentification import hash_member_id, safe_diagnosis_code
 
+    # diagnosis_code is the one free-text-ish field governed output
+    # keeps, so an identifier hiding in it ("SSN 123-45-6789", an
+    # email, a phone) quarantines as deidentification_failed instead
+    # of governing verbatim; a non-string/non-int code (list/dict/
+    # bool from a JSON feed) quarantines the same way. Checked
+    # before dedupe, so an identical repeat quarantines with the
+    # same reason rather than as a duplicate.
+    diagnosis_code = safe_diagnosis_code(record.get("diagnosis_code", ""))
+    if diagnosis_code is None:
+        return None, QuarantineReason.DEIDENTIFICATION_FAILED
     key = (hash_member_id(record["member_id"]), record["service_date"], amount)
     if key in seen:
         return None, QuarantineReason.DUPLICATE
@@ -63,5 +73,5 @@ def validate_record(record, seen):
         "member_hash": key[0],
         "service_date": record["service_date"],
         "claim_amount": amount,
-        "diagnosis_code": record.get("diagnosis_code", ""),
+        "diagnosis_code": diagnosis_code,
     }, None

@@ -11,7 +11,8 @@ from .deidentification import (IDENTIFIER_VALUE_CATEGORIES,
                                SAFE_HARBOR_STRIP_COLUMNS, date_to_year,
                                find_identifier_values, generalize_age,
                                generalize_zip, hash_member_id,
-                               safe_harbor_record, strip_identifiers)
+                               safe_diagnosis_code, safe_harbor_record,
+                               strip_identifiers)
 from .io import (AUDIT_COLUMNS, GOVERNED_COLUMNS,
                  GOVERNED_SAFE_HARBOR_EXTRA_COLUMNS,
                  GOVERNED_YEAR_ONLY_COLUMNS, QUARANTINE_COLUMNS,
@@ -45,6 +46,7 @@ __all__ = [
     "is_secure",
     "read_claims_csv",
     "run_pipeline",
+    "safe_diagnosis_code",
     "safe_harbor_record",
     "strip_identifiers",
     "summarize_run",

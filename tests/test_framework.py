@@ -34,6 +34,7 @@ from hipaa_pipeline_framework import (  # noqa: E402
     is_secure,
     read_claims_csv,
     run_pipeline,
+    safe_diagnosis_code,
     safe_harbor_record,
     strip_identifiers,
     summarize_run,
@@ -10641,6 +10642,64 @@ class TestSafeHarborQuarantineExport(unittest.TestCase):
         self.assertEqual(rows[0]["admission_year"], "2026")
         self.assertNotIn("02125", text)
         self.assertNotIn("2026-03-15", text)
+
+
+class TestDiagnosisCodeGate(unittest.TestCase):
+    def test_identifier_or_unusable_diagnosis_quarantines(self):
+        # diagnosis_code is the one free-text-ish field governed
+        # output keeps; an identifier hiding in it must not govern
+        # verbatim, and an identical repeat quarantines with the
+        # same reason (checked before dedupe), not as a duplicate.
+        for bad in ("SSN 123-45-6789", "jane@example.com",
+                    "call 555-123-4567", {"x": 1}, ["E11.9"], True):
+            result = run_pipeline([good_record(diagnosis_code=bad),
+                                   good_record(diagnosis_code=bad)])
+            self.assertEqual(result["governed"], [], bad)
+            self.assertEqual(
+                result["reasons"],
+                {QuarantineReason.DEIDENTIFICATION_FAILED: 2}, bad)
+        # Ordinary codes still govern; an int code governs as its
+        # decimal string form; missing/None/empty govern as "".
+        for code, expected in (("E11.9", "E11.9"), (250, "250"),
+                               (None, ""), ("", "")):
+            result = run_pipeline([good_record(diagnosis_code=code)])
+            self.assertEqual(result["governed"][0]["diagnosis_code"],
+                             expected, code)
+        self.assertIsNone(safe_diagnosis_code("123-45-6789"))
+        self.assertEqual(safe_diagnosis_code("J45.909"), "J45.909")
+
+    def test_writers_blank_unsafe_diagnosis(self):
+        # Defense in depth: hand-built records that bypassed the
+        # pipeline gates still cannot export an identifier hiding
+        # in diagnosis_code, in either writer or export mode.
+        with tempfile.TemporaryDirectory() as tmp:
+            gov = Path(tmp) / "g.csv"
+            write_governed_csv(gov, [{
+                "member_hash": "abc", "service_date": "2026-03-15",
+                "claim_amount": 10.0,
+                "diagnosis_code": "SSN 123-45-6789"}])
+            text = gov.read_text()
+            self.assertNotIn("123-45-6789", text)
+            self.assertEqual(
+                list(csv.DictReader(io.StringIO(text)))[0]
+                ["diagnosis_code"], "")
+            for kwargs in ({}, {"date_mode": "year_only"},
+                           {"export_mode": "safe_harbor"}):
+                quar = Path(tmp) / "q.csv"
+                write_quarantine_csv(
+                    quar,
+                    [(good_record(diagnosis_code="jane@example.com"),
+                      QuarantineReason.DEIDENTIFICATION_FAILED),
+                     (good_record(diagnosis_code="E11.9"),
+                      QuarantineReason.BAD_AMOUNT)],
+                    **kwargs)
+                text = quar.read_text()
+                self.assertNotIn("jane@example.com", text, kwargs)
+                rows = list(csv.DictReader(io.StringIO(text)))
+                self.assertEqual(rows[0]["diagnosis_code"], "", kwargs)
+                self.assertEqual(rows[1]["diagnosis_code"], "E11.9",
+                                 kwargs)
+
 
 
 if __name__ == "__main__":

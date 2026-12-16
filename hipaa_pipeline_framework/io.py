@@ -711,7 +711,7 @@ from pathlib import Path
 
 from .deidentification import (date_to_year, find_identifier_values,
                                generalize_age, generalize_zip,
-                               hash_member_id)
+                               hash_member_id, safe_diagnosis_code)
 
 GOVERNED_COLUMNS = ("member_hash", "service_date",
                     "claim_amount", "diagnosis_code")
@@ -10681,8 +10681,13 @@ def write_governed_csv(path, governed):
         writer = csv.DictWriter(f, fieldnames=list(columns))
         writer.writeheader()
         for record in governed:
-            writer.writerow({col: record.get(col, "")
-                             for col in columns})
+            row = {col: record.get(col, "") for col in columns}
+            # Defense in depth: a hand-built governed record that
+            # bypassed the pipeline gates still cannot export an
+            # identifier hiding in diagnosis_code.
+            row["diagnosis_code"] = (
+                safe_diagnosis_code(row.get("diagnosis_code", "")) or "")
+            writer.writerow(row)
 
 
 def _quarantine_safe_harbor_extras(record):
@@ -10828,7 +10833,12 @@ def write_quarantine_csv(path, quarantined, date_mode="full",
             row = {
                 "member_hash": member_hash,
                 "claim_amount": record.get("claim_amount", ""),
-                "diagnosis_code": record.get("diagnosis_code", ""),
+                # Blank, never raw, when the code is unusable or
+                # identifier-shaped: the quarantine report is
+                # claimed share-safe in every export mode.
+                "diagnosis_code": (
+                    safe_diagnosis_code(
+                        record.get("diagnosis_code", "")) or ""),
                 "reason": reason,
             }
             row.update(extra)
