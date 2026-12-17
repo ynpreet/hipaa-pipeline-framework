@@ -37,12 +37,21 @@ def validate_record(record, seen):
         # as its decimal string form.
         return None, QuarantineReason.MISSING_FIELD
     try:
-        datetime.strptime(record["service_date"], "%Y-%m-%d")
+        parsed_date = datetime.strptime(record["service_date"], "%Y-%m-%d")
     except (ValueError, TypeError):
         # TypeError: a non-string date (e.g. an int epoch day from a
         # JSON feed) quarantines like any other bad date instead of
         # crashing the whole run.
         return None, QuarantineReason.BAD_DATE
+    # strptime reads single-digit components leniently, so a direct-API
+    # record (bypassing the CSV reader's normalization) with
+    # "2026-3-15" governed verbatim -- and, worse, deduped separately
+    # from the same claim written "2026-03-15", so both governed.
+    # Canonicalize once here; the dedupe key and governed record both
+    # carry the zero-padded form. Manual padding, not strftime("%Y"),
+    # which does not zero-pad years below 1000.
+    service_date = (f"{parsed_date.year:04d}-{parsed_date.month:02d}"
+                    f"-{parsed_date.day:02d}")
     try:
         if isinstance(record["claim_amount"], bool):
             raise ValueError
@@ -68,13 +77,13 @@ def validate_record(record, seen):
     diagnosis_code = safe_diagnosis_code(record.get("diagnosis_code", ""))
     if diagnosis_code is None:
         return None, QuarantineReason.DEIDENTIFICATION_FAILED
-    key = (hash_member_id(record["member_id"]), record["service_date"], amount)
+    key = (hash_member_id(record["member_id"]), service_date, amount)
     if key in seen:
         return None, QuarantineReason.DUPLICATE
     seen.add(key)
     return {
         "member_hash": key[0],
-        "service_date": record["service_date"],
+        "service_date": service_date,
         "claim_amount": amount,
         "diagnosis_code": diagnosis_code,
     }, None

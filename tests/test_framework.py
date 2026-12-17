@@ -10903,5 +10903,44 @@ class TestConfigFailClosed(unittest.TestCase):
         self.assertEqual(result["governed_count"], 1)
 
 
+class TestCanonicalServiceDate(unittest.TestCase):
+    def test_unpadded_date_governs_canonical_and_dedupes(self):
+        # Direct-API records bypass the CSV reader's normalization:
+        # "2026-3-15" previously governed verbatim and deduped
+        # separately from "2026-03-15", so the same claim governed
+        # twice. The gate now canonicalizes before keying/output.
+        result = run_pipeline([
+            good_record(service_date="2026-03-15"),
+            good_record(service_date="2026-3-15"),
+            good_record(service_date="2026-03-5",
+                        member_id="M-100002"),
+            good_record(service_date="0112-3-5",
+                        member_id="M-100003"),
+        ])
+        self.assertEqual(
+            [r["service_date"] for r in result["governed"]],
+            ["2026-03-15", "2026-03-05", "0112-03-05"])
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.DUPLICATE: 1})
+        # Impossible unpadded dates still quarantine normally.
+        result = run_pipeline([good_record(service_date="2026-2-30")])
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.BAD_DATE: 1})
+
+    def test_safe_harbor_repeat_unpadded_quarantines_same_reason(self):
+        # The dedupe-key release on Safe Harbor failure must use the
+        # canonical date, or an identical unpadded repeat would
+        # quarantine as duplicate instead of deidentification_failed.
+        cfg = default_pipeline_config()
+        cfg["governed_export_mode"] = "safe_harbor"
+        bad = good_record(service_date="2026-3-15", zip_code="bad!!")
+        result = run_pipeline([bad, dict(bad)], config=cfg)
+        self.assertEqual(result["governed_count"], 0)
+        self.assertEqual(
+            result["reasons"],
+            {QuarantineReason.DEIDENTIFICATION_FAILED: 2})
+
+
+
 if __name__ == "__main__":
     unittest.main()

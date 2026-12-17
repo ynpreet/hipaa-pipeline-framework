@@ -8062,6 +8062,37 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still Preet's
   call (both Dec 15 3:05 AM).
 
+  Dec 17, 2026 3:05 PM run: canonical service_date
+  at the quality gate (validate_record in quality.py;
+  dedupe-key release in pipeline.py). Probe first
+  confirmed direct-API records bypassing the CSV
+  reader's normalization governed with an unpadded
+  service_date verbatim ("2026-3-15"), and the same
+  claim written padded and unpadded deduped
+  separately, so both governed. Fix: the gate
+  canonicalizes the parsed date once (manual
+  zero-padding, since strftime("%Y") does not pad
+  years below 1000 -- "0112-3-5" governs as
+  "0112-03-05") and the dedupe key, governed record,
+  and Safe Harbor key release all use the canonical
+  form, so an identical unpadded Safe Harbor failure
+  repeat still quarantines as
+  deidentification_failed, not duplicate. 2 new
+  tests (suite now 503, all passing in 665.2s).
+  Demo re-verified: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), runtime 4.07s,
+  governed/quarantine/summary outputs
+  byte-identical, zero SSN-shaped strings in
+  outputs. README updated (quality line, test
+  count 501 -> 503). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g.
+  Graphite or the 2025 Engram-en rebuild, do not
+  match); single-digit trailing-year semantics still
+  an open call; CI workflow still blocked on the
+  GitHub App workflows permission and licence choice
+  still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

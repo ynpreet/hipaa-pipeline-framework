@@ -87,7 +87,10 @@ in this repo. Demos use synthetic data only.
   themselves certify a dataset as de-identified.
 - `hipaa_pipeline_framework/quality.py` — data-quality gates for
   claims-like records: required fields, real-calendar date validation
-  (a non-string date quarantines instead of crashing the run),
+  (a non-string date quarantines instead of crashing the run; an
+  unpadded date such as "2026-3-15" governs in canonical
+  "2026-03-15" form and dedupes against it, even for direct-API
+  records that bypass the CSV reader),
   positive finite amounts (NaN/inf/bool amounts quarantine, never
   govern; a huge int/Fraction amount too large for float quarantines
   as invalid_amount instead of crashing the run), member IDs as
@@ -226,7 +229,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-501 stdlib-only tests (Dec 17, 2026, all passing): hash determinism and
+503 stdlib-only tests (Dec 17, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

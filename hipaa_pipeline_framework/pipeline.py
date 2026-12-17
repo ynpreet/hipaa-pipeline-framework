@@ -98,8 +98,11 @@ def run_pipeline(records, config=None, audit_log=None):
                     reason = QuarantineReason.DEIDENTIFICATION_FAILED
                     reasons[reason] += 1
                     quarantined.append((record, reason))
+                    # clean carries the canonical service_date the
+                    # dedupe key was built from; the raw record may
+                    # hold an unpadded form ("2026-3-15").
                     seen.discard((clean["member_hash"],
-                                  record["service_date"],
+                                  clean["service_date"],
                                   clean["claim_amount"]))
                     if audit_log is not None:
                         audit_log.write("quarantined", "redacted", reason)
