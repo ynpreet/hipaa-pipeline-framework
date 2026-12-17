@@ -10499,6 +10499,86 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_engram_layout(self):
+        # An Engram-layout identifier (original Engram v2.0,
+        # 2021 -- not the 2025 Engram-en rebuild; typed on
+        # one layout while the system was set to the other,
+        # either direction; punctuation sits in the centre
+        # columns, so "." moves onto the "f" key and "/" onto
+        # the "p" key, unlike Caesar/Atbash) matches no plain
+        # pattern, so the scan also checks both layout
+        # mappings: URL, word-form and "@" email ("@" is a
+        # base key on Engram, so the inverse mapping also
+        # runs with "@" kept), MAC, SSN, reversed layout,
+        # base64/hex-of-layout combinations, and an Engram
+        # transform applied to a hex token after encoding
+        # (the hex alphabet maps reversibly). An Engram
+        # transform after base64 encoding is lossy -- "B"
+        # stays put while "b" moves to "-" -- and is not
+        # claimed.
+        for value, category in (
+                ("see .''vi:pprg]jsd?djfoxcrvsofwu,pkdid' "
+                 "listed", "url"),
+                ("see jkk/l:==,[baus;sahdxf,/udhemz=pslsk "
+                 "listed", "url"),
+                ("contact hc?o ew' ewo c' oxcrvso ew' jwr "
+                 "please", "email"),
+                ("contact cf;d iek ied fk dxf,/ud iek ae, "
+                 "please", "email"),
+                ("contact hc?ofewo@oxcrvsofjwr please",
+                 "email"),
+                ("contact cf;dhied\\dxf,/udhae, please",
+                 "email"),
+                ("device cc:--:jj:ee:oo:aa seen",
+                 "device_identifier"),
+                ("device ff:qq:aa:ii:dd:.. seen",
+                 "device_identifier"),
+                ("ssn 123]45]6789 noted", "ssn"),
+                ("ssn 123b45b6789 noted", "ssn"),
+                ("see 'didkp,uwfosvrcxofjd?dsj]grpp:iv''. "
+                 "listed", "url"),
+                ("token aGM/byBldycgZXdvIGMnIG94Y3J2c28g"
+                 "ZXcnIGp3cg== noted", "email"),
+                ("token 63663b642069656b2069656420666b20"
+                 "6478662c2f75642069656b2061652c noted",
+                 "email"),
+                ("token 6c616o6520646a7420646a6520617420"
+                 "6578616e706j6520646a7420636a6e noted",
+                 "email"),
+                ("token 6f616d6520646.7420646.6520617420"
+                 "6578616i706a6520646.7420636.6i noted",
+                 "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_engram_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      ".cvv\" -du'.ec\" 'w \"wl",
+                      "jf//w qsmkjifw ke wer",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "LmN2diIgLWR1Jy5lYyIgJ3cgInds",
+                      "2e63767622202d6475272e65632220277720"
+                      "22776c",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

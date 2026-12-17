@@ -8018,6 +8018,50 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 17, 2026 9:05 AM run: Engram-layout value scan
+  (_engram_variants in deidentification.py, wired into
+  _decoded_variants seeds, decoded-text combinations, and
+  the base64/hex decode sources, mirroring Halmak).
+  Original Engram v2.0 (2021) rows verified against two
+  published sources (binarybottle/engram-2021 layout
+  diagram; sunaku.github.io Engram 2.0 page) before
+  coding; the 2025 Engram-en rebuild is a different
+  layout and is not claimed. Probe first confirmed
+  Engram-transformed identifiers governed undetected in
+  both directions: URL
+  (".''vi:pprg]jsd?djfoxcrvsofwu,pkdid'"), word-form
+  email ("hc?o ew' ewo c' oxcrvso ew' jwr"), "@" email,
+  MAC ("cc:--:jj:ee:oo:aa"), SSN ("123]45]6789",
+  "123b45b6789"), reversed layout, base64/hex-of-layout,
+  and a layout transform applied to a hex token after
+  encoding; a layout transform after base64 encoding is
+  lossy ("B" stays put while "b" moves to "-") and is not
+  claimed. Engram does not permute the QWERTY character
+  set ("@" is a base key; QWERTY-only "`", "=", "\\", ";"
+  vs Engram-only '"', "#", "@", "?"), so two extra tables
+  keep the other layout's only-characters untouched,
+  mirroring the AZERTY colon variant. First full-suite
+  run caught one manufactured hit: an Engram variant of
+  decoded gibberish ("hTk-B::") carved a "B::" IPv6
+  candidate out of a hyphenated run; the IPv6 candidate
+  lookarounds now exclude hyphen adjacency, like the
+  SSN/IPv4/MAC anti-carving lookarounds, with all claimed
+  IPv6 forms re-verified. Also fixed the stale
+  find_identifier_values docstring (still named Halmak as
+  not matching). 2 new tests (suite now 501, all passing
+  in 672.8s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 3.90s,
+  governed/quarantine/summary outputs byte-identical,
+  zero SSN-shaped strings in outputs. README updated
+  (Engram clause, test count 499 -> 501). Next gap: value
+  scan is still pattern-only (other keyboard layouts,
+  e.g. Graphite or the 2025 Engram-en rebuild, do not
+  match); single-digit trailing-year semantics still an
+  open call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
