@@ -10767,5 +10767,42 @@ class TestDiagnosisCodeGate(unittest.TestCase):
 
 
 
+class TestConfigFailClosed(unittest.TestCase):
+    def test_unknown_or_typo_keys_refused(self):
+        # A typo'd key must not silently fall back to the default
+        # mode: "governed_export_mod" previously validated clean and
+        # ran standard mode while the caller believed Safe Harbor
+        # export (and its value scan) was on.
+        for typo in ("governed_export_mod", "safe_harbor_value_scann",
+                     "log_phii", "audit_path", 42):
+            cfg = default_pipeline_config()
+            cfg[typo] = True
+            problems = validate_config(cfg)
+            self.assertEqual(len(problems), 1, typo)
+            self.assertIn("unknown config key", problems[0], typo)
+            self.assertFalse(is_secure(cfg), typo)
+            with self.assertRaises(ValueError, msg=repr(typo)):
+                run_pipeline([good_record()], config=cfg)
+        # Every known key together still validates clean.
+        self.assertEqual(validate_config(default_pipeline_config()), [])
+
+    def test_non_dict_config_refused_not_crash(self):
+        # A non-dict config (None, a string, a list from a malformed
+        # config file) is one clear problem the pipeline refuses on,
+        # not an AttributeError out of .get.
+        for bad in (None, "secure", 42, [], [("log_phi", False)]):
+            self.assertEqual(
+                validate_config(bad),
+                ["config must be a dict of known settings"], bad)
+            self.assertFalse(is_secure(bad), bad)
+            if bad is not None:
+                with self.assertRaises(ValueError, msg=repr(bad)):
+                    run_pipeline([good_record()], config=bad)
+        # config=None still means "secure defaults" at the pipeline
+        # entry point, unchanged.
+        result = run_pipeline([good_record()], config=None)
+        self.assertEqual(result["governed_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

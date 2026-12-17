@@ -4,11 +4,14 @@ A governed pipeline should fail closed: encryption at rest on, audit
 logging on, failed records quarantined (never silently dropped), and
 no PHI in logs. validate_config reports every insecure setting so a
 caller can refuse to start an unsafe pipeline instead of guessing.
+It also refuses a non-dict config and any unknown key: a typo'd key
+("governed_export_mod") must not silently fall back to the default
+mode while the caller believes Safe Harbor export is on.
 """
 
-# Secure defaults. Callers copy and override only non-security fields
-# (e.g. audit path); validate_config rejects any override that would
-# weaken a security default.
+# Secure defaults. Callers copy and override known keys only;
+# validate_config rejects any override that would weaken a security
+# default, and any key it does not recognize.
 DEFAULT_CONFIG = {
     "encryption_at_rest": True,
     "audit_enabled": True,
@@ -49,6 +52,8 @@ DEFAULT_CONFIG = {
     "quarantine_export_mode": "standard",
 }
 
+KNOWN_CONFIG_KEYS = frozenset(DEFAULT_CONFIG)
+
 GOVERNED_DATE_MODES = ("full", "year_only")
 QUARANTINE_DATE_MODES = ("full", "year_only")
 GOVERNED_EXPORT_MODES = ("standard", "safe_harbor")
@@ -62,7 +67,18 @@ def default_pipeline_config():
 
 def validate_config(config):
     """Return a list of problems; empty list means secure to run."""
+    if not isinstance(config, dict):
+        # A non-dict config (None, a string, a list from a malformed
+        # config file) is one clear problem, not an AttributeError
+        # out of .get that callers cannot tell from a bug.
+        return ["config must be a dict of known settings"]
     errors = []
+    for key in sorted(config, key=repr):
+        if key not in KNOWN_CONFIG_KEYS:
+            # Unknown keys fail closed: silently ignoring one turns
+            # a typo ("governed_export_mod", "log_phii") into a run
+            # in the default mode the caller never asked for.
+            errors.append(f"unknown config key {key!r}")
     if config.get("encryption_at_rest") is not True:
         errors.append("encryption_at_rest must be True")
     if config.get("audit_enabled") is not True:

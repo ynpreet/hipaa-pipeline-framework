@@ -7961,6 +7961,38 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still Preet's
   call (both Dec 15 3:05 AM).
 
+  Dec 16, 2026 9:05 PM run: config fail-closed hardening
+  (validate_config in config.py) instead of another
+  identifier transform. Probe first confirmed two holes:
+  a typo'd key ("governed_export_mod" = "safe_harbor",
+  "safe_harbor_value_scann", "log_phii") validated clean
+  and is_secure returned True, so the pipeline silently
+  ran standard mode while the caller believed Safe
+  Harbor export and its value scan were on; and a
+  non-dict config (None/"secure"/42/[]) crashed with
+  AttributeError out of .get instead of refusing. Fix:
+  validate_config refuses any unknown key by name and
+  returns one clear problem for a non-dict config, so
+  run_pipeline raises its usual ValueError refusal;
+  config=None at the pipeline entry point still means
+  secure defaults, unchanged. 2 new tests (suite now
+  497, all passing in 648.0s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  runtime 3.63s, governed/quarantine/summary outputs
+  byte-identical, zero SSN-shaped strings in outputs.
+  README updated (config line, test count 495 -> 497).
+  Next gap: claim_amount as a huge int (10**400) raises
+  OverflowError out of float() in validate_record
+  instead of quarantining as invalid_amount (probed
+  this run, not yet fixed); value scan is still
+  pattern-only (other keyboard layouts, e.g. Engram
+  transforms, do not match); single-digit trailing-year
+  semantics still an open call; CI workflow still
+  blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15
+  3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

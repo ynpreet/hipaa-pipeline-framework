@@ -116,7 +116,8 @@ in this repo. Demos use synthetic data only.
   `quarantine_export_mode` picks the quarantine-export shape the
   same way (`"standard"` default, or `"safe_harbor"` with the
   optional fields generalized per-field on export); any other
-  value is refused.
+  value is refused, as are unknown/typo'd keys and a non-dict
+  config (fail closed — a typo must not silently run a default mode).
 - `hipaa_pipeline_framework/pipeline.py` — `run_pipeline`: ties the
   blocks together — refuses insecure configs (fail closed), runs
   every record through the quality gates, quarantines failures with
@@ -217,7 +218,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-495 stdlib-only tests (Dec 16, 2026, all passing): hash determinism and
+497 stdlib-only tests (Dec 16, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
@@ -240,7 +241,7 @@ refused, CLI flag), every quality gate (missing field,
 impossible/non-ISO date, invalid amount, duplicate), audit-log
 JSON-lines output, read-back, and summary tallies, secure-default config validation
 (defaults secure, each insecure override flagged, defaults are fresh
-copies), pipeline orchestration (govern/quarantine, counts,
+copies, unknown/typo'd keys and non-dict configs refused), pipeline orchestration (govern/quarantine, counts,
 fail-closed config, one audit entry per record, run-summary counts
 and quarantine rate), and CSV I/O (rows
 feed the pipeline, governed CSV drops identifiers, quarantine CSV
