@@ -220,6 +220,25 @@ class TestQualityGates(unittest.TestCase):
             self.assertEqual(reason, QuarantineReason.BAD_AMOUNT,
                              bad_amount)
 
+    def test_huge_amount_quarantined_not_raised(self):
+        # float(10**400) raises OverflowError, not ValueError: a
+        # huge int/Fraction amount from a JSON feed must quarantine
+        # as invalid_amount, not crash the run.
+        from fractions import Fraction
+        for bad_amount in (10 ** 400, -(10 ** 400),
+                           Fraction(10 ** 400, 1)):
+            clean, reason = validate_record(
+                good_record(claim_amount=bad_amount), set())
+            self.assertIsNone(clean)
+            self.assertEqual(reason, QuarantineReason.BAD_AMOUNT)
+
+    def test_huge_amount_does_not_crash_pipeline(self):
+        result = run_pipeline(
+            [good_record(claim_amount=10 ** 400), good_record()])
+        self.assertEqual(result["governed_count"], 1)
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.BAD_AMOUNT: 1})
+
     def test_non_string_date_quarantined_not_raised(self):
         # A JSON feed can hand over an int date; that must quarantine
         # the one record, not crash the run with TypeError.

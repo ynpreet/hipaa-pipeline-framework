@@ -7993,6 +7993,31 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   licence choice still Preet's call (both Dec 15
   3:05 AM).
 
+  Dec 17, 2026 3:05 AM run: huge-amount overflow
+  hardening (validate_record in quality.py). Probe
+  first confirmed claim_amount as a huge int
+  (10**400, either sign) or Fraction raised
+  OverflowError out of float() and crashed
+  run_pipeline, while "1e400"/Decimal overflow
+  already quarantined as invalid_amount via inf.
+  Fix: OverflowError joins ValueError/TypeError in
+  the amount gate, so an unrepresentable amount
+  quarantines as invalid_amount and the run
+  continues. 2 new tests (suite now 499, all
+  passing in 652.9s). Demo re-verified: 10,000 in
+  -> 1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), runtime
+  3.67s, governed/quarantine/summary outputs
+  byte-identical, zero SSN-shaped strings in
+  outputs. README updated (quality line, test
+  count 497 -> 499). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g.
+  Engram transforms, do not match); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

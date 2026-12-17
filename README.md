@@ -83,7 +83,9 @@ in this repo. Demos use synthetic data only.
   claims-like records: required fields, real-calendar date validation
   (a non-string date quarantines instead of crashing the run),
   positive finite amounts (NaN/inf/bool amounts quarantine, never
-  govern), member IDs as string or int (an int ID hashes as its
+  govern; a huge int/Fraction amount too large for float quarantines
+  as invalid_amount instead of crashing the run), member IDs as
+  string or int (an int ID hashes as its
   decimal string form and dedupes with it; a blank or
   list/dict/bytes/bool/float ID, or a non-dict row, quarantines
   instead of governing under a hash of spaces or crashing), dedupe,
@@ -218,7 +220,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-497 stdlib-only tests (Dec 16, 2026, all passing): hash determinism and
+499 stdlib-only tests (Dec 17, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

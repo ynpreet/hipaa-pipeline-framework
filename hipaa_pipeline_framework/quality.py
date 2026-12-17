@@ -51,7 +51,10 @@ def validate_record(record, seen):
         # lets NaN (and +inf) govern and poison downstream sums/JSON.
         if not math.isfinite(amount) or amount <= 0:
             raise ValueError
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
+        # OverflowError: a huge int/Fraction amount (10**400 from a
+        # JSON feed) is too large for float(); it quarantines like
+        # any other invalid amount instead of crashing the run.
         return None, QuarantineReason.BAD_AMOUNT
     from .deidentification import hash_member_id, safe_diagnosis_code
 
