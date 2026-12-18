@@ -8122,6 +8122,39 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still Preet's
   call (both Dec 15 3:05 AM).
 
+
+  Dec 18, 2026 3:05 AM run: tamper-evident audit trail
+  (hash chain in audit.py). Probe first confirmed an
+  edited audit entry (action and member_hash rewritten)
+  read back clean through entries() and summary() --
+  the trail had no integrity check at all. Fix: every
+  entry now carries prev_hash and entry_hash (SHA-256
+  over canonical JSON, genesis prev_hash for the first
+  entry); AuditLog.verify_chain() returns valid /
+  entries / broken_at and reports the first edited,
+  deleted, or reordered entry; pre-chain legacy entries
+  are accepted only as a prefix and chain forward from
+  their digest, so tampering with them after chaining
+  is detected; appending to a corrupt trail (last line
+  not a JSON object) is refused. Append stays O(1) in
+  trail size via a tail read (10,000 writes in 1.29s
+  probed). Documented as tamper-evidence, not
+  tamper-proofing. 2 new tests (suite now 507, all
+  passing in 656.9s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), runtime
+  5.27s (up from 4.04s -- per-entry chaining),
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings in outputs. README updated
+  (audit line, test count 505 -> 507). Next gap:
+  value scan is still pattern-only (other keyboard
+  layouts, e.g. the 2025 Engram-en rebuild, do not
+  match); single-digit trailing-year semantics still
+  an open call; CI workflow still blocked on the
+  GitHub App workflows permission and licence choice
+  still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

@@ -353,6 +353,79 @@ class TestAuditLog(unittest.TestCase):
             self.assertIsNotNone(ts.tzinfo)
             self.assertEqual(entries[0]["action"], "governed")
 
+    def test_hash_chain_verifies_and_detects_tampering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.jsonl"
+            log = AuditLog(path)
+            self.assertEqual(log.verify_chain(),
+                             {"valid": True, "entries": 0,
+                              "broken_at": None})
+            log.write("governed", "abc123")
+            log.write("quarantined", "redacted",
+                      QuarantineReason.BAD_DATE)
+            log.write("governed", "def456")
+            self.assertEqual(log.verify_chain(),
+                             {"valid": True, "entries": 3,
+                              "broken_at": None})
+            entries = log.entries()
+            self.assertEqual(entries[0]["prev_hash"], "0" * 64)
+            self.assertEqual(entries[1]["prev_hash"],
+                             entries[0]["entry_hash"])
+            # Editing an earlier entry breaks the chain there,
+            # instead of reading back clean.
+            lines = path.read_text().splitlines()
+            edited = json.loads(lines[0])
+            edited["action"] = "quarantined"
+            lines[0] = json.dumps(edited)
+            path.write_text("\n".join(lines) + "\n")
+            self.assertEqual(log.verify_chain(),
+                             {"valid": False, "entries": 3,
+                              "broken_at": 0})
+            # Deleting a middle entry breaks it at the next entry.
+            log2_path = Path(tmp) / "audit2.jsonl"
+            log2 = AuditLog(log2_path)
+            for member in ("a", "b", "c"):
+                log2.write("governed", member)
+            kept = log2_path.read_text().splitlines()
+            log2_path.write_text(
+                "\n".join([kept[0], kept[2]]) + "\n")
+            self.assertEqual(log2.verify_chain(),
+                             {"valid": False, "entries": 2,
+                              "broken_at": 1})
+
+    def test_chain_extends_legacy_trail_and_refuses_corrupt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.jsonl"
+            # A pre-chain (legacy) entry, then chained appends.
+            path.write_text(json.dumps({
+                "timestamp": "2026-01-01T00:00:00+00:00",
+                "action": "governed", "member_hash": "old",
+                "reason": None}) + "\n")
+            log = AuditLog(path)
+            log.write("governed", "new")
+            self.assertEqual(log.verify_chain(),
+                             {"valid": True, "entries": 2,
+                              "broken_at": None})
+            # Tampering with the legacy entry after chaining is
+            # detected at the first chained entry.
+            lines = path.read_text().splitlines()
+            legacy = json.loads(lines[0])
+            legacy["member_hash"] = "tampered"
+            lines[0] = json.dumps(legacy)
+            path.write_text("\n".join(lines) + "\n")
+            self.assertEqual(log.verify_chain(),
+                             {"valid": False, "entries": 2,
+                              "broken_at": 1})
+            # A corrupt trail neither verifies nor accepts appends.
+            corrupt = Path(tmp) / "corrupt.jsonl"
+            corrupt.write_text("not json\n")
+            bad_log = AuditLog(corrupt)
+            self.assertEqual(bad_log.verify_chain(),
+                             {"valid": False, "entries": 1,
+                              "broken_at": 0})
+            with self.assertRaises(ValueError):
+                bad_log.write("governed", "abc123")
+
 
 class TestConfig(unittest.TestCase):
     def test_defaults_are_secure(self):

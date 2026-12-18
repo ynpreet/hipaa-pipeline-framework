@@ -114,7 +114,14 @@ in this repo. Demos use synthetic data only.
   trail for governed and quarantined records; every entry carries a
   UTC timestamp, `AuditLog.entries()` reads the trail back in
   order for review, and `AuditLog.summary()` tallies the trail by
-  action and by quarantine reason.
+  action and by quarantine reason. Entries are hash-chained
+  (`prev_hash`/`entry_hash`, SHA-256 over canonical JSON) and
+  `AuditLog.verify_chain()` reports the first edited, deleted, or
+  reordered entry instead of reading a tampered trail back clean;
+  pre-chain legacy entries chain forward from their digest, and
+  appending to a corrupt trail is refused. Tamper-evidence, not
+  tamper-proofing — production still needs retention, access
+  control, and external anchoring.
 - `hipaa_pipeline_framework/config.py` — pipeline config template
   with secure defaults (encryption at rest, audit on, quarantine on
   failure, no PHI in logs) plus validation that refuses insecure
@@ -233,7 +240,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-505 stdlib-only tests (Dec 17, 2026, all passing): hash determinism and
+507 stdlib-only tests (Dec 18, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
