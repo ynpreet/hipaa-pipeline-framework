@@ -8155,6 +8155,36 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   GitHub App workflows permission and licence choice
   still Preet's call (both Dec 15 3:05 AM).
 
+  Dec 18, 2026 9:05 AM run: canonical member ID at
+  the hash (hash_member_id in deidentification.py).
+  Probe first confirmed a direct-API record bypassing
+  the CSV reader's value trimming governed under a
+  different member hash when its ID was padded
+  (" M1 " vs "M1"), so the same claim governed twice
+  instead of deduping; hash_member_id("") and
+  hash_member_id("   ") also hashed an empty identity
+  instead of failing closed. Fix: string IDs are
+  stripped before hashing (interior whitespace stays
+  part of the ID), blank IDs raise ValueError like
+  every other unusable identity, and the quarantine
+  export now writes a blank member_hash for a
+  spaces-only ID instead of a hash of spaces. 2 new
+  tests (suite now 509, all passing in 653.9s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 5.50s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings and zero raw member IDs in
+  outputs. README updated (member-ID line, test count
+  507 -> 509). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. the 2025
+  Engram-en rebuild, do not match); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App workflows
+  permission and licence choice still Preet's call
+  (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

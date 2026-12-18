@@ -11090,6 +11090,57 @@ class TestCanonicalServiceDate(unittest.TestCase):
             {QuarantineReason.DEIDENTIFICATION_FAILED: 2})
 
 
+class TestCanonicalMemberId(unittest.TestCase):
+    def test_padded_member_id_hashes_as_plain_and_blank_refused(self):
+        # Direct-API records bypass the CSV reader's value trimming:
+        # " M-100001 " previously hashed as a different member from
+        # "M-100001", and a blank ID hashed the empty string instead
+        # of failing closed like every other unusable identity.
+        self.assertEqual(hash_member_id(" M-100001 "),
+                         hash_member_id("M-100001"))
+        self.assertEqual(hash_member_id("\t123\n"),
+                         hash_member_id(123))
+        # Interior whitespace is part of the ID, not padding.
+        self.assertNotEqual(hash_member_id("M 100001"),
+                            hash_member_id("M100001"))
+        for blank in ("", "   ", "\t\n"):
+            with self.assertRaises(ValueError, msg=repr(blank)):
+                hash_member_id(blank)
+
+    def test_padded_member_id_dedupes_with_plain_form(self):
+        # The same claim written padded and plain is one claim: the
+        # second quarantines as duplicate, in standard mode and on
+        # the Safe Harbor failure path (whose dedupe-key release
+        # must also see the canonical hash). A spaces-only ID still
+        # quarantines as missing, and its quarantine export now
+        # writes a blank member_hash instead of a hash of spaces.
+        result = run_pipeline([
+            good_record(member_id="M-100001"),
+            good_record(member_id=" M-100001 "),
+            good_record(member_id="   "),
+        ])
+        self.assertEqual(result["governed_count"], 1)
+        self.assertEqual(
+            result["reasons"],
+            {QuarantineReason.DUPLICATE: 1,
+             QuarantineReason.MISSING_FIELD: 1})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(path, result["quarantined"])
+            rows = list(csv.DictReader(io.StringIO(path.read_text())))
+            self.assertEqual(
+                [row["member_hash"] for row in rows],
+                [hash_member_id("M-100001"), ""])
+        cfg = default_pipeline_config()
+        cfg["governed_export_mode"] = "safe_harbor"
+        bad = good_record(member_id=" M-100001 ", zip_code="bad!!")
+        result = run_pipeline([bad, dict(bad)], config=cfg)
+        self.assertEqual(result["governed_count"], 0)
+        self.assertEqual(
+            result["reasons"],
+            {QuarantineReason.DEIDENTIFICATION_FAILED: 2})
+
+
 
 if __name__ == "__main__":
     unittest.main()

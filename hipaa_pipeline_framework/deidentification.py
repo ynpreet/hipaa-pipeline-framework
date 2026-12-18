@@ -303,16 +303,23 @@ def _contains_ipv6(value: str) -> bool:
 
 
 def hash_member_id(member_id) -> str:
-    """Hash a member ID: str as-is, int via its decimal string form
-    (so 123 and "123" hash identically and dedupe together, as JSON
-    feeds often carry numeric IDs). Anything else (bool, float,
-    list, dict, bytes, None) raises ValueError — fail closed rather
-    than crash with AttributeError or hash a repr."""
+    """Hash a member ID: str with surrounding whitespace stripped,
+    int via its decimal string form (so 123, "123", and " 123 " hash
+    identically and dedupe together, as JSON feeds often carry
+    numeric IDs and direct-API records bypass the CSV reader's
+    value trimming — a padded " M-1 " previously hashed as a
+    different member, so the same claim governed twice instead of
+    deduping). A blank/whitespace-only string has no identity to
+    hash and raises ValueError, as does anything else (bool, float,
+    list, dict, bytes, None) — fail closed rather than crash with
+    AttributeError or hash a repr."""
     if isinstance(member_id, bool) or not isinstance(
             member_id, (str, int)):
         raise ValueError("member_id must be a string or integer")
-    return hashlib.sha256(
-        str(member_id).encode()).hexdigest()[:16]
+    canonical = str(member_id).strip()
+    if not canonical:
+        raise ValueError("member_id must not be blank")
+    return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
 def strip_identifiers(record: dict) -> dict:

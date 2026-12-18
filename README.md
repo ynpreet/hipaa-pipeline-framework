@@ -99,7 +99,10 @@ in this repo. Demos use synthetic data only.
   govern; a huge int/Fraction amount too large for float quarantines
   as invalid_amount instead of crashing the run), member IDs as
   string or int (an int ID hashes as its
-  decimal string form and dedupes with it; a blank or
+  decimal string form and dedupes with it, and a padded ID such as
+  " M-100001 " hashes as its trimmed form and dedupes with it,
+  even for direct-API records that bypass the CSV reader's value
+  trimming; a blank or
   list/dict/bytes/bool/float ID, or a non-dict row, quarantines
   instead of governing under a hash of spaces or crashing), dedupe,
   and a diagnosis-code gate (`safe_diagnosis_code`): the one
@@ -240,7 +243,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-507 stdlib-only tests (Dec 18, 2026, all passing): hash determinism and
+509 stdlib-only tests (Dec 18, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
