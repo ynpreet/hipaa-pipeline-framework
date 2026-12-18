@@ -210,10 +210,11 @@ class TestQualityGates(unittest.TestCase):
 
     def test_non_finite_and_bool_amounts_quarantined(self):
         # NaN/inf parse as floats and NaN is not <= 0, so without a
-        # finiteness check they governed; True is float 1.0.
-        # (False is falsy, so it already quarantines as missing.)
+        # finiteness check they governed; True is float 1.0 and
+        # False is a present-but-falsy amount, so both quarantine
+        # as invalid_amount, not missing.
         for bad_amount in ("nan", "NaN", "inf", "-inf",
-                           float("nan"), float("inf"), True):
+                           float("nan"), float("inf"), True, False):
             clean, reason = validate_record(
                 good_record(claim_amount=bad_amount), set())
             self.assertIsNone(clean, bad_amount)
@@ -11140,6 +11141,55 @@ class TestCanonicalMemberId(unittest.TestCase):
             result["reasons"],
             {QuarantineReason.DEIDENTIFICATION_FAILED: 2})
 
+
+
+class TestPresentButFalsyRequiredFields(unittest.TestCase):
+    def test_zero_member_id_governs_and_dedupes_with_string_form(self):
+        # member_id 0 is a real int ID: it hashes as "0" and
+        # dedupes with the string form, like 123/"123". The old
+        # falsy missing-field check quarantined 0 as
+        # missing_required_field while "0" governed, so the same
+        # claim's fate depended on the feed's JSON typing.
+        self.assertEqual(hash_member_id(0), hash_member_id("0"))
+        result = run_pipeline([good_record(member_id=0),
+                               good_record(member_id="0")])
+        self.assertEqual(result["governed_count"], 1)
+        self.assertEqual(result["governed"][0]["member_hash"],
+                         hash_member_id("0"))
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.DUPLICATE: 1})
+
+    def test_present_but_falsy_values_get_their_own_reason(self):
+        # Present-but-falsy is not missing: a zero/False amount is
+        # invalid_amount and a zero/False date is
+        # unparseable_date, while absent/None/"" stays
+        # missing_required_field for every required field.
+        for bad_amount in (0, 0.0, False):
+            clean, reason = validate_record(
+                good_record(claim_amount=bad_amount), set())
+            self.assertIsNone(clean, bad_amount)
+            self.assertEqual(reason, QuarantineReason.BAD_AMOUNT,
+                             bad_amount)
+        for bad_date in (0, False):
+            clean, reason = validate_record(
+                good_record(service_date=bad_date), set())
+            self.assertIsNone(clean, bad_date)
+            self.assertEqual(reason, QuarantineReason.BAD_DATE,
+                             bad_date)
+        for field in ("member_id", "service_date", "claim_amount"):
+            for missing in (None, ""):
+                clean, reason = validate_record(
+                    good_record(**{field: missing}), set())
+                self.assertIsNone(clean, (field, missing))
+                self.assertEqual(
+                    reason, QuarantineReason.MISSING_FIELD,
+                    (field, missing))
+            rec = good_record()
+            del rec[field]
+            clean, reason = validate_record(rec, set())
+            self.assertIsNone(clean, field)
+            self.assertEqual(reason, QuarantineReason.MISSING_FIELD,
+                             field)
 
 
 if __name__ == "__main__":

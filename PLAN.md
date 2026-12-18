@@ -8185,6 +8185,37 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   permission and licence choice still Preet's call
   (both Dec 15 3:05 AM).
 
+  Dec 18, 2026 3:05 PM run: present-but-falsy
+  required fields (validate_record in quality.py).
+  Probe first confirmed member_id 0 quarantined as
+  missing_required_field while "0" governed (falsy
+  missing-field check), so the same claim's fate
+  depended on the feed's JSON typing, and
+  claim_amount 0/False and service_date 0/False
+  were mislabelled missing instead of
+  invalid_amount / unparseable_date. Fix: missing
+  means absent, None, or "" only; present-but-falsy
+  values reach their own gate -- member_id 0
+  governs and dedupes with "0" like 123/"123",
+  zero/False amounts quarantine as invalid_amount,
+  zero/False dates as unparseable_date. 2 new tests
+  (suite now 511, all passing in 654.7s; the bool-
+  amount test now covers False as invalid_amount).
+  Demo re-verified: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), runtime 5.54s,
+  governed/quarantine/summary outputs
+  byte-identical, demo audit chain valid over
+  10,000 entries, zero SSN-shaped strings and zero
+  raw member IDs in outputs. README updated
+  (quality line, test count 509 -> 511). Next gap:
+  value scan is still pattern-only (other keyboard
+  layouts, e.g. the 2025 Engram-en rebuild, do not
+  match); single-digit trailing-year semantics
+  still an open call; CI workflow still blocked on
+  the GitHub App workflows permission and licence
+  choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

@@ -104,7 +104,11 @@ in this repo. Demos use synthetic data only.
   even for direct-API records that bypass the CSV reader's value
   trimming; a blank or
   list/dict/bytes/bool/float ID, or a non-dict row, quarantines
-  instead of governing under a hash of spaces or crashing), dedupe,
+  instead of governing under a hash of spaces or crashing;
+  member_id 0 governs and dedupes with "0" — present-but-falsy
+  required values reach their own gate, so a zero/False amount
+  quarantines as invalid_amount and a zero/False date as
+  unparseable_date, never mislabelled missing), dedupe,
   and a diagnosis-code gate (`safe_diagnosis_code`): the one
   free-text-ish field governed output keeps is scanned, so an
   identifier hiding in it ("SSN 123-45-6789", an email, a phone) or
@@ -243,7 +247,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-509 stdlib-only tests (Dec 18, 2026, all passing): hash determinism and
+511 stdlib-only tests (Dec 18, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

@@ -24,7 +24,17 @@ def validate_record(record, seen):
         # quarantines like a record with no fields, not a crash.
         return None, QuarantineReason.MISSING_FIELD
     for field in ("member_id", "service_date", "claim_amount"):
-        if not record.get(field):
+        # Missing means absent, None, or "" -- not merely falsy.
+        # A present-but-falsy value reaches its own gate below:
+        # member_id 0 is a real int ID (hashes as "0", dedupes with
+        # the string form, exactly like 123/"123"), claim_amount
+        # 0/False is invalid_amount, and service_date 0/False is
+        # unparseable_date. The old falsy check quarantined all of
+        # them as missing_required_field, so the same claim
+        # governed or not depending on whether a JSON feed wrote
+        # the ID as 0 or "0", and zero amounts were mislabelled.
+        if field not in record or record[field] is None or (
+                record[field] == ""):
             return None, QuarantineReason.MISSING_FIELD
     member_id = record["member_id"]
     if isinstance(member_id, bool) or not isinstance(
