@@ -10579,6 +10579,82 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_graphite_layout(self):
+        # A Graphite-layout identifier (typed on one layout
+        # while the system was set to the other, either
+        # direction; "." moves onto the "," key and "-" onto
+        # the "." key, unlike Caesar/Atbash) matches no plain
+        # pattern, so the scan also checks both layout
+        # mappings: URL, word-form email, MAC, IPv4, reversed
+        # layout, base64/hex-of-layout combinations, and a
+        # Graphite transform applied to a hex token after
+        # encoding (the hex alphabet maps reversibly). A
+        # Graphite transform after base64 encoding is lossy
+        # -- "Y" stays put while "y" moves to "'" -- and is
+        # not claimed.
+        for value, category in (
+                ("see yzzjr://p'[meokom-dxnpjed-uwg/coroz "
+                 "listed", "url"),
+                ("see jddmf://ch.vw;a;v,lxkcmwl,isg/b;f;d "
+                 "listed", "url"),
+                ("contact hnkd tuz tud nz dxnpjed tuz mup "
+                 "please", "email"),
+                ("contact pkal eid eil kd lxkcmwl eid vic "
+                 "please", "email"),
+                ("device nn:vv:mm:tt:dd:11 seen",
+                 "device_identifier"),
+                ("device kk:qq:vv:ee:ll:11 seen",
+                 "device_identifier"),
+                ("host 192-168-1-1 noted", "ip_address"),
+                ("host 192,168,1,1 noted", "ip_address"),
+                ("see zoroc/gwu-dejpnxd-mokoem['p//:rjzzy "
+                 "listed", "url"),
+                ("token aG5rZCB0dXogdHVkIG56IGR4bnBqZWQg"
+                 "dHV6IG11cA== noted", "email"),
+                ("token cGthbCBlaWQgZWlsIGtkIGx4a2Ntd2wg"
+                 "ZWlkIHZpYw== noted", "email"),
+                ("token 686e6b642074757a20747564206e7a20"
+                 "64786e706a65642074757a206d7570 noted",
+                 "email"),
+                ("token 706b616c206569642065696c206b6420"
+                 "6c786b636d776c2065696420766963 noted",
+                 "email"),
+                ("token 6n616d6520646s7420646s6520617420"
+                 "6578616t706m6520646s7420636s6t noted",
+                 "email"),
+                ("token 6k616l6520646u7420646u6520617420"
+                 "6578616e706v6520646u7420636u6e noted",
+                 "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_graphite_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "jnzodkz rddk nz meokom",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "am56b2RreiByZGRrIG56IG1lb2tvbQ==",
+                      "6a6e7a6f646b7a207264646b206e7a206d65"
+                      "6f6b6f6d",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

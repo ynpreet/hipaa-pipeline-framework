@@ -8093,6 +8093,35 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   GitHub App workflows permission and licence choice
   still Preet's call (both Dec 15 3:05 AM).
 
+  Dec 17, 2026 9:05 PM run: Graphite-layout value
+  scan (deidentification.py). Rows verified against
+  the rdavison/graphite-layout repo ASCII diagram and
+  the xkeyboard-config Graphite variant before coding.
+  Probe first confirmed Graphite-transformed identifiers
+  governed undetected in both directions: URL
+  ("yzzjr://p'[meokom-dxnpjed-uwg/coroz"), word-form
+  email ("hnkd tuz tud nz dxnpjed tuz mup"), MAC
+  ("nn:vv:mm:tt:dd:11"), IPv4 ("192-168-1-1"), and
+  reversed layout; "@" email and SSN forms were already
+  caught by existing patterns. Graphite permutes the
+  same character set as QWERTY, so two tables suffice,
+  mirroring Halmak; reversed, base64/hex-of-layout, and
+  layout-after-hex forms unfold, layout-after-base64 is
+  lossy ("Y" stays put while "y" moves to "'") and is
+  not claimed. 2 new tests (suite now 505, all passing
+  in 651.8s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 4.04s,
+  governed/quarantine/summary outputs byte-identical,
+  zero SSN-shaped strings in outputs. README updated
+  (Graphite clause, test count 503 -> 505). Next gap:
+  value scan is still pattern-only (other keyboard
+  layouts, e.g. the 2025 Engram-en rebuild, do not
+  match); single-digit trailing-year semantics still an
+  open call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

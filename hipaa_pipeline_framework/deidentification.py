@@ -102,10 +102,16 @@ either direction (original Engram v2.0, 2021 -- not the
 "hc?ofewo@oxcrvsofjwr"), including an Engram transform
 applied to a hex token after encoding (an Engram
 transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Graphite-layout forms in
+either direction ("yzzjr://p'[meokom-dxnpjed-uwg/coroz",
+"hnkd tuz tud nz dxnpjed tuz mup"), including a Graphite
+transform applied to a hex token after encoding (a Graphite
+transform after base64 encoding is lossy the same way, so
 that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Graphite) will not match, so
+another keyboard layout, such as the 2025 Engram-en
+rebuild) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -814,6 +820,38 @@ def _engram_variants(value: str) -> list:
     return [value.translate(table) for table in _ENGRAM_TABLES]
 
 
+# Graphite rows at the same physical key positions as QWERTY,
+# for the same layout transform. Digits, "`", "\\", and "/"
+# stay, but "." moves onto the "," key, "-" onto the "." key,
+# and ";" onto the "[" key, so a transformed URL
+# ("yzzjr://p'[meokom-dxnpjed-uwg/coroz"), word-form email
+# ("hnkd tuz tud nz dxnpjed tuz mup"), MAC
+# ("nn:vv:mm:tt:dd:11"), and IPv4 ("192-168-1-1") all match
+# no plain pattern. The two layouts permute the same
+# character set, so each direction is the other's exact
+# inverse on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay put
+# ("Y" while "y" moves to "'"), so a Graphite transform
+# after base64 encoding is lossy and is not claimed.
+_GRAPHITE_ROWS = ("`1234567890[]", "bldwz'fouj;=\\",
+                  "nrtsgyhaei,", "qxmcvkp.-/")
+
+_GRAPHITE_TABLES = (_layout_table(_QWERTY_ROWS, _GRAPHITE_ROWS),
+                    _layout_table(_GRAPHITE_ROWS, _QWERTY_ROWS))
+
+
+def _graphite_variants(value: str) -> list:
+    """The value mapped QWERTY->Graphite and Graphite->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _GRAPHITE_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1050,6 +1088,17 @@ def _decoded_variants(value: str) -> list:
     "7420636a6e", QWERTY->Engram of the hex word-form email)
     unfolds too -- the hex alphabet maps reversibly, unlike
     base64, where "B" stays put while "b" moves to "-".
+    Graphite-layout forms seed the chain the same way
+    ("yzzjr://p'[meokom-dxnpjed-uwg/coroz", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Graphite
+    mappings of the value, so a Graphite transform applied
+    to a hex token after encoding
+    ("6n616d6520646s7420646s65206174206578616t706m6520646s"
+    "7420636s6t", QWERTY->Graphite of the hex word-form
+    email) unfolds too -- the hex alphabet maps reversibly,
+    unlike base64, where "Y" stays put while "y" moves
+    to "'".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1076,6 +1125,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_halmak_variants(value[::-1]))
     seeds.extend(_engram_variants(value))
     seeds.extend(_engram_variants(value[::-1]))
+    seeds.extend(_graphite_variants(value))
+    seeds.extend(_graphite_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1102,6 +1153,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_halmak_variants(text[::-1]))
         seeds.extend(_engram_variants(text))
         seeds.extend(_engram_variants(text[::-1]))
+        seeds.extend(_graphite_variants(text))
+        seeds.extend(_graphite_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1113,7 +1166,8 @@ def _decoded_variants(value: str) -> list:
                    *_azerty_variants(value),
                    *_norman_variants(value),
                    *_halmak_variants(value),
-                   *_engram_variants(value)):
+                   *_engram_variants(value),
+                   *_graphite_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
