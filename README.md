@@ -166,7 +166,11 @@ in this repo. Demos use synthetic data only.
   `safe_harbor` export mode governed records carry the optional
   fields generalized (ZIP-3, `"90+"`, every date year-only), and a
   record whose optional fields cannot be generalized quarantines
-  as `deidentification_failed` instead of governing raw. With
+  as `deidentification_failed` instead of governing raw; a
+  blank/whitespace-only optional field is omitted (as the CSV
+  reader's trimming would leave it) rather than quarantining the
+  claim, a padded state is trimmed, and a falsy non-blank ZIP
+  (`0`/`False`) fails closed like any other bad ZIP. With
   `safe_harbor_value_scan` on, an identifier-shaped value hiding in
   a passthrough field quarantines the same way.
 - `hipaa_pipeline_framework/io.py` — CSV in/out: `read_claims_csv`
@@ -252,7 +256,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-513 stdlib-only tests (Dec 18, 2026, all passing): hash determinism and
+515 stdlib-only tests (Dec 19, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

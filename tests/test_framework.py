@@ -11234,5 +11234,62 @@ class TestPaddedDirectApiFields(unittest.TestCase):
             ["E11.9", ""])
 
 
+class TestSafeHarborBlankOptionalFields(unittest.TestCase):
+    def test_blank_optional_fields_govern_and_state_trims(self):
+        # The CSV reader trims every value, so a spaces-only
+        # optional field arrives as "" (omitted) from CSV; from a
+        # padding direct-API feed it quarantined the whole claim
+        # as deidentification_failed (ZIP/age/date), while a
+        # padded or spaces-only state governed verbatim. A falsy
+        # non-blank ZIP (0/False) passed through ungeneralized.
+        cfg = default_pipeline_config()
+        cfg["governed_export_mode"] = "safe_harbor"
+        result = run_pipeline([
+            good_record(state=" MA ", zip_code="   ", age="  ",
+                        admission_date="   ", dob="\t"),
+            good_record(claim_amount="99.00", state="   "),
+            good_record(claim_amount="98.00", zip_code=0),
+            good_record(claim_amount="97.00", zip_code=False),
+        ], config=cfg)
+        self.assertEqual(result["governed_count"], 2)
+        self.assertEqual(result["governed"][0]["state"], "MA")
+        for field in ("zip_code", "age", "admission_year",
+                      "birth_year"):
+            self.assertNotIn(field, result["governed"][0])
+        self.assertNotIn("state", result["governed"][1])
+        self.assertEqual(
+            result["reasons"],
+            {QuarantineReason.DEIDENTIFICATION_FAILED: 2})
+
+    def test_blank_optional_fields_direct_and_quarantine_export(self):
+        out = safe_harbor_record(good_record(
+            state=" MA ", zip_code="", age="   ",
+            admission_date="  "))
+        self.assertEqual(out["state"], "MA")
+        for field in ("zip_code", "age", "admission_date",
+                      "admission_year"):
+            self.assertNotIn(field, out)
+        for bad_zip in (0, False):
+            with self.assertRaises(ValueError):
+                safe_harbor_record(good_record(zip_code=bad_zip))
+        rec = good_record(state=" MA ", zip_code="   ", age="  ",
+                          admission_date="   ", admission_year=2025,
+                          dob="  ", birth_year=1930)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q.csv"
+            write_quarantine_csv(
+                path, [(rec, "invalid_amount")],
+                export_mode="safe_harbor")
+            row = list(csv.DictReader(
+                io.StringIO(path.read_text())))[0]
+        self.assertEqual(row["state"], "MA")
+        self.assertNotIn("zip_code", row)
+        self.assertNotIn("age", row)
+        # A blank raw date falls back to its already-generalized
+        # year instead of blanking it.
+        self.assertEqual(row["admission_year"], "2025")
+        self.assertEqual(row["birth_year"], "1930")
+
+
 if __name__ == "__main__":
     unittest.main()

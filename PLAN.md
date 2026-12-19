@@ -8249,6 +8249,40 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 19, 2026 3:05 AM run: blank Safe Harbor optional
+  fields (safe_harbor_record in deidentification.py,
+  _quarantine_safe_harbor_extras in io.py). Probe first
+  confirmed a spaces-only ZIP/age/admission-date/dob
+  quarantined the whole claim as
+  deidentification_failed on the direct API, while the
+  CSV reader trims values so the same claim governed
+  with the field omitted; a padded state governed
+  verbatim (" MA ") and a spaces-only state governed
+  as spaces; and a falsy non-blank ZIP (0/False)
+  passed through ungeneralized behind a truthiness
+  gate. Fix: whitespace-only optional fields are
+  blank and omitted everywhere (governed record,
+  direct safe_harbor_record, quarantine safe_harbor
+  export, where a blank raw date now falls back to
+  its already-generalized year), state is trimmed,
+  and ZIP generalization no longer has a truthiness
+  gate so 0/False fails closed like any bad ZIP.
+  2 new tests (suite now 515, all passing in 646.0s).
+  Demo re-verified: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), runtime 5.33s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings and zero raw member IDs in
+  outputs. README updated (safe_harbor line, test
+  count 513 -> 515). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. the 2025
+  Engram-en rebuild, do not match); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App workflows
+  permission and licence choice still Preet's call
+  (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

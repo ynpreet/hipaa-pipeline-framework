@@ -1315,9 +1315,32 @@ def safe_harbor_record(record: dict, scan_values: bool = False) -> dict:
     """
     out = {k: v for k, v in record.items()
            if str(k).lower() not in SAFE_HARBOR_STRIP_COLUMNS}
+
+    def _blank(value):
+        # Optional-field blank means absent, None, "", or
+        # whitespace-only: the CSV reader trims every value, so a
+        # spaces-only optional field arrives as "" (omitted) from
+        # CSV but quarantined the whole claim as
+        # deidentification_failed from a padding direct-API feed,
+        # while a padded/spaces-only state governed verbatim.
+        return value is None or (
+            isinstance(value, str) and not value.strip())
+
+    if "state" in out:
+        if _blank(out["state"]):
+            del out["state"]
+        elif isinstance(out["state"], str):
+            out["state"] = out["state"].strip()
     for field in ("zip_code", "postal_code", "zip"):
-        if out.get(field):
-            out[field] = generalize_zip(out[field])
+        if field in out:
+            if _blank(out[field]):
+                del out[field]
+            else:
+                # No truthiness gate: a falsy non-blank ZIP (0,
+                # False from a JSON feed) previously passed
+                # through ungeneralized instead of failing closed
+                # in generalize_zip like any other bad ZIP.
+                out[field] = generalize_zip(out[field])
     for field in list(out):
         lower = str(field).lower()
         if lower in _EXTRA_DATE_COLUMNS:
@@ -1327,15 +1350,18 @@ def safe_harbor_record(record: dict, scan_values: bool = False) -> dict:
         else:
             continue
         value = out.pop(field)
-        if value in (None, ""):
+        if _blank(value):
             continue
         if year_field in out:
             raise ValueError(
                 f"both {field!r} and {year_field!r} present; "
                 "refusing to guess which year to keep")
         out[year_field] = date_to_year(value)
-    if out.get("age") not in (None, ""):
-        out["age"] = generalize_age(out["age"])
+    if "age" in out:
+        if _blank(out["age"]):
+            del out["age"]
+        else:
+            out["age"] = generalize_age(out["age"])
     if scan_values:
         hits = find_identifier_values(out)
         if hits:

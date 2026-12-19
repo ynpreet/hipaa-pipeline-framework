@@ -10707,13 +10707,24 @@ def _quarantine_safe_harbor_extras(record):
     extras = {}
     if not isinstance(record, dict):
         return extras
+
+    def _blank(value):
+        # Whitespace-only is blank, as in safe_harbor_record: the
+        # CSV reader trims values to "", so a padded direct-API
+        # record must not export a verbatim padded state or a
+        # blank-but-present column its CSV twin would not have.
+        return value is None or (
+            isinstance(value, str) and not value.strip())
+
     state = record.get("state", "")
-    if state not in (None, ""):
+    if not _blank(state):
+        if isinstance(state, str):
+            state = state.strip()
         extras["state"] = ("" if find_identifier_values(
             {"state": str(state)}) else state)
     for field in ("zip_code", "postal_code", "zip"):
         value = record.get(field, "")
-        if value in (None, ""):
+        if _blank(value):
             continue
         text = str(value).strip()
         if re.fullmatch(r"\d{3}", text):
@@ -10724,7 +10735,7 @@ def _quarantine_safe_harbor_extras(record):
             except ValueError:
                 extras[field] = ""
     age = record.get("age", "")
-    if age not in (None, ""):
+    if not _blank(age):
         if str(age).strip() == "90+":
             extras["age"] = "90+"
         else:
@@ -10735,9 +10746,9 @@ def _quarantine_safe_harbor_extras(record):
     for raw_field, year_field in (("admission_date", "admission_year"),
                                   ("discharge_date", "discharge_year")):
         value = record.get(raw_field, "")
-        if value in (None, ""):
+        if _blank(value):
             value = record.get(year_field, "")
-            if value in (None, ""):
+            if _blank(value):
                 continue
             text = str(value).strip()
             extras[year_field] = int(text) if re.fullmatch(
@@ -10751,14 +10762,14 @@ def _quarantine_safe_harbor_extras(record):
     birth_seen = False
     for raw_field in ("dob", "date_of_birth"):
         value = record.get(raw_field, "")
-        if value in (None, ""):
+        if _blank(value):
             continue
         birth_seen = True
         try:
             birth_years.add(date_to_year(value))
         except ValueError:
             pass
-    if not birth_seen and record.get("birth_year") not in (None, ""):
+    if not birth_seen and not _blank(record.get("birth_year")):
         birth_seen = True
         text = str(record["birth_year"]).strip()
         if re.fullmatch(r"\d{4}", text):
