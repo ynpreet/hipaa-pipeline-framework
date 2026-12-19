@@ -113,10 +113,16 @@ either direction ("yzzjr://p'[meokom-dxnpjed-uwg/coroz",
 "hnkd tuz tud nz dxnpjed tuz mup"), including a Graphite
 transform applied to a hex token after encoding (a Graphite
 transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Canary-layout forms in
+either direction (standard row-staggered Canary, angle-mod
+bottom row; "fkk;r:..hz-diomod,yvch;iy,upb.gorok",
+"ncmy suk suy ck yvch;iy suk duh"), including a Canary
+transform applied to a hex token after encoding (a Canary
+transform after base64 encoding is lossy the same way, so
 that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Canary) will not match, so
+another keyboard layout, such as APT) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -922,6 +928,40 @@ def _graphite_variants(value: str) -> list:
     return [value.translate(table) for table in _GRAPHITE_TABLES]
 
 
+# Canary rows (standard row-staggered Canary, angle-mod
+# bottom row) at the same physical key positions as QWERTY,
+# for the same layout transform. Digits, "-", "=", "[", "]",
+# "\\", and "'" stay, but ";" moves onto the "p" key, "/"
+# onto the "," key, "," onto the "." key, and "." onto the
+# "/" key, so a transformed URL
+# ("fkk;r:..hz-diomod,yvch;iy,upb.gorok"), word-form email
+# ("ncmy suk suy ck yvch;iy suk duh"), MAC
+# ("00:1c:2q:3d:4s:5y"), and IPv4 ("192/168/1/1" in the
+# inverse direction) all match no plain pattern. The two
+# layouts permute the same character set, so each direction
+# is the other's exact inverse on lowercase text --
+# including on hex tokens. Uppercase letters whose target
+# is punctuation stay put ("P" while "p" moves to ";"), so
+# a Canary transform after base64 encoding is lossy and is
+# not claimed.
+_CANARY_ROWS = ("`1234567890-=", "wlypkzxou;[]\\",
+                "crstbfneia'", "jvdgqmh/,.")
+_CANARY_TABLES = (_layout_table(_QWERTY_ROWS, _CANARY_ROWS),
+                  _layout_table(_CANARY_ROWS, _QWERTY_ROWS))
+
+
+def _canary_variants(value: str) -> list:
+    """The value mapped QWERTY->Canary and Canary->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _CANARY_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1180,6 +1220,16 @@ def _decoded_variants(value: str) -> list:
     email) unfolds too -- the hex alphabet maps reversibly,
     unlike base64, where "Y" stays put while "y" moves
     to "'".
+    Canary-layout forms seed the chain the same way
+    ("fkk;r:..hz-diomod,yvch;iy,upb.gorok", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Canary
+    mappings of the value, so a Canary transform applied
+    to a hex token after encoding
+    ("6c616y6520646t7420646t65206174206578616s706d6520646t"
+    "7420636t6s", QWERTY->Canary of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly, unlike
+    base64, where "P" stays put while "p" moves to ";".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1210,6 +1260,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_engram_en_variants(value[::-1]))
     seeds.extend(_graphite_variants(value))
     seeds.extend(_graphite_variants(value[::-1]))
+    seeds.extend(_canary_variants(value))
+    seeds.extend(_canary_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1240,6 +1292,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_engram_en_variants(text[::-1]))
         seeds.extend(_graphite_variants(text))
         seeds.extend(_graphite_variants(text[::-1]))
+        seeds.extend(_canary_variants(text))
+        seeds.extend(_canary_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1253,7 +1307,8 @@ def _decoded_variants(value: str) -> list:
                    *_halmak_variants(value),
                    *_engram_variants(value),
                    *_engram_en_variants(value),
-                   *_graphite_variants(value)):
+                   *_graphite_variants(value),
+                   *_canary_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1319,12 +1374,12 @@ def find_identifier_values(record: dict) -> dict:
     Norman-layout forms in either direction, including a
     Norman transform applied to a hex token after encoding,
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
-    rebuild), and Graphite-layout forms in either direction,
-    including a layout transform applied to a hex token
-    after encoding;
+    rebuild), Graphite-, and Canary-layout forms in either
+    direction, including a layout transform applied to a
+    hex token after encoding;
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Canary) will not match.
+    another keyboard layout, such as APT) will not match.
     """
     hits = {}
     for field, value in record.items():

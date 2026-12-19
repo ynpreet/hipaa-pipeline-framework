@@ -10810,6 +10810,83 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_canary_layout(self):
+        # A Canary-layout identifier (standard row-staggered
+        # Canary, angle-mod bottom row; typed on one layout
+        # while the system was set to the other, either
+        # direction; ";" moves onto the "p" key and "." onto
+        # the "/" key, unlike Caesar/Atbash) matches no plain
+        # pattern, so the scan also checks both layout
+        # mappings: URL, word-form email, MAC, IPv4, reversed
+        # layout, base64/hex-of-layout combinations, and a
+        # Canary transform applied to a hex token after
+        # encoding (the hex alphabet maps reversibly). A
+        # Canary transform after base64 encoding is lossy
+        # -- "P" stays put while "p" moves to ";" -- and is
+        # not claimed.
+        for value, category in (
+                ("see fkk;r:..hz-diomod,yvch;iy,upb.gorok "
+                 "listed", "url"),
+                ("see mffrd:,,ne-awljla/ku;nrwk/isv,xldlf "
+                 "listed", "url"),
+                ("contact ncmy suk suy ck yvch;iy suk duh "
+                 "please", "email"),
+                ("contact z;jk cif cik ;f ku;nrwk cif ain "
+                 "please", "email"),
+                ("device 00:1c:2q:3d:4s:5y seen",
+                 "device_identifier"),
+                ("device 00:1;:2g:3a:4c:5k seen",
+                 "device_identifier"),
+                ("host 192,168,1,1 noted", "ip_address"),
+                ("host 192/168/1/1 noted", "ip_address"),
+                ("see korog.bpu,yi;hcvy,domoid-zh..:r;kkf "
+                 "listed", "url"),
+                ("token bmNteSBzdWsgc3V5IGNrIHl2Y2g7aXkg"
+                 "c3VrIGR1aA== noted", "email"),
+                ("token ejtqayBjaWYgY2lrIDtmIGt1O25yd2sg"
+                 "Y2lmIGFpbg== noted", "email"),
+                ("token 6e636d792073756b2073757920636b20"
+                 "797663683b69792073756b20647568 noted",
+                 "email"),
+                ("token 7a3b6a6b206369662063696b203b6620"
+                 "6b753b6e72776b206369662061696e noted",
+                 "email"),
+                ("token 6c616y6520646t7420646t6520617420"
+                 "6578616s706d6520646t7420636t6s noted",
+                 "email"),
+                ("token 6;616k6520646h7420646h6520617420"
+                 "6578616c706a6520646h7420636h6c noted",
+                 "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_canary_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "tuiiul x; om klu lyyer",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "dHVpaXVsIHg7IG9tIGtsdSBseXllcg==",
+                      "74756969756c20783b206f6d206b6c7520"
+                      "6c79796572",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

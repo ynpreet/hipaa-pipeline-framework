@@ -8311,6 +8311,35 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still Preet's
   call (both Dec 15 3:05 AM).
 
+
+  Dec 19, 2026 3:05 PM run: Canary layout forms in the
+  identifier value scan (_canary_variants in
+  deidentification.py; standard row-staggered Canary,
+  angle-mod bottom row, rows wlypkzxou;[]\ / crstbfneia' /
+  jvdgqmh/,. -- same character set as QWERTY, so both
+  directions are exact inverses on lowercase/hex text).
+  Probe first confirmed a Canary word-form email and MAC in
+  either direction, a Canary URL in either direction, the
+  inverse-direction IPv4 ("192/168/1/1"), and a Canary
+  transform after hex encoding all matched nothing; now
+  URL, word-form email, MAC, IPv4, reversed layout,
+  base64/hex-of-layout, and a Canary transform after hex
+  encoding all match (base64-after-transform lossy, not
+  claimed). 2 new tests (suite now 519, all passing in
+  654.6s). Demo re-verified: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 5.68s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings and zero raw member IDs in outputs.
+  README updated (Canary line, test count 517 -> 519).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. APT, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

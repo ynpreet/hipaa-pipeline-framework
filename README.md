@@ -81,6 +81,11 @@ in this repo. Demos use synthetic data only.
   Graphite-layout forms in either direction
   ("yzzjr://p'[meokom-dxnpjed-uwg/coroz",
   "hnkd tuz tud nz dxnpjed tuz mup"), incl. a Graphite
+  transform applied to a hex token after encoding, and
+  Canary-layout forms in either direction (standard
+  row-staggered, angle-mod bottom row;
+  "fkk;r:..hz-diomod,yvch;iy,upb.gorok",
+  "ncmy suk suy ck yvch;iy suk duh"), incl. a Canary
   transform applied to a hex token after encoding, phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -261,7 +266,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-517 stdlib-only tests (Dec 19, 2026, all passing): hash determinism and
+519 stdlib-only tests (Dec 19, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
