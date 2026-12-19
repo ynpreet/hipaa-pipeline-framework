@@ -8216,6 +8216,39 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   the GitHub App workflows permission and licence
   choice still Preet's call (both Dec 15 3:05 AM).
 
+
+  Dec 18, 2026 9:05 PM run: padded direct-API fields
+  (validate_record in quality.py, safe_diagnosis_code
+  in deidentification.py). Probe first confirmed a
+  padded service_date (" 2026-03-15 ") quarantined as
+  unparseable_date while the CSV reader trims every
+  value and member_id/claim_amount already tolerate
+  padding, so the same claim governed from CSV and
+  quarantined from a padding feed; a padded
+  diagnosis_code governed verbatim (" E11.9" plus
+  newline) and a spaces-only code governed as three
+  spaces instead of the empty code. Fix: the date is
+  trimmed before parsing (spaces-only still
+  unparseable_date) and dedupes with its unpadded
+  form; the diagnosis code is trimmed (interior
+  whitespace kept, spaces-only becomes "", a padded
+  identifier-shaped code still quarantines). 2 new
+  tests (suite now 513, all passing in 661.3s).
+  Demo re-verified: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), runtime 5.86s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings and zero raw member IDs in
+  outputs. README updated (quality/diagnosis lines,
+  test count 511 -> 513). Next gap: value scan is
+  still pattern-only (other keyboard layouts, e.g.
+  the 2025 Engram-en rebuild, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

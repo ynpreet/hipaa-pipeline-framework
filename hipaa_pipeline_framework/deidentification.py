@@ -1281,6 +1281,14 @@ def safe_diagnosis_code(value):
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
     code = value if isinstance(value, str) else str(value)
+    # Trim like every other field (the CSV reader trims values;
+    # member_id hashes trimmed): a padded code governed verbatim
+    # (" E11.9\n", tabs and all) and a spaces-only code governed
+    # as "   " instead of the empty code a missing one yields.
+    # Interior whitespace stays part of the code.
+    code = code.strip()
+    if not code:
+        return ""
     if find_identifier_values({"diagnosis_code": code}):
         return None
     return code

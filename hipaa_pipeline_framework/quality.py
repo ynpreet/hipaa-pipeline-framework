@@ -46,8 +46,18 @@ def validate_record(record, seen):
         # or crashing in hash_member_id. An int ID governs, hashed
         # as its decimal string form.
         return None, QuarantineReason.MISSING_FIELD
+    raw_date = record["service_date"]
+    if isinstance(raw_date, str):
+        # The CSV reader trims every value, and member_id /
+        # claim_amount already tolerate padding on the direct API,
+        # but a padded date (" 2026-03-15 ") quarantined as
+        # unparseable_date -- so the same claim governed from CSV
+        # and quarantined from a JSON feed that padded the field.
+        # Trim before parsing; a spaces-only date still fails
+        # strptime and quarantines as unparseable_date.
+        raw_date = raw_date.strip()
     try:
-        parsed_date = datetime.strptime(record["service_date"], "%Y-%m-%d")
+        parsed_date = datetime.strptime(raw_date, "%Y-%m-%d")
     except (ValueError, TypeError):
         # TypeError: a non-string date (e.g. an int epoch day from a
         # JSON feed) quarantines like any other bad date instead of

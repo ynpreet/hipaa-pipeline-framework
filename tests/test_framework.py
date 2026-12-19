@@ -11192,5 +11192,47 @@ class TestPresentButFalsyRequiredFields(unittest.TestCase):
                              field)
 
 
+class TestPaddedDirectApiFields(unittest.TestCase):
+    def test_padded_service_date_governs_and_dedupes(self):
+        # The CSV reader trims every value and member_id /
+        # claim_amount tolerate padding on the direct API, but a
+        # padded date quarantined as unparseable_date, so the
+        # same claim governed from CSV and quarantined from a
+        # feed that padded the field.
+        result = run_pipeline([
+            good_record(),
+            good_record(service_date=" 2026-03-15 "),
+            good_record(service_date="\t2026-03-15\n",
+                        claim_amount="99.00"),
+        ])
+        self.assertEqual(result["governed_count"], 2)
+        self.assertEqual(
+            [r["service_date"] for r in result["governed"]],
+            ["2026-03-15", "2026-03-15"])
+        self.assertEqual(result["reasons"],
+                         {QuarantineReason.DUPLICATE: 1})
+        clean, reason = validate_record(
+            good_record(service_date="   "), set())
+        self.assertIsNone(clean)
+        self.assertEqual(reason, QuarantineReason.BAD_DATE)
+
+    def test_padded_diagnosis_code_is_trimmed(self):
+        # A padded code governed verbatim (" E11.9\n") and a
+        # spaces-only code governed as "   " instead of the
+        # empty code a missing one yields.
+        self.assertEqual(safe_diagnosis_code(" E11.9\n"), "E11.9")
+        self.assertEqual(safe_diagnosis_code("\tE11.9\t"), "E11.9")
+        self.assertEqual(safe_diagnosis_code("   "), "")
+        self.assertIsNone(safe_diagnosis_code(" 123-45-6789 "))
+        result = run_pipeline([
+            good_record(diagnosis_code=" E11.9 "),
+            good_record(claim_amount="99.00",
+                        diagnosis_code="   "),
+        ])
+        self.assertEqual(
+            [r["diagnosis_code"] for r in result["governed"]],
+            ["E11.9", ""])
+
+
 if __name__ == "__main__":
     unittest.main()
