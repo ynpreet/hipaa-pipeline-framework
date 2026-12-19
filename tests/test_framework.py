@@ -10653,6 +10653,87 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_engram_en_layout(self):
+        # An Engram-en-layout identifier (the 2025 rebuild of
+        # Engram -- a different layout with the same name, not
+        # original Engram v2.0; typed on one layout while the
+        # system was set to the other, either direction;
+        # punctuation sits in the centre columns, so "." moves
+        # onto the "f" key and "/" onto the "p" key, unlike
+        # Caesar/Atbash) matches no plain pattern, so the scan
+        # also checks both layout mappings: URL, word-form and
+        # "@" email ("@" is a base key on Engram-en, so the
+        # inverse mapping also runs with "@" kept), MAC, SSN,
+        # reversed layout, base64/hex-of-layout combinations,
+        # and an Engram-en transform applied to a hex token
+        # after encoding (the hex alphabet maps reversibly).
+        # An Engram-en transform after base64 encoding is
+        # lossy -- "B" stays put while "b" moves to "-" -- and
+        # is not claimed.
+        for value, category in (
+                ("see .''vi:ppmk]xsn?nxfojhmvsofgu,pwnin' "
+                 "listed", "url"),
+                ("see ajj/l:==m'b;,sis;hfcdm/,fheko=pslsj "
+                 "listed", "url"),
+                ("contact th?o ag' ago h' ojhmvso ag' xgm "
+                 "please", "email"),
+                ("contact xdif uej uef dj fcdm/,f uej ;em "
+                 "please", "email"),
+                ("contact th?ofago@ojhmvsofxgm please",
+                 "email"),
+                ("contact xdifhuef\\fcdm/,fh;em please",
+                 "email"),
+                ("device hh:--:xx:aa:oo:ee seen",
+                 "device_identifier"),
+                ("device dd:qq:;;:uu:ff:.. seen",
+                 "device_identifier"),
+                ("ssn 123]45]6789 noted", "ssn"),
+                ("ssn 123b45b6789 noted", "ssn"),
+                ("see 'ninwp,ugfosvhmjfoxn?xsn]kmpp:iv''. "
+                 "listed", "url"),
+                ("token dGg/byBhZycgYWdvIGgnIG9qaG12c28g"
+                 "YWcnIHhnbQ== noted", "email"),
+                ("token 786469662075656a2075656620646a20"
+                 "6663646d2f2c662075656a203b656d noted",
+                 "email"),
+                ("token 6h616o6520646e7420646e6520617420"
+                 "6578616a706x6520646e7420636e6a noted",
+                 "email"),
+                ("token 6d616f6520646.7420646.6520617420"
+                 "6578616u706;6520646.7420636.6u noted",
+                 "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_engram_en_lookalikes_pass(
+            self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes, or
+        # ratios/times: a mapped or decoded text still has
+        # to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "'.o bdnxr -ugy? egj tdmvi gwou "
+                      "'.o shk\" ag,",
+                      "jaf [rs;z qkevi .ec xrm/l epfk "
+                      "jaf ,d'w ueo",
+                      ".hvv\" -nu'.ah\" 'g \"gd",
+                      "ad//w qskjaudw je wer",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_find_identifier_values_graphite_layout(self):
         # A Graphite-layout identifier (typed on one layout
         # while the system was set to the other, either

@@ -8283,6 +8283,34 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   permission and licence choice still Preet's call
   (both Dec 15 3:05 AM).
 
+  Dec 19, 2026 9:05 AM run: first landed the pending
+  Dec 19 3:05 AM blank Safe Harbor push (commit 3f4abf8,
+  verified HEAD moved from 3028ec9), then Engram-en
+  (2025 rebuild) layout forms in the identifier value
+  scan (_engram_en_variants in deidentification.py; rows
+  byou'"dngvq#@ / hiae,.trscz / kjxw-?mlfp, punctuation
+  in the centre columns like Engram v2.0, same
+  only-character keep tables). Probe first confirmed an
+  Engram-en word-form email and MAC in either direction
+  and an Engram-en->QWERTY URL matched nothing; now URL,
+  word-form and "@" email, MAC, SSN, reversed layout,
+  base64/hex-of-layout, and an Engram-en transform after
+  hex encoding all match (base64-after-transform lossy,
+  not claimed). 2 new tests (suite now 517, all passing
+  in 676.5s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 5.57s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings and zero raw member IDs in outputs.
+  README updated (Engram-en line, test count 515 -> 517).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Canary, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

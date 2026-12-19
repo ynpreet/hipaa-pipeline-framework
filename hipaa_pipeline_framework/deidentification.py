@@ -95,12 +95,18 @@ either direction (".zzjh:yypf-vouguvkrmspjorkdb,ycuhuz",
 transform applied to a hex token after encoding (a Halmak
 transform after base64 encoding is lossy the same way, so
 that form is not claimed), and Engram-layout forms in
-either direction (original Engram v2.0, 2021 -- not the
-2025 Engram-en rebuild, which is a different layout;
+either direction (original Engram v2.0, 2021;
 ".''vi:pprg]jsd?djfoxcrvsofwu,pkdid'",
 "hc?o ew' ewo c' oxcrvso ew' jwr",
 "hc?ofewo@oxcrvsofjwr"), including an Engram transform
 applied to a hex token after encoding (an Engram
+transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Engram-en-layout forms in
+either direction (the 2025 rebuild, a different layout
+with the same name; ".''vi:ppmk]xsn?nxfojhmvsofgu,pwnin'",
+"th?o ag' ago h' ojhmvso ag' xgm",
+"th?ofago@ojhmvsofxgm"), including an Engram-en transform
+applied to a hex token after encoding (an Engram-en
 transform after base64 encoding is lossy the same way, so
 that form is not claimed), and Graphite-layout forms in
 either direction ("yzzjr://p'[meokom-dxnpjed-uwg/coroz",
@@ -110,8 +116,7 @@ transform after base64 encoding is lossy the same way, so
 that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as the 2025 Engram-en
-rebuild) will not match, so
+another keyboard layout, such as Canary) will not match, so
 the caller still has to check the dataset as a whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -827,6 +832,64 @@ def _engram_variants(value: str) -> list:
     return [value.translate(table) for table in _ENGRAM_TABLES]
 
 
+# Engram-en rows (the 2025 rebuild of Engram -- a different
+# layout with the same name, not original Engram v2.0 above)
+# at the same physical key positions as QWERTY, for the same
+# layout transform. Punctuation again sits in the centre
+# columns, so "." moves onto the "f" key, "/" onto the "p"
+# key, and "-" onto the "]"/"b" keys, and a transformed URL
+# (".''vi:ppmk]xsn?nxfojhmvsofgu,pwnin'"), word-form email
+# ("th?o ag' ago h' ojhmvso ag' xgm"), MAC
+# ("hh:--:xx:aa:oo:ee"), and SSN ("123]45]6789",
+# "123b45b6789") all match no plain pattern. Like Engram
+# v2.0, Engram-en does not permute the same character set:
+# QWERTY-only base characters are "`", "=", "\\", ";" and
+# Engram-en-only ones are '"', "#", "@", "?" ("@" is a base
+# key on Engram-en, shifted on QWERTY). Those characters
+# stay put in one transform direction but the full inverse
+# table would move them (a QWERTY->Engram-en "@" email,
+# "th?ofago@ojhmvsofxgm", would restore "@" to "\\"), so
+# two extra tables drop the other layout's only-characters
+# and leave them untouched; both the full and dropped
+# variants are scanned, mirroring Engram v2.0. The hex
+# alphabet maps reversibly in both directions. Uppercase
+# letters whose target is punctuation stay put ("B" while
+# "b" moves to "-"), so an Engram-en transform after base64
+# encoding is lossy and is not claimed.
+_ENGRAM_EN_ROWS = ("[1234567890]/", "byou'\"dngvq#@",
+                   "hiae,.trscz", "kjxw-?mlfp")
+
+_ENGRAM_EN_INVERSE_TABLE = _layout_table(_ENGRAM_EN_ROWS,
+                                         _QWERTY_ROWS)
+_ENGRAM_EN_INVERSE_KEEP_TABLE = dict(_ENGRAM_EN_INVERSE_TABLE)
+for _ch in '"#@?':
+    _ENGRAM_EN_INVERSE_KEEP_TABLE.pop(ord(_ch), None)
+_ENGRAM_EN_FORWARD_TABLE = _layout_table(_QWERTY_ROWS,
+                                         _ENGRAM_EN_ROWS)
+_ENGRAM_EN_FORWARD_KEEP_TABLE = dict(_ENGRAM_EN_FORWARD_TABLE)
+for _ch in "`=\\;":
+    _ENGRAM_EN_FORWARD_KEEP_TABLE.pop(ord(_ch), None)
+_ENGRAM_EN_TABLES = (_ENGRAM_EN_FORWARD_TABLE,
+                     _ENGRAM_EN_INVERSE_TABLE,
+                     _ENGRAM_EN_INVERSE_KEEP_TABLE,
+                     _ENGRAM_EN_FORWARD_KEEP_TABLE)
+
+
+def _engram_en_variants(value: str) -> list:
+    """The value mapped QWERTY->Engram-en and
+    Engram-en->QWERTY, each also with the other layout's
+    only-characters kept.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    them all. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table)
+            for table in _ENGRAM_EN_TABLES]
+
+
 # Graphite rows at the same physical key positions as QWERTY,
 # for the same layout transform. Digits, "`", "\\", and "/"
 # stay, but "." moves onto the "," key, "-" onto the "." key,
@@ -1095,6 +1158,17 @@ def _decoded_variants(value: str) -> list:
     "7420636a6e", QWERTY->Engram of the hex word-form email)
     unfolds too -- the hex alphabet maps reversibly, unlike
     base64, where "B" stays put while "b" moves to "-".
+    Engram-en-layout forms (the 2025 rebuild) seed the chain
+    the same way (".''vi:ppmk]xsn?nxfojhmvsofgu,pwnin'",
+    reversed-layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on the
+    Engram-en mappings of the value, so an Engram-en
+    transform applied to a hex token after encoding
+    ("6h616o6520646e7420646e65206174206578616a706x6520646e"
+    "7420636e6a", QWERTY->Engram-en of the hex word-form
+    email) unfolds too -- the hex alphabet maps reversibly,
+    unlike base64, where "B" stays put while "b" moves
+    to "-".
     Graphite-layout forms seed the chain the same way
     ("yzzjr://p'[meokom-dxnpjed-uwg/coroz", reversed-layout
     and layout-of-decoded-text combinations included), and
@@ -1132,6 +1206,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_halmak_variants(value[::-1]))
     seeds.extend(_engram_variants(value))
     seeds.extend(_engram_variants(value[::-1]))
+    seeds.extend(_engram_en_variants(value))
+    seeds.extend(_engram_en_variants(value[::-1]))
     seeds.extend(_graphite_variants(value))
     seeds.extend(_graphite_variants(value[::-1]))
 
@@ -1160,6 +1236,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_halmak_variants(text[::-1]))
         seeds.extend(_engram_variants(text))
         seeds.extend(_engram_variants(text[::-1]))
+        seeds.extend(_engram_en_variants(text))
+        seeds.extend(_engram_en_variants(text[::-1]))
         seeds.extend(_graphite_variants(text))
         seeds.extend(_graphite_variants(text[::-1]))
 
@@ -1174,6 +1252,7 @@ def _decoded_variants(value: str) -> list:
                    *_norman_variants(value),
                    *_halmak_variants(value),
                    *_engram_variants(value),
+                   *_engram_en_variants(value),
                    *_graphite_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
@@ -1239,12 +1318,13 @@ def find_identifier_values(record: dict) -> dict:
     ambiguous with the hyphen and are not claimed), and
     Norman-layout forms in either direction, including a
     Norman transform applied to a hex token after encoding,
-    and Halmak- and Engram-layout (original v2.0) forms in
-    either direction, including a layout transform applied
-    to a hex token after encoding;
+    and Halmak-, Engram- (original v2.0), Engram-en- (2025
+    rebuild), and Graphite-layout forms in either direction,
+    including a layout transform applied to a hex token
+    after encoding;
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Graphite) will not match.
+    another keyboard layout, such as Canary) will not match.
     """
     hits = {}
     for field, value in record.items():

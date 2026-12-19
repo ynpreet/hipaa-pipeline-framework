@@ -68,10 +68,15 @@ in this repo. Demos use synthetic data only.
   "asgr ndz ndr sz rmspjor ndz vdp"), incl. a Halmak
   transform applied to a hex token after encoding, and
   Engram-layout forms in either direction (original Engram
-  v2.0, 2021 — not the 2025 Engram-en rebuild;
-  ".''vi:pprg]jsd?djfoxcrvsofwu,pkdid'",
+  v2.0, 2021; ".''vi:pprg]jsd?djfoxcrvsofwu,pkdid'",
   "hc?o ew' ewo c' oxcrvso ew' jwr",
   "hc?ofewo@oxcrvsofjwr"), incl. an Engram transform
+  applied to a hex token after encoding, and
+  Engram-en-layout forms in either direction (the 2025
+  rebuild, a different layout with the same name;
+  ".''vi:ppmk]xsn?nxfojhmvsofgu,pwnin'",
+  "th?o ag' ago h' ojhmvso ag' xgm",
+  "th?ofago@ojhmvsofxgm"), incl. an Engram-en transform
   applied to a hex token after encoding, and
   Graphite-layout forms in either direction
   ("yzzjr://p'[meokom-dxnpjed-uwg/coroz",
@@ -256,7 +261,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-515 stdlib-only tests (Dec 19, 2026, all passing): hash determinism and
+517 stdlib-only tests (Dec 19, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
