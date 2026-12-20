@@ -8340,6 +8340,110 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still Preet's
   call (both Dec 15 3:05 AM).
 
+  Dec 19, 2026 9:05 PM run: APT layout forms in the
+  identifier value scan (_apt_variants in
+  deidentification.py; APT v3, official angle-mod form,
+  rows wgdfbqluoy[]\ / rsthkjneai; / cmpvxz,.'/ -- same
+  character set as QWERTY, so both directions are exact
+  inverses on lowercase/hex text). Probe first confirmed
+  an APT word-form email and MAC in either direction, an
+  APT URL in either direction, the forward-direction
+  IPv4 ("192'168'1'1"), and an APT transform after hex
+  encoding all matched nothing (the inverse IPv4 comma
+  form already matched via Canary); now URL, word-form
+  email, MAC, IPv4, reversed layout, base64/hex-of-layout,
+  and an APT transform after hex encoding all match
+  (base64-after-transform lossy, not claimed). 2 new
+  tests (suite now 521, all passing in 650.1s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646 /
+  10), runtime 5.78s, governed/quarantine/summary outputs
+  byte-identical, demo audit chain valid over 10,000
+  entries, zero SSN-shaped strings and zero raw member
+  IDs in outputs. README updated (APT line, test count
+  519 -> 521). Next gap: value scan is still pattern-only
+  (other keyboard layouts, e.g. Colemak-DH, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still Preet's
+  call (both Dec 15 3:05 AM).
+
+
+  Dec 20, 2026 3:05 AM run: Colemak-DH layout forms in
+  the identifier value scan (_colemak_dh_variants in
+  deidentification.py; unified Colemak-DH, ANSI angle-mod
+  bottom row, rows qwfpbjluy;[]\ / arstgmneio' /
+  xcdvzkh,./ -- same character set as QWERTY, so both
+  directions are exact inverses on lowercase/hex text).
+  Probe first confirmed a Colemak-DH word-form email and
+  MAC in either direction, a Colemak-DH URL in either
+  direction, the reversed URL, and base64/hex-of-layout
+  and the inverse-direction layout-after-hex forms all
+  matched nothing (the forward layout-after-hex form
+  already matched via Colemak overlap; digits, "-",
+  and "." stay put, so SSN/IPv4 forms are already
+  plain); now URL, word-form email, MAC, reversed
+  layout, base64/hex-of-layout, and a Colemak-DH
+  transform after hex encoding all match
+  (base64-after-transform lossy, not claimed). 2 new
+  tests (suite now 523, all passing in 657.1s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 5.87s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings and zero raw member IDs in
+  outputs. README updated (Colemak-DH line, test count
+  521 -> 523). Note: remote HEAD was still the Dec 19
+  Canary commit (519 tests) at run start, so the
+  Dec 19 9:05 PM APT change had not landed remotely;
+  this run's push of APT + Colemak-DH together was
+  attempted twice and did not land (service restart
+  during dispatch both times, remote HEAD unchanged
+  at 9f63648) -- pending, paths file at
+  ../.colemak-dh-paths.bin, next run lands it first.
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Neo, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
+
+  Dec 20, 2026 9:05 AM run: Neo layout forms in the
+  identifier value scan (_neo_variants in
+  deidentification.py; Neo 2 letter rows xvlcwkhgfqß /
+  uiaeosnrtdy / üöäpzbm,.j aligned to ANSI QWERTY key
+  positions, "]" and "\\" stay). Probe first confirmed a
+  Neo URL, word-form email, and MAC in the QWERTY->Neo
+  direction, word-form email and MAC in the Neo->QWERTY
+  direction, the reversed URL, base64/hex-of-layout in
+  both directions, a Neo transform after hex encoding in
+  either direction, and a QWERTY->Neo transform after
+  base64 encoding all matched nothing; all match now.
+  The Neo->QWERTY direction is lossy where the plain
+  text contains ";", "'", "[", or "/" (each stays put
+  while "d", "y", "ß", "j" land on it), so a Neo->QWERTY
+  URL and a Neo->QWERTY transform after base64 encoding
+  are not claimed; digits, "-", and "." stay put, so
+  SSN/IPv4 forms are already plain. 2 new tests (suite
+  now 525, all passing in 650.2s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  runtime 5.93s, governed/quarantine/summary outputs
+  byte-identical, demo audit chain valid over 10,000
+  entries, zero SSN-shaped strings and zero raw member
+  IDs in outputs. README updated (Neo line, test count
+  523 -> 525). This run pushes APT + Colemak-DH + Neo
+  together (remote HEAD was still the Dec 19 Canary
+  commit 9f63648, 519 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts do not match); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App workflows
+  permission and licence choice still Preet's call
+  (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

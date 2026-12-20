@@ -86,7 +86,22 @@ in this repo. Demos use synthetic data only.
   row-staggered, angle-mod bottom row;
   "fkk;r:..hz-diomod,yvch;iy,upb.gorok",
   "ncmy suk suy ck yvch;iy suk duh"), incl. a Canary
-  transform applied to a hex token after encoding, phone, URL,
+  transform applied to a hex token after encoding, and
+  APT-layout forms in either direction (APT v3, official
+  angle-mod form; "jbbys://,g-pauzup'dmr,yad'ofk/vusub",
+  "nrzd tob tod rb dmr,yad tob po,"), incl. an APT
+  transform applied to a hex token after encoding, and
+  Colemak-DH-layout forms in either direction (unified
+  Colemak-DH, ANSI angle-mod bottom row;
+  "mbb;r://hj-diukud.fcah;if.ypg/vurub",
+  "nakf syb syf ab fcah;if syb dyh"), incl. a Colemak-DH
+  transform applied to a hex token after encoding, and
+  Neo-layout forms (Neo 2 letter rows aligned to ANSI
+  QWERTY positions; "swwqi:jjnubl-afl.löumqtl.äfmjpgigwi",
+  "nubl afw afl uw löumqtl afw äfm"), incl. a Neo transform
+  applied to a hex token after encoding in either
+  direction and a QWERTY->Neo transform applied to a
+  base64 token after encoding, phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -266,7 +281,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-519 stdlib-only tests (Dec 19, 2026, all passing): hash determinism and
+525 stdlib-only tests (Dec 20, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

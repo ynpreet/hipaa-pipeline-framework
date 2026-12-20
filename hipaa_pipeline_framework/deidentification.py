@@ -119,11 +119,24 @@ bottom row; "fkk;r:..hz-diomod,yvch;iy,upb.gorok",
 "ncmy suk suy ck yvch;iy suk duh"), including a Canary
 transform applied to a hex token after encoding (a Canary
 transform after base64 encoding is lossy the same way, so
-that form is not claimed).
+that form is not claimed), and APT-layout forms in either
+direction (APT v3, official angle-mod form;
+"jbbys://,g-pauzup'dmr,yad'ofk/vusub",
+"nrzd tob tod rb dmr,yad tob po,"), including an APT
+transform applied to a hex token after encoding (an APT
+transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Colemak-DH-layout forms in
+either direction (unified Colemak-DH, ANSI angle-mod
+bottom row; "mbb;r://hj-diukud.fcah;if.ypg/vurub",
+"nakf syb syf ab fcah;if syb dyh"), including a
+Colemak-DH transform applied to a hex token after
+encoding (a Colemak-DH transform after base64 encoding
+is lossy the same way, so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as APT) will not match, so
-the caller still has to check the dataset as a whole.
+another keyboard layout, such as Neo) will not
+match, so the caller still has to check the dataset as a
+whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
 themselves certify a dataset as de-identified. All 18 identifier
@@ -962,6 +975,121 @@ def _canary_variants(value: str) -> list:
     return [value.translate(table) for table in _CANARY_TABLES]
 
 
+# APT rows (APT v3, official angle-mod form for standard
+# staggered keyboards) at the same physical key positions as
+# QWERTY, for the same layout transform. Digits, "-", "=",
+# "[", "]", and "\\" stay, but ";" moves onto the "'" key,
+# "'" onto the "." key, "," onto the "m" key, and "." onto
+# the "/" key, so a transformed URL
+# ("jbbys://,g-pauzup'dmr,yad'ofk/vusub"), word-form email
+# ("nrzd tob tod rb dmr,yad tob po,"), MAC
+# ("00:1r:2x:3p:4t:5d"), and IPv4 ("192'168'1'1") all match
+# no plain pattern. The two layouts permute the same
+# character set, so each direction is the other's exact
+# inverse on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay put
+# ("M" while "m" moves to ","), so an APT transform after
+# base64 encoding is lossy and is not claimed.
+_APT_ROWS = ("`1234567890-=", "wgdfbqluoy[]\\",
+             "rsthkjneai;", "cmpvxz,.'/")
+
+
+_APT_TABLES = (_layout_table(_QWERTY_ROWS, _APT_ROWS),
+               _layout_table(_APT_ROWS, _QWERTY_ROWS))
+
+
+def _apt_variants(value: str) -> list:
+    """The value mapped QWERTY->APT and APT->QWERTY.
+
+    A layout-transformed identifier matches no plain pattern,
+    but one of these mappings restores it, so the scan checks
+    both. Ordinary prose does not manufacture hits: the
+    mapped text still has to match an identifier pattern to
+    count. Scan-only: mapped text is never reported.
+    """
+    return [value.translate(table) for table in _APT_TABLES]
+
+
+# Colemak-DH rows (unified Colemak-DH, ANSI angle-mod
+# bottom row) at the same physical key positions as
+# QWERTY, for the same layout transform. Digits, "-",
+# "=", "[", "]", "\\", "'", ",", ".", and "/" stay, but
+# ";" moves onto the "p" key, so a transformed URL
+# ("mbb;r://hj-diukud.fcah;if.ypg/vurub"), word-form
+# email ("nakf syb syf ab fcah;if syb dyh"), and MAC
+# ("00:1a:2z:3d:4s:5f") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase
+# text -- including on hex tokens. Uppercase letters
+# whose target is punctuation stay put ("P" while "p"
+# moves to ";"), so a Colemak-DH transform after base64
+# encoding is lossy and is not claimed.
+_COLEMAK_DH_ROWS = ("`1234567890-=", "qwfpbjluy;[]\\",
+                    "arstgmneio'", "xcdvzkh,./")
+
+
+_COLEMAK_DH_TABLES = (_layout_table(_QWERTY_ROWS,
+                                    _COLEMAK_DH_ROWS),
+                      _layout_table(_COLEMAK_DH_ROWS,
+                                    _QWERTY_ROWS))
+
+
+def _colemak_dh_variants(value: str) -> list:
+    """The value mapped QWERTY->Colemak-DH and
+    Colemak-DH->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _COLEMAK_DH_TABLES]
+
+
+# Neo rows (Neo 2 letter rows xvlcwkhgfqß / uiaeosnrtdy /
+# üöäpzbm,.j, aligned to the ANSI QWERTY key positions;
+# "]" and "\\" stay) at the same physical key positions as
+# QWERTY, for the same layout transform. Digits, "-", "=",
+# ",", and "." stay, but ";" and "'" take letters ("d",
+# "y"), "/" takes "j", and "ü"/"ö"/"ä"/"ß" enter the
+# alphabet, so a transformed URL
+# ("swwqi:jjnubl-afl.löumqtl.äfmjpgigwi"), word-form
+# email ("nubl afw afl uw löumqtl afw äfm"), and MAC
+# ("00:1u:2z:3ä:4a:5l") all match no plain pattern. The
+# QWERTY->Neo mapping is injective on ASCII, so that
+# direction restores exactly -- including on hex tokens
+# and on the base64 alphabet ("/" -> "j" collides with
+# nothing there). The Neo->QWERTY direction is lossy
+# where the plain text contains ";", "'", "[", or "/"
+# (each stays put while "d", "y", "ß", "j" land on it),
+# so a Neo->QWERTY URL or a Neo->QWERTY transform after
+# base64 encoding is not claimed; word-form email and
+# MAC forms in that direction still restore.
+_NEO_ROWS = ("`1234567890-=", "xvlcwkhgfqß]\\",
+             "uiaeosnrtdy", "üöäpzbm,.j")
+
+
+_NEO_TABLES = (_layout_table(_QWERTY_ROWS, _NEO_ROWS),
+               _layout_table(_NEO_ROWS, _QWERTY_ROWS))
+
+
+def _neo_variants(value: str) -> list:
+    """The value mapped QWERTY->Neo and Neo->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _NEO_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1230,6 +1358,40 @@ def _decoded_variants(value: str) -> list:
     "7420636t6s", QWERTY->Canary of the hex word-form email)
     unfolds too -- the hex alphabet maps reversibly, unlike
     base64, where "P" stays put while "p" moves to ";".
+    APT-layout forms seed the chain the same way
+    ("jbbys://,g-pauzup'dmr,yad'ofk/vusub", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both APT mappings of
+    the value, so an APT transform applied to a hex token
+    after encoding
+    ("6r616d6520646h7420646h65206174206578616t706p6520646h"
+    "7420636h6t", QWERTY->APT of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly, unlike
+    base64, where "M" stays put while "m" moves to ",".
+    Colemak-DH-layout forms seed the chain the same way
+    ("mbb;r://hj-diukud.fcah;if.ypg/vurub", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Colemak-DH
+    mappings of the value, so a Colemak-DH transform
+    applied to a hex token after encoding
+    ("6a616k6520646e7420646e65206174206578616c706x6520646e"
+    "7420636e6c", Colemak-DH->QWERTY of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "P" stays put while
+    "p" moves to ";".
+    Neo-layout forms seed the chain the same way
+    ("swwqi:jjnubl-afl.löumqtl.äfmjpgigwi", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Neo mappings
+    of the value, so a Neo transform applied to a hex
+    token after encoding
+    ("6u616l6520646e7420646e65206174206578616a706ä6520646e"
+    "7420636e6a", QWERTY->Neo of the hex word-form email)
+    and a QWERTY->Neo transform applied to a base64 token
+    after encoding unfold too -- that direction is exactly
+    reversible on both alphabets, unlike the Neo->QWERTY
+    direction, which is lossy where the plain text
+    contains ";", "'", "[", or "/".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1262,6 +1424,12 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_graphite_variants(value[::-1]))
     seeds.extend(_canary_variants(value))
     seeds.extend(_canary_variants(value[::-1]))
+    seeds.extend(_apt_variants(value))
+    seeds.extend(_apt_variants(value[::-1]))
+    seeds.extend(_colemak_dh_variants(value))
+    seeds.extend(_colemak_dh_variants(value[::-1]))
+    seeds.extend(_neo_variants(value))
+    seeds.extend(_neo_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1294,6 +1462,12 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_graphite_variants(text[::-1]))
         seeds.extend(_canary_variants(text))
         seeds.extend(_canary_variants(text[::-1]))
+        seeds.extend(_apt_variants(text))
+        seeds.extend(_apt_variants(text[::-1]))
+        seeds.extend(_colemak_dh_variants(text))
+        seeds.extend(_colemak_dh_variants(text[::-1]))
+        seeds.extend(_neo_variants(text))
+        seeds.extend(_neo_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1308,7 +1482,10 @@ def _decoded_variants(value: str) -> list:
                    *_engram_variants(value),
                    *_engram_en_variants(value),
                    *_graphite_variants(value),
-                   *_canary_variants(value)):
+                   *_canary_variants(value),
+                   *_apt_variants(value),
+                   *_colemak_dh_variants(value),
+                   *_neo_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1374,12 +1551,14 @@ def find_identifier_values(record: dict) -> dict:
     Norman-layout forms in either direction, including a
     Norman transform applied to a hex token after encoding,
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
-    rebuild), Graphite-, and Canary-layout forms in either
-    direction, including a layout transform applied to a
-    hex token after encoding;
+    rebuild), Graphite-, Canary-, APT-, and
+    Colemak-DH-layout forms in either direction, including
+    a layout transform applied to a hex token after
+    encoding;
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as APT) will not match.
+    another keyboard layout, such as Neo) will not
+    match.
     """
     hits = {}
     for field, value in record.items():
