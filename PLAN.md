@@ -8444,6 +8444,38 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   permission and licence choice still Preet's call
   (both Dec 15 3:05 AM).
 
+  Dec 20, 2026 3:05 PM run: Sturdy layout forms in the
+  identifier value scan (_sturdy_variants in
+  deidentification.py; Sturdy rows vmlcpxfouj /
+  strdy.naei/ / kqgwzbh';, -- angle-mod bottom row,
+  "." on the home row). Probe first confirmed a Sturdy
+  URL, word-form email, and MAC in either direction,
+  the reversed URL, base64/hex-of-layout in both
+  directions, and a Sturdy transform after hex encoding
+  in either direction all matched nothing; all match
+  now. A Sturdy transform after base64 encoding is
+  lossy ("H" stays put while "h" moves to "."), so that
+  form is not claimed; digits, "-", and ":" stay put,
+  so SSN/IPv4 forms are already plain. Also fixed the
+  module/find_identifier_values docstrings, which still
+  listed Neo as an unmatched layout after the 9:05 AM
+  run. 2 new tests (suite now 527, all passing in
+  655.4s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 6.22s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (Sturdy line, test count 525 -> 527). This
+  run pushes Sturdy (remote HEAD was the Dec 20 9:05 AM
+  Neo commit e8558aa, 525 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. BÉPO, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

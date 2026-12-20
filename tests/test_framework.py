@@ -11132,6 +11132,82 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_sturdy_layout(self):
+        # A Sturdy-layout identifier (angle-mod bottom
+        # row, "." on the home row; typed on one layout
+        # while the system was set to the other) matches
+        # no plain pattern, so the scan also checks both
+        # layout mappings: URL, word-form email, and MAC
+        # in either direction, reversed layout,
+        # base64/hex-of-layout combinations, and a Sturdy
+        # transform applied to a hex token after encoding
+        # in either direction. A Sturdy transform after
+        # base64 encoding is lossy ("H" stays put while
+        # "h" moves to "."), so that form is not claimed.
+        # Digits, "-", and ":" stay put, so SSN/IPv4
+        # forms are already plain.
+        for value, category in (
+                ("see .ppjt:,,hx-geobog;lqshjel;ucy,wotop "
+                 "listed", "url"),
+                ("see mssta:''wg-re;j;rhlykwtelhidc'q;a;s "
+                 "listed", "url"),
+                ("contact nsbl rul sp lqshjel rup guh "
+                 "please", "email"),
+                ("contact pkjl fil ks lykwtel fis riw "
+                 "please", "email"),
+                ("device 00:1s:2z:3g:4r:5l seen",
+                 "device_identifier"),
+                ("device 00:1k:2n:3r:4f:5l seen",
+                 "device_identifier"),
+                ("see potow,ycu;lejhsql;goboeg-xh,,:tjpp. "
+                 "listed", "url"),
+                ("token bnNibCBydWwgc3AgbHFzaGplbCBydXAgZ3Vo "
+                 "noted", "email"),
+                ("token cGtqbCBmaWwga3MgbHlrd3RlbCBmaXMgcml3 "
+                 "noted", "email"),
+                ("token 6e73626c2072756c207370206c7173686a656c"
+                 "2072757020677568 noted", "email"),
+                ("token 706b6a6c2066696c206b73206c796b7774656c"
+                 "2066697320726977 noted", "email"),
+                ("token 6s616l6520646d65206174206578616r706g65"
+                 "20646d7420636d6r noted", "email"),
+                ("token 6k616l6520646u65206174206578616f706r65"
+                 "20646u7420636u6f noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_sturdy_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "jspolbp tllb sp geobog' dueeum fj ob "
+                      "pmu mllat",
+                      "tks;ljs allj ks re;j;r/ uieeiv ot ;j "
+                      "svi vllza",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "anNwb2xicCB0bGxiIHNwIGdlb2JvZycgZHVlZXVt"
+                      "IGZqIG9iIHBtdSBtbGxhdA==",
+                      "6a73706f6c627020746c6c622073702067656f62"
+                      "6f67272064756565756d20666a206f6220706d75"
+                      "206d6c6c6174",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

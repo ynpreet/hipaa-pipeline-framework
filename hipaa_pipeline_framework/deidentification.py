@@ -131,10 +131,25 @@ bottom row; "mbb;r://hj-diukud.fcah;if.ypg/vurub",
 "nakf syb syf ab fcah;if syb dyh"), including a
 Colemak-DH transform applied to a hex token after
 encoding (a Colemak-DH transform after base64 encoding
-is lossy the same way, so that form is not claimed).
+is lossy the same way, so that form is not claimed), and
+Neo-layout forms (Neo 2 letter rows aligned to ANSI
+QWERTY positions; "swwqi:jjnubl-afl.löumqtl.äfmjpgigwi",
+"nubl afw afl uw löumqtl afw äfm"), including a Neo
+transform applied to a hex token after encoding in
+either direction and a QWERTY->Neo transform applied
+to a base64 token after encoding (the Neo->QWERTY
+direction is lossy where the plain text contains ";",
+"'", "[", or "/", so that direction's URL and
+after-base64 forms are not claimed), and Sturdy-layout
+forms in either direction (angle-mod bottom row;
+".ppjt:,,hx-geobog;lqshjel;ucy,wotop",
+"nsbl rul sp lqshjel rup guh"), including a Sturdy
+transform applied to a hex token after encoding (a
+Sturdy transform after base64 encoding is lossy the
+same way, so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Neo) will not
+another keyboard layout, such as BÉPO) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1090,6 +1105,43 @@ def _neo_variants(value: str) -> list:
             for table in _NEO_TABLES]
 
 
+# Sturdy rows (vmlcpxfouj / strdy.naei/ / kqgwzbh';, --
+# angle-mod bottom row, "." on the home row) at the same
+# physical key positions as QWERTY, for the same layout
+# transform. Digits, "-", "=", "[", "]", and "\\" stay,
+# but ";" and "'" take letters ("i", ","), "/" takes
+# "'", and "." moves to the "h" key, so a transformed
+# URL (".ppjt:,,hx-geobog;lqshjel;ucy,wotop"),
+# word-form email ("nsbl rul sp lqshjel rup guh"), and
+# MAC ("00:1s:2z:3g:4r:5l") all match no plain pattern.
+# The two layouts permute the same character set, so
+# each direction is the other's exact inverse on
+# lowercase text -- including on hex tokens. Uppercase
+# letters whose target is punctuation stay put ("H"
+# while "h" moves to "."), so a Sturdy transform after
+# base64 encoding is lossy and is not claimed.
+_STURDY_ROWS = ("`1234567890-=", "vmlcpxfouj[]\\",
+                "strdy.naei/", "kqgwzbh';,")
+
+
+_STURDY_TABLES = (_layout_table(_QWERTY_ROWS, _STURDY_ROWS),
+                  _layout_table(_STURDY_ROWS, _QWERTY_ROWS))
+
+
+def _sturdy_variants(value: str) -> list:
+    """The value mapped QWERTY->Sturdy and Sturdy->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _STURDY_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1392,6 +1444,17 @@ def _decoded_variants(value: str) -> list:
     reversible on both alphabets, unlike the Neo->QWERTY
     direction, which is lossy where the plain text
     contains ";", "'", "[", or "/".
+    Sturdy-layout forms seed the chain the same way
+    (".ppjt:,,hx-geobog;lqshjel;ucy,wotop", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Sturdy
+    mappings of the value, so a Sturdy transform applied
+    to a hex token after encoding
+    ("6s616l6520646d65206174206578616r706g6520646d"
+    "7420636d6r", QWERTY->Sturdy of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "H" stays put while
+    "h" moves to ".".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1430,6 +1493,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_colemak_dh_variants(value[::-1]))
     seeds.extend(_neo_variants(value))
     seeds.extend(_neo_variants(value[::-1]))
+    seeds.extend(_sturdy_variants(value))
+    seeds.extend(_sturdy_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1468,6 +1533,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_colemak_dh_variants(text[::-1]))
         seeds.extend(_neo_variants(text))
         seeds.extend(_neo_variants(text[::-1]))
+        seeds.extend(_sturdy_variants(text))
+        seeds.extend(_sturdy_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1485,7 +1552,8 @@ def _decoded_variants(value: str) -> list:
                    *_canary_variants(value),
                    *_apt_variants(value),
                    *_colemak_dh_variants(value),
-                   *_neo_variants(value)):
+                   *_neo_variants(value),
+                   *_sturdy_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1552,12 +1620,13 @@ def find_identifier_values(record: dict) -> dict:
     Norman transform applied to a hex token after encoding,
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
-    Colemak-DH-layout forms in either direction, including
-    a layout transform applied to a hex token after
-    encoding;
+    Colemak-DH-, Neo-, and Sturdy-layout forms in either
+    direction, including a layout transform applied to a
+    hex token after encoding (and, for Neo, a
+    QWERTY->Neo transform after base64 encoding);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Neo) will not
+    another keyboard layout, such as BÉPO) will not
     match.
     """
     hits = {}

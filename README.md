@@ -101,7 +101,11 @@ in this repo. Demos use synthetic data only.
   "nubl afw afl uw löumqtl afw äfm"), incl. a Neo transform
   applied to a hex token after encoding in either
   direction and a QWERTY->Neo transform applied to a
-  base64 token after encoding, phone, URL,
+  base64 token after encoding, and Sturdy-layout forms
+  in either direction (angle-mod bottom row;
+  ".ppjt:,,hx-geobog;lqshjel;ucy,wotop",
+  "nsbl rul sp lqshjel rup guh"), incl. a Sturdy
+  transform applied to a hex token after encoding, phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -281,7 +285,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-525 stdlib-only tests (Dec 20, 2026, all passing): hash determinism and
+527 stdlib-only tests (Dec 20, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
