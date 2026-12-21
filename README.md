@@ -121,7 +121,12 @@ in this repo. Demos use synthetic data only.
   "iwwjs://adpm-tbm.mvdkjhm.gbk/jblwdh",
   "adpm tbm dw mvdkjhm tbw gbk"), incl. a QFMLWY
   transform applied to a base64 or hex token after
-  encoding in either direction,
+  encoding in either direction, and QGMLWB-layout
+  forms in either direction (Carpalx QGMLWB, the
+  Colemak-like full optimization;
+  "iww;s://adkm-tvm.mxdp;om.cvp/;vlwdo",
+  "adkm tvm dw mxdp;om tvw cvp"), incl. a QGMLWB
+  transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -302,7 +307,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-533 stdlib-only tests (Dec 21, 2026, all passing): hash determinism and
+535 stdlib-only tests (Dec 21, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

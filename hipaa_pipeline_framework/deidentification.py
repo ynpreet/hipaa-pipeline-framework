@@ -170,10 +170,17 @@ QFMLWY, only letter keys move;
 transform applied to a base64 or hex token after
 encoding in either direction (only letters move, so
 uppercase maps to uppercase and the transform is
-reversible on encoded tokens too).
+reversible on encoded tokens too), and QGMLWB-layout
+forms in either direction (Carpalx QGMLWB, the
+Colemak-like full optimization;
+"iww;s://adkm-tvm.mxdp;om.cvp/;vlwdo",
+"adkm tvm dw mxdp;om tvw cvp"), including a QGMLWB
+transform applied to a hex token after encoding (a
+QGMLWB transform after base64 encoding is lossy the
+same way, so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as QGMLWB) will not
+another keyboard layout, such as MTGAP) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1301,6 +1308,48 @@ def _qfmlwy_variants(value: str) -> list:
             for table in _QFMLWY_TABLES]
 
 
+# QGMLWB rows (Carpalx QGMLWB -- qgmlwbyuv; /
+# dstnriaeoh' / zxcfjkp,./, the Colemak-like full
+# optimization: letter keys move and ";" moves onto
+# the "p" key) at the same physical key positions as
+# QWERTY, for the same layout transform. Digits, "-",
+# "=", "[", "]", "\\", "'", ",", ".", and "/" stay, but
+# ";" moves onto the "p" key and "h" onto the ";"
+# key, so a transformed URL
+# ("iww;s://adkm-tvm.mxdp;om.cvp/;vlwdo"), word-form
+# email ("adkm tvm dw mxdp;om tvw cvp"), and MAC
+# ("00:1d:2j:3c:4t:5m") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase
+# text -- including on hex tokens. Uppercase letters
+# whose target is punctuation stay put ("P" while "p"
+# moves to ";"), so a QGMLWB transform after base64
+# encoding is lossy and is not claimed. QGMLWB shares
+# its home row with QGMLWY, so a few QGMLWB forms
+# already matched through that mapping; the rest did
+# not.
+_QGMLWB_ROWS = ("`1234567890-=", "qgmlwbyuv;[]\\",
+                "dstnriaeoh'", "zxcfjkp,./")
+
+
+_QGMLWB_TABLES = (_layout_table(_QWERTY_ROWS, _QGMLWB_ROWS),
+                  _layout_table(_QGMLWB_ROWS, _QWERTY_ROWS))
+
+
+def _qgmlwb_variants(value: str) -> list:
+    """The value mapped QWERTY->QGMLWB and QGMLWB->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _QGMLWB_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1646,6 +1695,17 @@ def _decoded_variants(value: str) -> list:
     "Y29w", QWERTY->QFMLWY of the base64 word-form
     email) unfolds too -- only letters move, so the
     transform is reversible on encoded tokens.
+    QGMLWB-layout forms seed the chain the same way
+    ("iww;s://adkm-tvm.mxdp;om.cvp/;vlwdo", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both QGMLWB
+    mappings of the value, so a QGMLWB transform applied
+    to a hex token after encoding
+    ("6d616m6520646n65206174206578616t706c6520646n742063"
+    "6n6t", QWERTY->QGMLWB of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly,
+    unlike base64, where "P" stays put while "p" moves
+    to ";".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1692,6 +1752,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_qgmlwy_variants(value[::-1]))
     seeds.extend(_qfmlwy_variants(value))
     seeds.extend(_qfmlwy_variants(value[::-1]))
+    seeds.extend(_qgmlwb_variants(value))
+    seeds.extend(_qgmlwb_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1738,6 +1800,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_qgmlwy_variants(text[::-1]))
         seeds.extend(_qfmlwy_variants(text))
         seeds.extend(_qfmlwy_variants(text[::-1]))
+        seeds.extend(_qgmlwb_variants(text))
+        seeds.extend(_qgmlwb_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1759,7 +1823,8 @@ def _decoded_variants(value: str) -> list:
                    *_sturdy_variants(value),
                    *_bepo_variants(value),
                    *_qgmlwy_variants(value),
-                   *_qfmlwy_variants(value)):
+                   *_qfmlwy_variants(value),
+                   *_qgmlwb_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1826,8 +1891,9 @@ def find_identifier_values(record: dict) -> dict:
     Norman transform applied to a hex token after encoding,
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
-    Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-, and
-    QFMLWY-layout forms in either direction, including a
+    Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
+    QFMLWY-, and QGMLWB-layout forms in either direction,
+    including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
     base64 encoding, and for QFMLWY a transform after
@@ -1836,7 +1902,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as QGMLWB) will not
+    another keyboard layout, such as MTGAP) will not
     match.
     """
     hits = {}

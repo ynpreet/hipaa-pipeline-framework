@@ -8578,6 +8578,36 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 21, 2026 3:05 PM run: QGMLWB layout forms in the
+  identifier value scan (_qgmlwb_variants in
+  deidentification.py; Carpalx QGMLWB rows qgmlwbyuv; /
+  dstnriaeoh' / zxcfjkp,./ -- the Colemak-like full
+  optimization, ";" on the "p" key). Probe first
+  confirmed the QGMLWB word-form email, reverse MAC,
+  base64/hex-of-layout, and reverse transform-after-hex
+  forms matched nothing (a few forms already matched
+  through QGMLWY, which shares QGMLWB's home row); all
+  match now. A QGMLWB transform after base64 encoding
+  is lossy ("P" stays put while "p" moves to ";"), so
+  that form is not claimed; digits, "-", and "." stay
+  put, so SSN/IPv4 forms are already plain. 2 new tests
+  (suite now 535, all passing in 673.6s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 6.50s, governed/quarantine/
+  summary outputs byte-identical, demo audit chain
+  prev-links valid over 10,000 entries, zero SSN-shaped
+  strings in outputs. README updated (QGMLWB line, test
+  count 533 -> 535). This run pushes QGMLWB (remote
+  HEAD was the Dec 21 9:05 AM QGMLWY + QFMLWY commit
+  1b6cbc9, 533 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. MTGAP, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
