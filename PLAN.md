@@ -8510,6 +8510,74 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+
+  Dec 21, 2026 3:05 AM run: QGMLWY layout forms in the
+  identifier value scan (_qgmlwy_variants in
+  deidentification.py; Carpalx QGMLWY rows qgmlwyfub; /
+  dstnriaeoh' / zxcvjkp,./ -- ZXCV shortcuts preserved,
+  same character set as QWERTY, so both directions are
+  exact inverses on lowercase/hex text). Probe first
+  confirmed a QGMLWY URL, word-form email, and MAC in
+  either direction, the reversed URL, base64/hex-of-layout
+  in both directions, and a QGMLWY transform after hex
+  encoding in either direction all matched nothing; all
+  match now. A QGMLWY transform after base64 encoding is
+  lossy ("P" stays put while "p" moves to ";"), so that
+  form is not claimed; digits, "-", and "." stay put, so
+  SSN/IPv4 forms are already plain. 2 new tests (suite
+  now 531, all passing in 670.3s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  runtime 6.43s, governed/quarantine/summary outputs
+  byte-identical, demo audit chain prev-links valid over
+  10,000 entries, zero SSN-shaped strings in outputs.
+  README updated (QGMLWY line, test count 529 -> 531).
+  Push of QGMLWY attempted twice Dec 21 3:05 AM run and
+  did not land (service restart during dispatch both
+  times, remote HEAD unchanged at the Dec 20 9:05 PM
+  BÉPO commit 2f40e5f, 529 tests) -- pending, paths file
+  at ../hipaa-push-paths-2026-12-21-0305-nul.txt, next
+  run lands it first.
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. QFMLWY, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
+  Dec 21, 2026 9:05 AM run: QFMLWY layout forms in the
+  identifier value scan (_qfmlwy_variants in
+  deidentification.py; Carpalx QFMLWY rows qfmlwyuobj /
+  dstnriaeh;' / zvgcxpk,./ -- only letter keys move,
+  digits and punctuation stay, so "@" email, SSN, and
+  IPv4 forms stay plain-shaped and already match).
+  Probe first confirmed a QFMLWY URL, word-form email,
+  and MAC in either direction, the reversed URL,
+  base64/hex-of-layout in both directions, and a QFMLWY
+  transform after base64 or hex encoding in either
+  direction all matched nothing; all match now (only
+  letters move, so uppercase maps to uppercase and the
+  transform is reversible on encoded tokens, unlike
+  QGMLWY-after-base64). 2 new tests (suite now 533, all
+  passing in 658.2s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 6.45s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (QFMLWY line, test count 531 -> 533). This
+  run pushes QGMLWY + QFMLWY together (remote HEAD was
+  the Dec 20 9:05 PM BÉPO commit 2f40e5f, 529 tests, at
+  run start; the Dec 21 3:05 AM QGMLWY push and one
+  retry this run did not land -- service restart during
+  dispatch).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. QGMLWB, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

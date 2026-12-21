@@ -110,7 +110,19 @@ in this repo. Demos use synthetic data only.
   ergonomic rows aligned to ANSI QWERTY positions;
   "cèèju:ffxrd'dx=pyaqjrphlo,f.dudè",
   "ta'p ilp aè pyaqjrp ilè xlq"), incl. a BÉPO transform
-  applied to a hex token after encoding, phone, URL,
+  applied to a hex token after encoding, and
+  QGMLWY-layout forms in either direction (Carpalx
+  QGMLWY, ZXCV shortcuts preserved;
+  "iww;s://adkm-tbm.mxdp;om.cbp/;blwdo",
+  "adkm tbm dw mxdp;om tbw cbp"), incl. a QGMLWY
+  transform applied to a hex token after encoding,
+  and QFMLWY-layout forms in either direction (Carpalx
+  QFMLWY, only letter keys move;
+  "iwwjs://adpm-tbm.mvdkjhm.gbk/jblwdh",
+  "adpm tbm dw mvdkjhm tbw gbk"), incl. a QFMLWY
+  transform applied to a base64 or hex token after
+  encoding in either direction,
+  phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -290,7 +302,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-529 stdlib-only tests (Dec 20, 2026, all passing): hash determinism and
+533 stdlib-only tests (Dec 21, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

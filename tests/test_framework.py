@@ -11298,6 +11298,168 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_qgmlwy_layout(self):
+        # A QGMLWY-layout identifier (Carpalx QGMLWY,
+        # ZXCV shortcuts preserved; typed on one layout
+        # while the system was set to the other) matches
+        # no plain pattern, so the scan also checks both
+        # QGMLWY mappings: URL, word-form email, and MAC
+        # in either direction, reversed layout,
+        # base64/hex-of-layout combinations, and a QGMLWY
+        # transform applied to a hex token after encoding
+        # in either direction. A QGMLWY transform after
+        # base64 encoding is lossy ("P" stays put while
+        # "p" moves to ";"), so that form is not claimed.
+        for value, category in (
+                ("see iww;s://adkm-tbm.mxdp;om.cbp/;blwdo "
+                 "listed", "url"),
+                ("see ;ddms://bjfk-alk.kxjemrk.cle/mlgdjr "
+                 "listed", "url"),
+                ("contact adkm tbm dw mxdp;om tbw cbp "
+                 "please", "email"),
+                ("contact bjfk alk jd kxjemrk ald cle "
+                 "please", "email"),
+                ("device 00:1d:2j:3c:4t:5m seen",
+                 "device_identifier"),
+                ("device 00:1j:2o:3c:4a:5k seen",
+                 "device_identifier"),
+                ("see odwlb;/pbc.mo;pdxm.mbt-mkda//:s;wwi "
+                 "listed", "url"),
+                ("token YWRrbSB0Ym0gZHcgbXhkcDtvbSB0Yncg"
+                 "Y2Jw noted", "email"),
+                ("token YmpmayBhbGsgamQga3hqZW1yayBhbGQg"
+                 "Y2xl noted", "email"),
+                ("token 61646b6d2074626d206477206d786470"
+                 "3b6f6d2074627720636270 noted", "email"),
+                ("token 626a666b20616c6b206a64206b786a65"
+                 "6d726b20616c6420636c65 noted", "email"),
+                ("token 6d616m6520646n65206174206578616t"
+                 "706c6520646n7420636n6t noted", "email"),
+                ("token 6j616k6520646u65206174206578616a"
+                 "706c6520646u7420636u6a noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_qgmlwy_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "wim qfuce jlbgk nbx afp;s bvml wim "
+                      "odzy tbr",
+                      "d;k qihcn ogltf ulx biems lvkg d;k "
+                      "rjzy alw",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "d2ltIHFmdWNlIGpsYmdrIG5ieCBhZnA7cyBi"
+                      "dm1sIHdpbSBvZHp5IHRicg==",
+                      "77696d207166756365206a6c62676b206e62"
+                      "78206166703b732062766d6c2077696d206f"
+                      "647a7920746272",
+                      "ZDtrIHFpaGNuIG9nbHRmIHVseCBiaWVtcyBs"
+                      "dmtnIGQ7ayByanp5IGFsdw==",
+                      "643b6b20716968636e206f676c746620756c"
+                      "78206269656d73206c766b6720643b6b2072"
+                      "6a7a7920616c77",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
+    def test_find_identifier_values_qfmlwy_layout(self):
+        # A QFMLWY-layout identifier (Carpalx QFMLWY,
+        # only letter keys move; typed on one layout
+        # while the system was set to the other) matches
+        # no plain pattern, so the scan also checks both
+        # QFMLWY mappings: URL, word-form email, and MAC
+        # in either direction, reversed layout,
+        # base64/hex-of-layout combinations, and a QFMLWY
+        # transform applied to a base64 or hex token after
+        # encoding in either direction (only letters move,
+        # so uppercase maps to uppercase and the transform
+        # is reversible on encoded tokens too).
+        for value, category in (
+                ("see iwwjs://adpm-tbm.mvdkjhm.gbk/jblwdh "
+                 "listed", "url"),
+                ("see lddns://pjfk-aik.kbjenrk.vie/nigdjr "
+                 "listed", "url"),
+                ("contact adpm tbm dw mvdkjhm tbw gbk "
+                 "please", "email"),
+                ("contact pjfk aik jd kbjenrk aid vie "
+                 "please", "email"),
+                ("device 00:1d:2x:3g:4t:5m seen",
+                 "device_identifier"),
+                ("device 00:1j:2o:3v:4a:5k seen",
+                 "device_identifier"),
+                ("see hdwlbj/kbg.mhjkdvm.mbt-mpda//:sjwwi "
+                 "listed", "url"),
+                ("token YWRwbSB0Ym0gZHcgbXZka2pobSB0Yncg"
+                 "Z2Jr noted", "email"),
+                ("token cGpmayBhaWsgamQga2JqZW5yayBhaWQg"
+                 "dmll noted", "email"),
+                ("token 6164706d2074626d206477206d76646b"
+                 "6a686d207462772067626b noted", "email"),
+                ("token 706a666b2061696b206a64206b626a65"
+                 "6e726b2061696420766965 noted", "email"),
+                ("token dkNuZSXex2UrYVQrZViixVXsZSXex3Qr"
+                 "Y29w noted", "email"),
+                ("token jeWuZSOmo2UcYBQcZBlloBOsZSOmo3Qc"
+                 "Y29d noted", "email"),
+                ("token 6d616m6520646n65206174206578616t"
+                 "706g6520646n7420636n6t noted", "email"),
+                ("token 6j616k6520646w65206174206578616a"
+                 "706v6520646w7420636w6a noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_qfmlwy_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "wim quoge xlbfp nbv aukjs bcml wim "
+                      "hdzy tbr",
+                      "dlk quhvm ogitf wib puens ixkg dlk "
+                      "rjzy aic",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "d2ltIHF1b2dlIHhsYmZwIG5idiBhdWtqcyBi"
+                      "Y21sIHdpbSBoZHp5IHRicg==",
+                      "77696d2071756f676520786c626670206e62"
+                      "782061756b6a732062636d6c2077696d2068"
+                      "647a7920746272",
+                      "ZGxrIHF1aHZtIG9naXRmIHdpYiBwdWVucyBp"
+                      "eGtnIGRsayByanp5IGFpYw==",
+                      "646c6b20717568766d206f67697466207769"
+                      "62207075656e732069786b6720646c6b2072"
+                      "6a7a7920616963",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

@@ -156,10 +156,24 @@ either direction (a BÉPO transform after base64
 encoding is lossy at uppercase letters whose target
 is punctuation, and BÉPO->QWERTY digit forms are
 ambiguous where a hyphen lands as "8", so those
-forms are not claimed).
+forms are not claimed), and QGMLWY-layout forms in
+either direction (Carpalx QGMLWY, ZXCV shortcuts
+preserved; "iww;s://adkm-tbm.mxdp;om.cbp/;blwdo",
+"adkm tbm dw mxdp;om tbw cbp"), including a QGMLWY
+transform applied to a hex token after encoding (a
+QGMLWY transform after base64 encoding is lossy the
+same way, so that form is not claimed), and
+QFMLWY-layout forms in either direction (Carpalx
+QFMLWY, only letter keys move;
+"iwwjs://adpm-tbm.mvdkjhm.gbk/jblwdh",
+"adpm tbm dw mvdkjhm tbw gbk"), including a QFMLWY
+transform applied to a base64 or hex token after
+encoding in either direction (only letters move, so
+uppercase maps to uppercase and the transform is
+reversible on encoded tokens too).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as QGMLWY) will not
+another keyboard layout, such as QGMLWB) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1213,6 +1227,80 @@ def _bepo_variants(value: str) -> list:
     return [value.translate(table) for table in _BEPO_TABLES]
 
 
+# QGMLWY rows (Carpalx QGMLWY -- qgmlwyfub; / dstnriaeoh' /
+# zxcvjkp,./, ZXCV shortcuts preserved) at the same physical
+# key positions as QWERTY, for the same layout transform.
+# Digits, "-", "=", "[", "]", "\\", "'", ",", ".", and "/"
+# stay, but ";" moves onto the "p" key and "h" onto the ";"
+# key, so a transformed URL
+# ("iww;s://adkm-tbm.mxdp;om.cbp/;blwdo"), word-form email
+# ("adkm tbm dw mxdp;om tbw cbp"), and MAC
+# ("00:1d:2j:3c:4t:5m") all match no plain pattern. The two
+# layouts permute the same character set, so each direction
+# is the other's exact inverse on lowercase text -- including
+# on hex tokens. Uppercase letters whose target is
+# punctuation stay put ("P" while "p" moves to ";"), so a
+# QGMLWY transform after base64 encoding is lossy and is not
+# claimed.
+_QGMLWY_ROWS = ("`1234567890-=", "qgmlwyfub;[]\\",
+                "dstnriaeoh'", "zxcvjkp,./")
+
+
+_QGMLWY_TABLES = (_layout_table(_QWERTY_ROWS, _QGMLWY_ROWS),
+                  _layout_table(_QGMLWY_ROWS, _QWERTY_ROWS))
+
+
+def _qgmlwy_variants(value: str) -> list:
+    """The value mapped QWERTY->QGMLWY and QGMLWY->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _QGMLWY_TABLES]
+
+
+# QFMLWY rows (Carpalx QFMLWY -- qfmlwyuobj /
+# dstnriaeh;' / zvgcxpk,./) at the same physical key
+# positions as QWERTY, for the same layout transform.
+# Only letter keys move: digits and every punctuation
+# key stay, so a transformed URL
+# ("iwwjs://adpm-tbm.mvdkjhm.gbk/jblwdh"), word-form
+# email ("adpm tbm dw mvdkjhm tbw gbk"), and MAC
+# ("00:1d:2x:3g:4t:5m") match no plain pattern, while
+# "@" email, SSN, and IPv4 forms stay plain-shaped and
+# already match. The two layouts permute the same
+# character set and letters map to letters in both
+# cases, so each direction is the other's exact inverse
+# on lowercase, hex, and base64 text -- a QFMLWY
+# transform applied after base64 or hex encoding
+# unfolds in either direction.
+_QFMLWY_ROWS = ("`1234567890-=", "qfmlwyuobj[]\\",
+                "dstnriaeh;'", "zvgcxpk,./")
+
+
+_QFMLWY_TABLES = (_layout_table(_QWERTY_ROWS, _QFMLWY_ROWS),
+                  _layout_table(_QFMLWY_ROWS, _QWERTY_ROWS))
+
+
+def _qfmlwy_variants(value: str) -> list:
+    """The value mapped QWERTY->QFMLWY and QFMLWY->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _QFMLWY_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1537,6 +1625,27 @@ def _decoded_variants(value: str) -> list:
     unfolds too -- the hex alphabet maps reversibly,
     unlike base64, where "Y" and "V" stay put going
     forward and "Z" stays put in reverse.
+    QGMLWY-layout forms seed the chain the same way
+    ("iww;s://adkm-tbm.mxdp;om.cbp/;blwdo", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both QGMLWY
+    mappings of the value, so a QGMLWY transform applied
+    to a hex token after encoding
+    ("6d616m6520646n65206174206578616t706c6520646n742063"
+    "6n6t", QWERTY->QGMLWY of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly,
+    unlike base64, where "P" stays put while "p" moves
+    to ";".
+    QFMLWY-layout forms seed the chain the same way
+    ("iwwjs://adpm-tbm.mvdkjhm.gbk/jblwdh",
+    reversed-layout and layout-of-decoded-text
+    combinations included), and the base64/hex decode
+    also runs on both QFMLWY mappings of the value, so
+    a QFMLWY transform applied to a base64 or hex token
+    after encoding ("dkNuZSXex2UrYVQrZViixVXsZSXex3Qr"
+    "Y29w", QWERTY->QFMLWY of the base64 word-form
+    email) unfolds too -- only letters move, so the
+    transform is reversible on encoded tokens.
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1579,6 +1688,10 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_sturdy_variants(value[::-1]))
     seeds.extend(_bepo_variants(value))
     seeds.extend(_bepo_variants(value[::-1]))
+    seeds.extend(_qgmlwy_variants(value))
+    seeds.extend(_qgmlwy_variants(value[::-1]))
+    seeds.extend(_qfmlwy_variants(value))
+    seeds.extend(_qfmlwy_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1621,6 +1734,10 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_sturdy_variants(text[::-1]))
         seeds.extend(_bepo_variants(text))
         seeds.extend(_bepo_variants(text[::-1]))
+        seeds.extend(_qgmlwy_variants(text))
+        seeds.extend(_qgmlwy_variants(text[::-1]))
+        seeds.extend(_qfmlwy_variants(text))
+        seeds.extend(_qfmlwy_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1640,7 +1757,9 @@ def _decoded_variants(value: str) -> list:
                    *_colemak_dh_variants(value),
                    *_neo_variants(value),
                    *_sturdy_variants(value),
-                   *_bepo_variants(value)):
+                   *_bepo_variants(value),
+                   *_qgmlwy_variants(value),
+                   *_qfmlwy_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1707,15 +1826,17 @@ def find_identifier_values(record: dict) -> dict:
     Norman transform applied to a hex token after encoding,
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
-    Colemak-DH-, Neo-, Sturdy-, and BÉPO-layout forms in
-    either direction, including a layout transform applied
-    to a hex token after encoding (and, for Neo, a
-    QWERTY->Neo transform after base64 encoding;
-    BÉPO->QWERTY digit forms are ambiguous where a hyphen
-    lands as "8" and are not claimed);
+    Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-, and
+    QFMLWY-layout forms in either direction, including a
+    layout transform applied to a hex token after
+    encoding (and, for Neo, a QWERTY->Neo transform after
+    base64 encoding, and for QFMLWY a transform after
+    base64 encoding in either direction; BÉPO->QWERTY
+    digit forms are ambiguous where a hyphen lands as
+    "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as QGMLWY) will not
+    another keyboard layout, such as QGMLWB) will not
     match.
     """
     hits = {}
