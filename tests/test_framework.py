@@ -11208,6 +11208,96 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_bepo_layout(self):
+        # A BÉPO-layout identifier (French ergonomic rows
+        # aligned to ANSI QWERTY positions, symbols
+        # unshifted on the number row; typed on one layout
+        # while the system was set to the other) matches
+        # no plain pattern, so the scan also checks all
+        # BÉPO mappings: URL, word-form email, and MAC in
+        # either direction, "@" email in the
+        # BÉPO->QWERTY direction, SSN, phone, and IPv4 in
+        # the QWERTY->BÉPO direction, reversed layout,
+        # base64/hex-of-layout combinations, and a BÉPO
+        # transform applied to a hex token after encoding
+        # in either direction. A BÉPO transform after
+        # base64 encoding is lossy ("Y"/"V" stay put going
+        # forward, "Z" in reverse), and BÉPO->QWERTY
+        # digit forms are ambiguous where a hyphen lands
+        # as "8", so those forms are not claimed.
+        for value, category in (
+                ("see cèèju:ffxrd'dx=pyaqjrphlo,f.dudè "
+                 "listed", "url"),
+                ("see .jjek:99hod;dh8fca'eofvrl,9udkdj "
+                 "listed", "url"),
+                ("contact ta'p ilp aè pyaqjrp ilè xlq "
+                 "please", "email"),
+                ("contact pa;f irf aj fca'eof irj hr' "
+                 "please", "email"),
+                ("contact pa;fvirf6fca'eofvhr' please",
+                 "email"),
+                ('device **:"a:«k:»x:(i:)p seen',
+                 "device_identifier"),
+                ("device 00:1a:2q:3h:4i:5f seen",
+                 "device_identifier"),
+                ('ssn "«»=()=@+-/ noted', "ssn"),
+                ('call +"=(")=)))=*"»« now', "phone"),
+                ('host "/«h"@-h"h"* noted', "ip_address"),
+                ("see èdud.f,olhprjqayp=xd'drxff:ujèèc "
+                 "listed", "url"),
+                ("token dGEncCBpbHAgYcOoIHB5YXFqcnAgaWzDq"
+                 "CB4bHE= noted", "email"),
+                ("token cGE7ZiBpcmYgYWogZmNhJ2VvZiBpcmoga"
+                 "HIn noted", "email"),
+                ("token 7461277020696c702061c3a8207079617"
+                 "16a727020696cc3a820786c71 noted", "email"),
+                ("token 70613b662069726620616a20666361276"
+                 "56f662069726a20687227 noted", "email"),
+                ('token @a@"@p@)«*@(@e@)«*@'
+                 '"+(«*@)+-@"@i+*@x@)«*@(@e+(«*@»@e@i '
+                 "noted", "email"),
+                ("token 6a616f6520646/65206174206578616i7"
+                 "06h6520646/7420636/6i noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_bepo_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "ècp bvdxs kolé' ely tvqju l.po ècp "
+                      "raà^ il,",
+                      "j.f msdhb qlr]; /rc ps'ek rufl j.f "
+                      "oa[x ir,",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "YWpqbGQnw6hxcCfDqCB4bCdlZG9xcGkgZWx"
+                      "vIMOodnB1aWFeIHFsbydkJyw=",
+                      "616a6a6c6427c3a8717027c3a820786c276"
+                      "5646f71706920656c6f20c3a87670756961"
+                      "5e20716c6f2764272c",
+                      "YWVlcmQ7aidmO2ogaHI7L2RsJ2ZpIC9ybCB"
+                      "qc2ZraWF4ICdybDtkOyw=",
+                      "61656572643b6a27663b6a2068723b2f646"
+                      "c276669202f726c206a73666b6961782027"
+                      "726c3b643b2c",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

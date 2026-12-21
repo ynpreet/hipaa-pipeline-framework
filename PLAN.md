@@ -8476,6 +8476,40 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 20, 2026 9:05 PM run: BÉPO layout forms in the
+  identifier value scan (_bepo_variants in
+  deidentification.py; BÉPO rows bépoè^vdljzwç /
+  auie,ctsrnm / àyx.k'qghf with the symbol number row
+  $"«»()@+-/*=% aligned to ANSI QWERTY positions,
+  AZERTY-style inverse-plain and restore tables).
+  Probe first confirmed a BÉPO URL, word-form email,
+  and MAC in either direction, "@" email in the
+  BÉPO->QWERTY direction, SSN, phone, and IPv4 in the
+  QWERTY->BÉPO direction, the reversed URL,
+  base64/hex-of-layout in both directions, and a BÉPO
+  transform after hex encoding in either direction
+  all matched nothing; all match now. A BÉPO
+  transform after base64 encoding is lossy ("Y"/"V"
+  stay put going forward, "Z" in reverse) and
+  BÉPO->QWERTY digit forms are ambiguous where a
+  hyphen lands as "8", so those forms are not claimed.
+  2 new tests (suite now 529, all passing in
+  658.4s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 6.30s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (BÉPO line, test count 527 -> 529). This
+  run pushes BÉPO (remote HEAD was the Dec 20 3:05 PM
+  Sturdy commit dae57827, 527 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. QGMLWY, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

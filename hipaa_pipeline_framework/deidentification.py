@@ -146,10 +146,20 @@ forms in either direction (angle-mod bottom row;
 "nsbl rul sp lqshjel rup guh"), including a Sturdy
 transform applied to a hex token after encoding (a
 Sturdy transform after base64 encoding is lossy the
-same way, so that form is not claimed).
+same way, so that form is not claimed), and
+BÉPO-layout forms in either direction (French
+ergonomic rows aligned to ANSI QWERTY positions;
+"cèèju:ffxrd'dx=pyaqjrphlo,f.dudè",
+"ta'p ilp aè pyaqjrp ilè xlq"), including a BÉPO
+transform applied to a hex token after encoding in
+either direction (a BÉPO transform after base64
+encoding is lossy at uppercase letters whose target
+is punctuation, and BÉPO->QWERTY digit forms are
+ambiguous where a hyphen lands as "8", so those
+forms are not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as BÉPO) will not
+another keyboard layout, such as QGMLWY) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1142,6 +1152,67 @@ def _sturdy_variants(value: str) -> list:
             for table in _STURDY_TABLES]
 
 
+# BÉPO (French ergonomic) rows at the same physical key
+# positions as QWERTY, for the same layout transform.
+# Like AZERTY, BÉPO does not permute the same character
+# set: the number row carries symbols unshifted (digits
+# need Shift), "é"/"è"/"ç"/"à" enter the alphabet, and
+# ";" is not in the base rows, so a transformed URL
+# ("cèèju:ffxrd'dx=pyaqjrphlo,f.dudè"), word-form email
+# ("ta'p ilp aè pyaqjrp ilè xlq"), MAC
+# ("**:\"a:«k:»x:(i:)p"), SSN ("\"«»=()=@+-/"), and
+# phone ("+\"=(\")=)))=*\"»«") all match no plain
+# pattern. The inverse row mapping restores the
+# QWERTY->BÉPO direction, except that a plain "@" or
+# "+" stays put going forward while the inverse sends
+# it to "6"/"7" -- a second inverse variant with "@"
+# and "+" dropped restores the phone form. The reverse
+# direction is restored by the forward mapping, except
+# that digits and "[ ] \\" stay put going
+# BÉPO->QWERTY while "-" lands as "8" -- a restore
+# table with the digit and bracket keys removed makes
+# the MAC form restore, and an original digit is then
+# indistinguishable from a hyphen, so BÉPO->QWERTY
+# SSN/phone digit forms are ambiguous and are not
+# claimed. A BÉPO transform applied to a hex token
+# after encoding unfolds in either direction -- the
+# hex alphabet maps reversibly -- unlike base64, where
+# uppercase letters whose target is punctuation ("Y",
+# "V") stay put going forward and "Z" stays put in
+# reverse, so that form is not claimed. Uppercase
+# "É"/"È"/"Ç"/"À" map back through the same tables.
+_BEPO_ROWS = ('$"«»()@+-/*=%', "bépoè^vdljzwç",
+              "auie,ctsrnm", "àyx.k'qghf")
+
+_BEPO_INVERSE_TABLE = _layout_table(_BEPO_ROWS, _QWERTY_ROWS)
+_BEPO_INVERSE_PLAIN_TABLE = dict(_BEPO_INVERSE_TABLE)
+_BEPO_INVERSE_PLAIN_TABLE.pop(ord("@"), None)
+_BEPO_INVERSE_PLAIN_TABLE.pop(ord("+"), None)
+_BEPO_RESTORE_TABLE = _layout_table(_QWERTY_ROWS, _BEPO_ROWS)
+for _digit in "1234567890":
+    _BEPO_RESTORE_TABLE.pop(ord(_digit), None)
+for _bracket in "[]\\`":
+    _BEPO_RESTORE_TABLE.pop(ord(_bracket), None)
+_BEPO_TABLES = (_layout_table(_QWERTY_ROWS, _BEPO_ROWS),
+                _BEPO_INVERSE_TABLE,
+                _BEPO_INVERSE_PLAIN_TABLE,
+                _BEPO_RESTORE_TABLE)
+
+
+def _bepo_variants(value: str) -> list:
+    """The value mapped QWERTY->BÉPO, BÉPO->QWERTY, and
+    through the BÉPO inverse-plain and restore tables.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks them all. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table) for table in _BEPO_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1455,6 +1526,17 @@ def _decoded_variants(value: str) -> list:
     email) unfolds too -- the hex alphabet maps
     reversibly, unlike base64, where "H" stays put while
     "h" moves to ".".
+    BÉPO-layout forms seed the chain the same way
+    ("cèèju:ffxrd'dx=pyaqjrphlo,f.dudè", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on all BÉPO mappings
+    of the value, so a BÉPO transform applied to a hex
+    token after encoding
+    ("@a@\"@p@)«*@(@e@)«*@\"+(«*@)+-@\"@i+*@x@)«*@(@e+"
+    "(«*@»@e@i", QWERTY->BÉPO of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly,
+    unlike base64, where "Y" and "V" stay put going
+    forward and "Z" stays put in reverse.
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1495,6 +1577,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_neo_variants(value[::-1]))
     seeds.extend(_sturdy_variants(value))
     seeds.extend(_sturdy_variants(value[::-1]))
+    seeds.extend(_bepo_variants(value))
+    seeds.extend(_bepo_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1535,6 +1619,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_neo_variants(text[::-1]))
         seeds.extend(_sturdy_variants(text))
         seeds.extend(_sturdy_variants(text[::-1]))
+        seeds.extend(_bepo_variants(text))
+        seeds.extend(_bepo_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1553,7 +1639,8 @@ def _decoded_variants(value: str) -> list:
                    *_apt_variants(value),
                    *_colemak_dh_variants(value),
                    *_neo_variants(value),
-                   *_sturdy_variants(value)):
+                   *_sturdy_variants(value),
+                   *_bepo_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1620,13 +1707,15 @@ def find_identifier_values(record: dict) -> dict:
     Norman transform applied to a hex token after encoding,
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
-    Colemak-DH-, Neo-, and Sturdy-layout forms in either
-    direction, including a layout transform applied to a
-    hex token after encoding (and, for Neo, a
-    QWERTY->Neo transform after base64 encoding);
+    Colemak-DH-, Neo-, Sturdy-, and BÉPO-layout forms in
+    either direction, including a layout transform applied
+    to a hex token after encoding (and, for Neo, a
+    QWERTY->Neo transform after base64 encoding;
+    BÉPO->QWERTY digit forms are ambiguous where a hyphen
+    lands as "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as BÉPO) will not
+    another keyboard layout, such as QGMLWY) will not
     match.
     """
     hits = {}
