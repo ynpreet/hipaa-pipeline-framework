@@ -8608,6 +8608,46 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 21, 2026 9:05 PM run: MTGAP layout forms in the
+  identifier value scan (_mtgap_variants in
+  deidentification.py; Michael Dickens's MTGAP rows
+  ypoujkdlcw / inea,mhtsr' / qz/.:bfgvx -- punctuation
+  optimized too, "," on "g", "/" on "c", "." on "v",
+  ":" on "b", ";" only as shift of the comma key).
+  Probe first confirmed the MTGAP URL, word-form email,
+  reverse MAC, reversed URL, base64/hex-of-layout, and
+  transform-after-hex forms matched nothing; all match
+  now (URL forward via a second inverse-plain table
+  with ":" dropped, since a plain ":" stays put going
+  forward while the inverse sends it to "b"). An MTGAP
+  transform after base64 encoding is lossy ("G" stays
+  put while "g" moves to ","), and the QWERTY->MTGAP
+  MAC form is ambiguous (":" is both separator and the
+  image of "b"), so those forms are not claimed; SSN
+  digits and "-" stay put, so SSN forms are already
+  plain. The new mapping also manufactured a bare
+  "::" IPv6 hit from hex "bb" (quarantining an
+  ordinary member hash under the value scan), so
+  _contains_ipv6 now ignores hex-less candidates --
+  bare "::" carries no identifier; "::1" and
+  compressed forms with hex still match. 2 new tests
+  (suite now 537, all passing in 657.3s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 6.80s, governed/quarantine/
+  summary outputs byte-identical, demo audit chain
+  prev-links valid over 10,000 entries, zero SSN-shaped
+  strings in outputs. README updated (MTGAP line, test
+  count 535 -> 537). This run pushes MTGAP (remote
+  HEAD was the Dec 21 3:05 PM QGMLWB commit 38e90a2,
+  535 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. BEAKL, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

@@ -177,10 +177,20 @@ Colemak-like full optimization;
 "adkm tvm dw mxdp;om tvw cvp"), including a QGMLWB
 transform applied to a hex token after encoding (a
 QGMLWB transform after base64 encoding is lossy the
-same way, so that form is not claimed).
+same way, so that form is not claimed), and MTGAP-layout
+forms in either direction (Michael Dickens's MTGAP,
+punctuation optimized too;
+"mjjwn:xxhibo-ecovozifwsov/cfxhiboeco",
+"hibo eco ij ozifwso ecj /cf"), including an MTGAP
+transform applied to a hex token after encoding (an
+MTGAP transform after base64 encoding is lossy the
+same way, so that form is not claimed; the
+QWERTY->MTGAP MAC form is ambiguous where ":" is both
+separator and the image of "b", so only the reverse
+MAC form is claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as MTGAP) will not
+another keyboard layout, such as BEAKL) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -356,7 +366,10 @@ IDENTIFIER_VALUE_CATEGORIES = tuple(
 # lookarounds keep a candidate from being carved out of a longer
 # alphanumeric/colon/hyphen run (a layout mapping of decoded
 # gibberish, "hTk-B::", must not manufacture a "B::" address),
-# while still allowing sentence punctuation after it.
+# while still allowing sentence punctuation after it. A bare
+# "::" (no hex digits) never counts: it carries no identifier,
+# and a layout mapping manufactures it from hex "bb" (MTGAP
+# sends "b" to ":"), which would quarantine ordinary hashes.
 _IPV6_CANDIDATE_RE = re.compile(
     r"(?<![0-9A-Za-z:-])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}"
     r"(?![0-9A-Za-z:-])")
@@ -364,6 +377,9 @@ _IPV6_CANDIDATE_RE = re.compile(
 
 def _contains_ipv6(value: str) -> bool:
     for candidate in _IPV6_CANDIDATE_RE.findall(value):
+        if not any(c in "0123456789abcdefABCDEF"
+                   for c in candidate):
+            continue
         try:
             ipaddress.IPv6Address(candidate)
         except ValueError:
@@ -1350,6 +1366,57 @@ def _qgmlwb_variants(value: str) -> list:
             for table in _QGMLWB_TABLES]
 
 
+# MTGAP rows (Michael Dickens's MTGAP -- ypoujkdlcw /
+# inea,mhtsr' / qz/.:bfgvx, punctuation optimized along
+# with the letters: "," on the "g" key, "/" on "c", "."
+# on "v", ":" on "b") at the same physical key positions
+# as QWERTY, for the same layout transform. Digits, "-",
+# "=", "[", "]", "\\", and "'" stay, but "." and "/"
+# move, so a transformed URL
+# ("mjjwn:xxhibo-ecovozifwsov/cfxhiboeco"), word-form
+# email ("hibo eco ij ozifwso ecj /cf"), and reverse MAC
+# ("00b1fb2nb3ob4ub5d") all match no plain pattern. The
+# two layouts permute nearly the same character set
+# (":" in, ";" out -- ";" is the shift of the MTGAP
+# comma key), so each direction is the other's exact
+# inverse on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay
+# put ("G" while "g" moves to ","), so an MTGAP
+# transform after base64 encoding is lossy and is not
+# claimed. A plain ":" stays put going QWERTY->MTGAP
+# while the inverse sends it to "b" -- a second
+# inverse variant with ":" dropped restores the URL
+# form. The QWERTY->MTGAP MAC form stays ambiguous
+# even then (":" is both the unchanged separator and
+# the image of "b"), so only the reverse MAC form is
+# claimed; SSN digits and "-" stay put, so SSN forms
+# are already plain.
+_MTGAP_ROWS = ("`1234567890-=", "ypoujkdlcw[]\\",
+               "inea,mhtsr'", "qz/.:bfgvx")
+
+_MTGAP_INVERSE_TABLE = _layout_table(_MTGAP_ROWS, _QWERTY_ROWS)
+_MTGAP_INVERSE_PLAIN_TABLE = dict(_MTGAP_INVERSE_TABLE)
+_MTGAP_INVERSE_PLAIN_TABLE.pop(ord(":"), None)
+_MTGAP_TABLES = (_layout_table(_QWERTY_ROWS, _MTGAP_ROWS),
+                 _MTGAP_INVERSE_TABLE,
+                 _MTGAP_INVERSE_PLAIN_TABLE)
+
+
+def _mtgap_variants(value: str) -> list:
+    """The value mapped QWERTY->MTGAP, MTGAP->QWERTY, and
+    through the MTGAP inverse-plain table.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _MTGAP_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1706,6 +1773,18 @@ def _decoded_variants(value: str) -> list:
     unfolds too -- the hex alphabet maps reversibly,
     unlike base64, where "P" stays put while "p" moves
     to ";".
+    MTGAP-layout forms seed the chain the same way
+    ("mjjwn:xxhibo-ecovozifwsov/cfxhiboeco",
+    reversed-layout and layout-of-decoded-text
+    combinations included), and the base64/hex decode
+    also runs on both MTGAP mappings of the value, so an
+    MTGAP transform applied to a hex token after
+    encoding
+    ("6i616o6520646a65206174206578616e706/6520646a742063"
+    "6a6e", QWERTY->MTGAP of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly,
+    unlike base64, where "G" stays put while "g" moves
+    to ",".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1754,6 +1833,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_qfmlwy_variants(value[::-1]))
     seeds.extend(_qgmlwb_variants(value))
     seeds.extend(_qgmlwb_variants(value[::-1]))
+    seeds.extend(_mtgap_variants(value))
+    seeds.extend(_mtgap_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1802,6 +1883,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_qfmlwy_variants(text[::-1]))
         seeds.extend(_qgmlwb_variants(text))
         seeds.extend(_qgmlwb_variants(text[::-1]))
+        seeds.extend(_mtgap_variants(text))
+        seeds.extend(_mtgap_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1824,7 +1907,8 @@ def _decoded_variants(value: str) -> list:
                    *_bepo_variants(value),
                    *_qgmlwy_variants(value),
                    *_qfmlwy_variants(value),
-                   *_qgmlwb_variants(value)):
+                   *_qgmlwb_variants(value),
+                   *_mtgap_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1892,7 +1976,8 @@ def find_identifier_values(record: dict) -> dict:
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
-    QFMLWY-, and QGMLWB-layout forms in either direction,
+    QFMLWY-, QGMLWB-, and MTGAP-layout forms in either
+    direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -1902,7 +1987,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as MTGAP) will not
+    another keyboard layout, such as BEAKL) will not
     match.
     """
     hits = {}

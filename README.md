@@ -127,6 +127,11 @@ in this repo. Demos use synthetic data only.
   "iww;s://adkm-tvm.mxdp;om.cvp/;vlwdo",
   "adkm tvm dw mxdp;om tvw cvp"), incl. a QGMLWB
   transform applied to a hex token after encoding,
+  and MTGAP-layout forms in either direction (Michael
+  Dickens's MTGAP, punctuation optimized too;
+  "mjjwn:xxhibo-ecovozifwsov/cfxhiboeco",
+  "hibo eco ij ozifwso ecj /cf"), incl. an MTGAP
+  transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -307,7 +312,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-535 stdlib-only tests (Dec 21, 2026, all passing): hash determinism and
+537 stdlib-only tests (Dec 21, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
