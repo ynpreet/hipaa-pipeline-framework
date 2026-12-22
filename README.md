@@ -136,6 +136,12 @@ in this repo. Demos use synthetic data only.
   vowels left / consonants right;
   "dxxzi:vvmh-,nrwr,po/ymznopfu.vkrirx",
   "sywo efx efo yx o/ymzno efx ,fm"), incl. a BEAKL
+  transform applied to a hex token after encoding, and
+  Capewell-layout forms in either direction (Michael
+  Capewell's evolved Capewell 0.9.3, ZXCV shortcuts kept
+  near their QWERTY spots;
+  "bffqe:''takw[ruw,wzamqiw,udg'qaflwkf",
+  "takw ruw af wzamqiw ruf udg"), incl. a Capewell
   transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
@@ -317,7 +323,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-539 stdlib-only tests (Dec 22, 2026, all passing): hash determinism and
+541 stdlib-only tests (Dec 22, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

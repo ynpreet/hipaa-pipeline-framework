@@ -11717,6 +11717,95 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_capewell_layout(self):
+        # A Capewell-layout identifier (Michael Capewell's
+        # evolved Capewell 0.9.3, ZXCV shortcuts kept near
+        # their QWERTY spots; typed on one layout while the
+        # system was set to the other) matches no plain
+        # pattern, so the scan also checks both Capewell
+        # mappings: URL, word-form email, MAC, and SSN in
+        # either direction, reversed layout, base64/hex-of-
+        # layout combinations, and a Capewell transform
+        # applied to a hex token after encoding in either
+        # direction. A Capewell transform after base64
+        # encoding is lossy ("Q" stays put while "q" moves
+        # to "."), so that form is not claimed.
+        for value, category in (
+                ("see bffqe:''takw[ruw,wzamqiw,udg'qaflwkf "
+                 "listed", "url"),
+                ("see ,jjuf:[[yaks'r;sqszamuisq;dg[uajlskj "
+                 "listed", "url"),
+                ("contact takw ruw af wzamqiw ruf udg "
+                 "please", "email"),
+                ("contact yaks r;s aj szamuis r;j ;dg "
+                 "please", "email"),
+                ("device 00:1a:2;:3c:4r:5w seen",
+                 "device_identifier"),
+                ("device 00:1a:2h:3c:4r:5s seen",
+                 "device_identifier"),
+                ("id 123[45[6789 noted", "ssn"),
+                ("id 123'45'6789 noted", "ssn"),
+                ("see fkwlfaq'gdu,wiqmazw,wur[wkat'':eqffb "
+                 "listed", "url"),
+                ("token dGFrdyBydXcgYWYgd3phbXFpdyBydWYgdWRn "
+                 "noted", "email"),
+                ("token eWFrcyByO3MgYWogc3phbXVpcyByO2ogO2Rn "
+                 "noted", "email"),
+                ("token 74616b772072757720616620777a616d716977"
+                 "2072756620756467 noted", "email"),
+                ("token 79616b7320723b7320616a20737a616d756973"
+                 "20723b6a203b6467 noted", "email"),
+                ("token 6a616w6520646s65206174206578616r706c65"
+                 "20646s74206s7267 noted", "email"),
+                ("token 6a616s6520646t65206174206578616r706c65"
+                 "20646t74206t7267 noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_capewell_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "qaflwkf ewwk af cilklch suiiuy pq lk "
+                      "fyu ywwne",
+                      "uajlskj fssk aj cilklc. t;ii;e ou lk "
+                      "je; essnf",
+                      "fbw .plcn ;duyk suz tpmqe uvwd fbw "
+                      "iaxj rug",
+                      "j,s polcn hd;ek t;z yomuf ;vsd j,s "
+                      "iaxw r;g",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "cWFmbHdrZiBld3drIGFmIGNpbGtsY2ggc3VpaXV5"
+                      "IHBxIGxrIGZ5dSB5d3duZQ==",
+                      "7161666c776b66206577776b2061662063696c6b"
+                      "6c636820737569697579207071206c6b20667975"
+                      "2079776e65",
+                      "dWFqbHNraiBmc3NrIGFqIGNpbGtsYy4gdDtpaTtl"
+                      "IG91IGxrIGplOyBlc3NuZg==",
+                      "75616a6c736b6a206673736b20616a2063696c6b"
+                      "6c632e20743b69693b65206f75206c6b206a653b"
+                      "206573736e66",
+                      "6a7a7520616c77",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "hash 07b029cbbcde8414 noted",
+                      "separator :: noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

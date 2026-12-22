@@ -8680,6 +8680,39 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+
+  Dec 22, 2026 9:05 AM run: Capewell layout forms in
+  the identifier value scan (_capewell_variants in
+  deidentification.py; Michael Capewell's evolved
+  Capewell 0.9.3 rows .ywdfjpluq/= / aersgbtnio- /
+  xzcv;kmh,' with "[" / "]" on the number row, ZXCV
+  shortcuts kept near their QWERTY spots). Probe first
+  confirmed the Capewell URL, word-form email, MAC, and
+  SSN in either direction, reversed URL,
+  base64-of-layout, hex-of-layout, and
+  transform-after-hex forms matched nothing; all match
+  now. A Capewell transform after base64 encoding is
+  lossy ("Q" stays put while "q" moves to "."), so that
+  form is not claimed; SSN digits stay put but "-"
+  moves, so transformed SSNs land with "[" or "'"
+  separators and a mapping restores them. 2 new tests
+  (suite now 541, all passing in 670.4s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 6.95s, governed/quarantine/
+  summary outputs byte-identical, demo audit chain
+  prev-links valid over 10,000 entries, zero SSN-shaped
+  strings in outputs. README updated (Capewell line,
+  test count 539 -> 541). This run pushes Capewell
+  (remote HEAD was the Dec 22 3:05 AM BEAKL commit
+  d9169bf, 539 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Arensito, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

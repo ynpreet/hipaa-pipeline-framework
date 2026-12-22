@@ -194,10 +194,17 @@ right, punctuation on letter keys too;
 "sywo efx efo yx o/ymzno efx ,fm"), including a BEAKL
 transform applied to a hex token after encoding (a
 BEAKL transform after base64 encoding is lossy the
+same way, so that form is not claimed), and Capewell-layout forms in
+either direction (Michael Capewell's evolved Capewell
+0.9.3, ZXCV shortcuts kept near their QWERTY spots;
+"bffqe:''takw[ruw,wzamqiw,udg'qaflwkf",
+"takw ruw af wzamqiw ruf udg"), including a Capewell
+transform applied to a hex token after encoding (a
+Capewell transform after base64 encoding is lossy the
 same way, so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Capewell) will not
+another keyboard layout, such as Arensito) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1464,6 +1471,46 @@ def _beakl_variants(value: str) -> list:
             for table in _BEAKL_TABLES]
 
 
+# Capewell rows (Michael Capewell's evolved Capewell
+# layout, version 0.9.3 -- .ywdfjpluq / aersgbtnio /
+# xzcv;kmh,' with "/" and "=" closing the top row, "-"
+# closing the home row, and "[" / "]" on the number row;
+# ZXCV kept near their QWERTY spots for shortcuts) at
+# the same physical key positions as QWERTY, for the
+# same layout transform. Digits and "\\" stay, but "."
+# and "/" move, so a transformed URL
+# ("bffqe:''takw[ruw,wzamqiw,udg'qaflwkf"), word-form
+# email ("takw ruw af wzamqiw ruf udg"), and MAC
+# ("00:1a:2;:3c:4r:5w") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase
+# text -- including on hex tokens. Uppercase letters
+# whose target is punctuation stay put ("Q" while "q"
+# moves to "."), so a Capewell transform after base64
+# encoding is lossy and is not claimed. SSN digits stay
+# put but "-" moves, so a transformed SSN lands with
+# "[" or "'" separators and a mapping restores it.
+_CAPEWELL_ROWS = ("`1234567890[]", ".ywdfjpluq/=\\",
+                  "aersgbtnio-", "xzcv;kmh,'")
+
+_CAPEWELL_TABLES = (_layout_table(_QWERTY_ROWS, _CAPEWELL_ROWS),
+                    _layout_table(_CAPEWELL_ROWS, _QWERTY_ROWS))
+
+
+def _capewell_variants(value: str) -> list:
+    """The value mapped QWERTY->Capewell and Capewell->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _CAPEWELL_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1843,6 +1890,17 @@ def _decoded_variants(value: str) -> list:
     email) unfolds too -- the hex alphabet maps
     reversibly, unlike base64, where "G" stays put while
     "g" moves to ".".
+    Capewell-layout forms seed the chain the same way
+    ("bffqe:''takw[ruw,wzamqiw,udg'qaflwkf",
+    reversed-layout and layout-of-decoded-text
+    combinations included), and the base64/hex decode
+    also runs on both Capewell mappings of the value, so
+    a Capewell transform applied to a hex token after
+    encoding ("6a616w6520646s65206174206578616r706c652064"
+    "6s74206s7267", QWERTY->Capewell of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "Q" stays put while
+    "q" moves to ".".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1895,6 +1953,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_mtgap_variants(value[::-1]))
     seeds.extend(_beakl_variants(value))
     seeds.extend(_beakl_variants(value[::-1]))
+    seeds.extend(_capewell_variants(value))
+    seeds.extend(_capewell_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1947,6 +2007,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_mtgap_variants(text[::-1]))
         seeds.extend(_beakl_variants(text))
         seeds.extend(_beakl_variants(text[::-1]))
+        seeds.extend(_capewell_variants(text))
+        seeds.extend(_capewell_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1971,7 +2033,8 @@ def _decoded_variants(value: str) -> list:
                    *_qfmlwy_variants(value),
                    *_qgmlwb_variants(value),
                    *_mtgap_variants(value),
-                   *_beakl_variants(value)):
+                   *_beakl_variants(value),
+                   *_capewell_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
