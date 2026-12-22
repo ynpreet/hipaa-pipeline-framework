@@ -8648,6 +8648,38 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 22, 2026 3:05 AM run: BEAKL layout forms in the
+  identifier value scan (_beakl_variants in
+  deidentification.py; BEAKL 15 rows qhouxgcrfz /
+  yiea.dstnb; / j/,k'wmlpv -- vowels left, consonants
+  right, punctuation on letter keys too, "." on "g",
+  ";" on "'", "/" on "x", "," on "c", "'" on "b").
+  Probe first confirmed the BEAKL URL, word-form email,
+  and MAC in either direction, reversed URL,
+  base64-of-layout, hex-of-layout forward, and
+  transform-after-hex forms matched nothing (hex-of-
+  layout inverse already matched through another
+  layout's overlap); all match now. A BEAKL transform
+  after base64 encoding is lossy ("G" stays put while
+  "g" moves to "."), so that form is not claimed; SSN
+  digits and "-" stay put, so SSN forms are already
+  plain. 2 new tests (suite now 539, all passing in
+  650.4s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 6.91s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (BEAKL line, test count 537 -> 539). This
+  run pushes BEAKL (remote HEAD was the Dec 21 9:05 PM
+  MTGAP commit bf4f7c2, 537 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Capewell, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

@@ -187,10 +187,17 @@ MTGAP transform after base64 encoding is lossy the
 same way, so that form is not claimed; the
 QWERTY->MTGAP MAC form is ambiguous where ":" is both
 separator and the image of "b", so only the reverse
-MAC form is claimed).
+MAC form is claimed), and BEAKL-layout forms in
+either direction (BEAKL 15, vowels left / consonants
+right, punctuation on letter keys too;
+"dxxzi:vvmh-,nrwr,po/ymznopfu.vkrirx",
+"sywo efx efo yx o/ymzno efx ,fm"), including a BEAKL
+transform applied to a hex token after encoding (a
+BEAKL transform after base64 encoding is lossy the
+same way, so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as BEAKL) will not
+another keyboard layout, such as Capewell) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1417,6 +1424,46 @@ def _mtgap_variants(value: str) -> list:
             for table in _MTGAP_TABLES]
 
 
+# BEAKL rows (BEAKL 15, the best-known version of Xay
+# Voong's Balanced Effortless Advanced Keyboard Layout --
+# qhouxgcrfz / yiea.dstnb; / j/,k'wmlpv, vowels on the
+# left, consonants on the right, punctuation on letter
+# keys too: "." on "g", ";" on "'", "/" on "x", "," on
+# "c", "'" on "b") at the same physical key positions as
+# QWERTY, for the same layout transform. Digits, "-",
+# "=", "[", "]", and "\\" stay, but "." and "/" move, so
+# a transformed URL
+# ("dxxzi:vvmh-,nrwr,po/ymznopfu.vkrirx"), word-form
+# email ("sywo efx efo yx o/ymzno efx ,fm"), and MAC
+# ("00:1y:2':3,:4e:5o") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase
+# text -- including on hex tokens. Uppercase letters
+# whose target is punctuation stay put ("G" while "g"
+# moves to "."), so a BEAKL transform after base64
+# encoding is lossy and is not claimed. SSN digits and
+# "-" stay put, so SSN forms are already plain.
+_BEAKL_ROWS = ("`1234567890-=", "qhouxgcrfz[]\\",
+               "yiea.dstnb;", "j/,k'wmlpv")
+
+_BEAKL_TABLES = (_layout_table(_QWERTY_ROWS, _BEAKL_ROWS),
+                 _layout_table(_BEAKL_ROWS, _QWERTY_ROWS))
+
+
+def _beakl_variants(value: str) -> list:
+    """The value mapped QWERTY->BEAKL and BEAKL->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _BEAKL_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1785,6 +1832,17 @@ def _decoded_variants(value: str) -> list:
     unfolds too -- the hex alphabet maps reversibly,
     unlike base64, where "G" stays put while "g" moves
     to ",".
+    BEAKL-layout forms seed the chain the same way
+    ("dxxzi:vvmh-,nrwr,po/ymznopfu.vkrirx", reversed-layout
+    and layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both BEAKL
+    mappings of the value, so a BEAKL transform applied
+    to a hex token after encoding
+    ("6y616o6520646a7420646a65206174206578616e706,6520646a"
+    "7420636a6e", QWERTY->BEAKL of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "G" stays put while
+    "g" moves to ".".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1835,6 +1893,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_qgmlwb_variants(value[::-1]))
     seeds.extend(_mtgap_variants(value))
     seeds.extend(_mtgap_variants(value[::-1]))
+    seeds.extend(_beakl_variants(value))
+    seeds.extend(_beakl_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -1885,6 +1945,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_qgmlwb_variants(text[::-1]))
         seeds.extend(_mtgap_variants(text))
         seeds.extend(_mtgap_variants(text[::-1]))
+        seeds.extend(_beakl_variants(text))
+        seeds.extend(_beakl_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -1908,7 +1970,8 @@ def _decoded_variants(value: str) -> list:
                    *_qgmlwy_variants(value),
                    *_qfmlwy_variants(value),
                    *_qgmlwb_variants(value),
-                   *_mtgap_variants(value)):
+                   *_mtgap_variants(value),
+                   *_beakl_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -1976,8 +2039,8 @@ def find_identifier_values(record: dict) -> dict:
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
-    QFMLWY-, QGMLWB-, and MTGAP-layout forms in either
-    direction,
+    QFMLWY-, QGMLWB-, MTGAP-, and BEAKL-layout forms in
+    either direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -1987,7 +2050,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as BEAKL) will not
+    another keyboard layout, such as Capewell) will not
     match.
     """
     hits = {}

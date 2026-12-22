@@ -131,6 +131,11 @@ in this repo. Demos use synthetic data only.
   Dickens's MTGAP, punctuation optimized too;
   "mjjwn:xxhibo-ecovozifwsov/cfxhiboeco",
   "hibo eco ij ozifwso ecj /cf"), incl. an MTGAP
+  transform applied to a hex token after encoding, and
+  BEAKL-layout forms in either direction (BEAKL 15,
+  vowels left / consonants right;
+  "dxxzi:vvmh-,nrwr,po/ymznopfu.vkrirx",
+  "sywo efx efo yx o/ymzno efx ,fm"), incl. a BEAKL
   transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
@@ -312,7 +317,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-537 stdlib-only tests (Dec 21, 2026, all passing): hash determinism and
+539 stdlib-only tests (Dec 22, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
