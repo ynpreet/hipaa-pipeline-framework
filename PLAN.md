@@ -8713,6 +8713,37 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+
+  Dec 22, 2026 3:05 PM run: Arensito layout forms in
+  the identifier value scan (_arensito_variants in
+  deidentification.py; Håkon Hallingstad's Arensito,
+  named for its home row, ANSI adaptation rows
+  ql,p;/fudk / arenbgsito' / zw.hjvcymx). Probe first
+  confirmed the Arensito URL, word-form email, and MAC
+  in either direction, reversed URL, base64-of-layout,
+  hex-of-layout, and transform-after-hex forms matched
+  nothing; all match now. An Arensito transform after
+  base64 encoding is lossy ("E" stays put while "e"
+  moves to ","), so that form is not claimed; SSN
+  digits and "-" stay put, so SSN forms are already
+  plain. 2 new tests (suite now 543, all passing in
+  663.9s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 7.41s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (Arensito line, test count 541 -> 543). This
+  run pushes Arensito (remote HEAD was the Dec 22
+  9:05 AM Capewell commit 9838b2b, 541 tests, at run
+  start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Klausler, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

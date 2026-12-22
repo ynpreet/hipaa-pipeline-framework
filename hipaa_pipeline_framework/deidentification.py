@@ -201,10 +201,17 @@ either direction (Michael Capewell's evolved Capewell
 "takw ruw af wzamqiw ruf udg"), including a Capewell
 transform applied to a hex token after encoding (a
 Capewell transform after base64 encoding is lossy the
+same way, so that form is not claimed), and Arensito-layout
+forms in either direction (Håkon Hallingstad's Arensito,
+named for its home row, in the ANSI adaptation;
+"g;;kr:xxsav,-ed,m,wackt,mdpbxsav,ed,",
+"sav, ed, a; ,wackt, ed; .dc"), including an Arensito
+transform applied to a hex token after encoding (an
+Arensito transform after base64 encoding is lossy the
 same way, so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Arensito) will not
+another keyboard layout, such as Klausler) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1511,6 +1518,44 @@ def _capewell_variants(value: str) -> list:
             for table in _CAPEWELL_TABLES]
 
 
+# Arensito rows (Håkon Hallingstad's Arensito, named for
+# its home row -- ql,p;/fudk / arenbgsito' / zw.hjvcymx
+# in the ANSI adaptation of the contoured-keyboard
+# layout) at the same physical key positions as QWERTY,
+# for the same layout transform. Digits, "-", "=", "[",
+# "]", "\\", and "'" stay, but "." and "/" move, so a
+# transformed URL
+# ("g;;kr:xxsav,-ed,m,wackt,mdpbxsav,ed,"), word-form
+# email ("sav, ed, a; ,wackt, ed; .dc"), and MAC
+# ("00:1a:2j:3.:4e:5,") all match no plain pattern. The
+# two layouts permute the same character set, so each
+# direction is the other's exact inverse on lowercase
+# text -- including on hex tokens. Uppercase letters
+# whose target is punctuation stay put ("E" while "e"
+# moves to ","), so an Arensito transform after base64
+# encoding is lossy and is not claimed. SSN digits and
+# "-" stay put, so SSN forms are already plain.
+_ARENSITO_ROWS = ("`1234567890-=", "ql,p;/fudk[]\\",
+                  "arenbgsito'", "zw.hjvcymx")
+
+_ARENSITO_TABLES = (_layout_table(_QWERTY_ROWS, _ARENSITO_ROWS),
+                    _layout_table(_ARENSITO_ROWS, _QWERTY_ROWS))
+
+
+def _arensito_variants(value: str) -> list:
+    """The value mapped QWERTY->Arensito and Arensito->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _ARENSITO_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1901,6 +1946,17 @@ def _decoded_variants(value: str) -> list:
     email) unfolds too -- the hex alphabet maps
     reversibly, unlike base64, where "Q" stays put while
     "q" moves to ".".
+    Arensito-layout forms seed the chain the same way
+    ("g;;kr:xxsav,-ed,m,wackt,mdpbxsav,ed,",
+    reversed-layout and layout-of-decoded-text
+    combinations included), and the base64/hex decode
+    also runs on both Arensito mappings of the value, so
+    an Arensito transform applied to a hex token after
+    encoding ("6a616,6520646n65206174206578616e706.6520646n"
+    "7420636n6e", QWERTY->Arensito of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "E" stays put while
+    "e" moves to ",".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -1955,6 +2011,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_beakl_variants(value[::-1]))
     seeds.extend(_capewell_variants(value))
     seeds.extend(_capewell_variants(value[::-1]))
+    seeds.extend(_arensito_variants(value))
+    seeds.extend(_arensito_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2009,6 +2067,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_beakl_variants(text[::-1]))
         seeds.extend(_capewell_variants(text))
         seeds.extend(_capewell_variants(text[::-1]))
+        seeds.extend(_arensito_variants(text))
+        seeds.extend(_arensito_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2034,7 +2094,8 @@ def _decoded_variants(value: str) -> list:
                    *_qgmlwb_variants(value),
                    *_mtgap_variants(value),
                    *_beakl_variants(value),
-                   *_capewell_variants(value)):
+                   *_capewell_variants(value),
+                   *_arensito_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2102,8 +2163,8 @@ def find_identifier_values(record: dict) -> dict:
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
-    QFMLWY-, QGMLWB-, MTGAP-, and BEAKL-layout forms in
-    either direction,
+    QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-, and
+    Arensito-layout forms in either direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -2113,7 +2174,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Capewell) will not
+    another keyboard layout, such as Klausler) will not
     match.
     """
     hits = {}
