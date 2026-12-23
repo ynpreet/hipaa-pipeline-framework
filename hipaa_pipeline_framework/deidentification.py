@@ -208,10 +208,16 @@ named for its home row, in the ANSI adaptation;
 "sav, ed, a; ,wackt, ed; .dc"), including an Arensito
 transform applied to a hex token after encoding (an
 Arensito transform after base64 encoding is lossy the
+same way, so that form is not claimed), and Klausler-layout
+forms in either direction (Peter M. Klausler's Evolved
+layout, a.k.a. K,UYP; "rppca:jjnoxu-efubu.ovchub'fvj;mamp",
+"noxu efu op u.ovchu efp 'fv"), including a Klausler
+transform applied to a hex token after encoding (a
+Klausler transform after base64 encoding is lossy the
 same way, so that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Klausler) will not
+another keyboard layout, such as ISRT) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1556,6 +1562,46 @@ def _arensito_variants(value: str) -> list:
             for table in _ARENSITO_TABLES]
 
 
+# Klausler rows (Peter M. Klausler's Evolved layout,
+# also called K,UYP after its top row -- k,uypwlmfc /
+# oaeidrnths / q.';zxvgbj, a 30-key evolved layout) at
+# the same physical key positions as QWERTY, for the
+# same layout transform. The 30 named keys leave "[",
+# "]", and "\\" in their QWERTY spots and put "/" on
+# the remaining home-row key, so the two layouts
+# permute the same character set. Digits and "-"
+# stay, but "." and "/" move, so a transformed URL
+# ("rppca:jjnoxu-efubu.ovchub'fvj;mamp"), word-form
+# email ("noxu efu op u.ovchu efp 'fv"), and MAC
+# ("00:1o:2z:3':4e:5u") all match no plain pattern.
+# Each direction is the other's exact inverse on
+# lowercase text -- including on hex tokens. Uppercase
+# letters whose target is punctuation stay put ("W"
+# while "w" moves to ","), so a Klausler transform
+# after base64 encoding is lossy and is not claimed.
+# SSN digits and "-" stay put, so SSN forms are
+# already plain.
+_KLAUSLER_ROWS = ("`1234567890-=", "k,uypwlmfc[]\\",
+                  "oaeidrnths/", "q.';zxvgbj")
+
+_KLAUSLER_TABLES = (_layout_table(_QWERTY_ROWS, _KLAUSLER_ROWS),
+                    _layout_table(_KLAUSLER_ROWS, _QWERTY_ROWS))
+
+
+def _klausler_variants(value: str) -> list:
+    """The value mapped QWERTY->Klausler and Klausler->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _KLAUSLER_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -1957,6 +2003,17 @@ def _decoded_variants(value: str) -> list:
     email) unfolds too -- the hex alphabet maps
     reversibly, unlike base64, where "E" stays put while
     "e" moves to ",".
+    Klausler-layout forms seed the chain the same way
+    ("rppca:jjnoxu-efubu.ovchub'fvj;mamp",
+    reversed-layout and layout-of-decoded-text
+    combinations included), and the base64/hex decode
+    also runs on both Klausler mappings of the value, so
+    a Klausler transform applied to a hex token after
+    encoding ("6o616u6520646i65206174206578616e706'6520646i"
+    "7420636i6e", QWERTY->Klausler of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "W" stays put while
+    "w" moves to ",".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -2013,6 +2070,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_capewell_variants(value[::-1]))
     seeds.extend(_arensito_variants(value))
     seeds.extend(_arensito_variants(value[::-1]))
+    seeds.extend(_klausler_variants(value))
+    seeds.extend(_klausler_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2069,6 +2128,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_capewell_variants(text[::-1]))
         seeds.extend(_arensito_variants(text))
         seeds.extend(_arensito_variants(text[::-1]))
+        seeds.extend(_klausler_variants(text))
+        seeds.extend(_klausler_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2095,7 +2156,8 @@ def _decoded_variants(value: str) -> list:
                    *_mtgap_variants(value),
                    *_beakl_variants(value),
                    *_capewell_variants(value),
-                   *_arensito_variants(value)):
+                   *_arensito_variants(value),
+                   *_klausler_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2163,8 +2225,9 @@ def find_identifier_values(record: dict) -> dict:
     and Halmak-, Engram- (original v2.0), Engram-en- (2025
     rebuild), Graphite-, Canary-, APT-, and
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
-    QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-, and
-    Arensito-layout forms in either direction,
+    QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-,
+    Arensito-, and Klausler-layout forms in either
+    direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -2174,7 +2237,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Klausler) will not
+    another keyboard layout, such as ISRT) will not
     match.
     """
     hits = {}

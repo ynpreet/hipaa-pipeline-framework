@@ -8744,6 +8744,39 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 22, 2026 9:05 PM run: Klausler layout forms in
+  the identifier value scan (_klausler_variants in
+  deidentification.py; Peter M. Klausler's Evolved
+  layout, a.k.a. K,UYP, rows k,uypwlmfc / oaeidrnths /
+  q.';zxvgbj, with "[" / "]" / "\\" left in their
+  QWERTY spots and "/" on the remaining home-row key
+  so the layouts permute the same character set).
+  Probe first confirmed the Klausler URL, word-form
+  email, and MAC in either direction, reversed URL,
+  base64-of-layout, hex-of-layout, and
+  transform-after-hex forms matched nothing; all match
+  now. A Klausler transform after base64 encoding is
+  lossy ("W" stays put while "w" moves to ","), so
+  that form is not claimed; SSN digits and "-" stay
+  put, so SSN forms are already plain. 2 new tests
+  (suite now 545, all passing in 661.8s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 7.35s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (Klausler line, test count 543 -> 545). This
+  run pushes Klausler (remote HEAD was the Dec 22
+  3:05 PM Arensito commit f1bf973, 543 tests, at run
+  start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. ISRT, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
