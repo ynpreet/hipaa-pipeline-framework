@@ -163,7 +163,12 @@ in this repo. Demos use synthetic data only.
   row-staggered form by GalileoBlues;
   "yvv,r:..hnkd-tud;dqnp,ed;mup.sueeulf,",
   "hnkd tud nv dqnp,ed tuv mup"), incl. a Gallium
-  transform applied to a hex token after encoding,
+  transform applied to a hex token after encoding, and
+  Semimak JQ-layout forms in either direction (Semimak
+  by Semi, JQ variant; "czzyr://docp-noh.hjsgyah.bog/
+  yvotuah", "docp noh sz hjsgyah noz bog"), incl. a
+  Semimak JQ transform applied to a hex token after
+  encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -344,7 +349,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-549 stdlib-only tests (Dec 23, 2026, all passing): hash determinism and
+551 stdlib-only tests (Dec 23, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

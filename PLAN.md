@@ -8848,6 +8848,39 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 23, 2026 3:05 PM run: Semimak JQ layout forms
+  in the identifier value scan (_semimak_jq_variants
+  in deidentification.py; Semimak by Semi, JQ variant
+  rows flhvz'wuoy / srntkcdeai; / xjbmqpg,./ with
+  "[" / "]" / "\\" left in their QWERTY spots so the
+  layouts permute the same character set, "'" and ";"
+  swapping rows). Probe first confirmed the Semimak
+  JQ URL, word-form email, and MAC in either
+  direction, reversed URL, base64-of-layout,
+  hex-of-layout, and transform-after-hex forms
+  matched nothing; all match now. A Semimak JQ
+  transform after base64 encoding is lossy ("Y"
+  stays put while "y" moves to "'"), so that form is
+  not claimed; SSN digits and "-" stay put, so SSN
+  forms are already plain. 2 new tests (suite now
+  551, all passing in 656.2s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  runtime 7.89s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (Semimak JQ line, test count 549 -> 551).
+  This run pushes Semimak JQ (remote HEAD was the
+  Dec 23 9:05 AM ISRT + Gallium commit ac651876, 549
+  tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Semimak original / Recurva,
+  do not match); single-digit trailing-year semantics
+  still an open call; CI workflow still blocked on
+  the GitHub App workflows permission and licence
+  choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

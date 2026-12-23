@@ -1684,6 +1684,47 @@ def _gallium_variants(value: str) -> list:
             for table in _GALLIUM_TABLES]
 
 
+# Semimak JQ rows (Semimak by Semi, JQ variant rows
+# flhvz'wuoy / srntkcdeai; / xjbmqpg,./ with "[" /
+# "]" / "\\" left in their QWERTY spots) at the same
+# physical key positions as QWERTY, for the same
+# layout transform. Digits, "-", ".", and "/" stay,
+# but the scheme and host letters move, so a
+# transformed URL ("czzyr://docp-noh.hjsgyah.bog/"
+# "yvotuah"), word-form email ("docp noh sz hjsgyah
+# noz bog"), and MAC ("00:1s:2q:3b:4n:5h") all match
+# no plain pattern. The two layouts permute the same
+# character set ("'" and ";" swap rows), so each
+# direction is the other's exact inverse on lowercase
+# text -- including on hex tokens. Uppercase letters
+# whose target is punctuation stay put ("Y" while
+# "y" moves to "'"), so a Semimak JQ transform after
+# base64 encoding is lossy and is not claimed. SSN
+# digits and "-" stay put, so SSN forms are already
+# plain.
+_SEMIMAK_JQ_ROWS = ("`1234567890-=", "flhvz'wuoy[]\\",
+                    "srntkcdeai;", "xjbmqpg,./")
+
+_SEMIMAK_JQ_TABLES = (_layout_table(_QWERTY_ROWS,
+                                    _SEMIMAK_JQ_ROWS),
+                      _layout_table(_SEMIMAK_JQ_ROWS,
+                                    _QWERTY_ROWS))
+
+
+def _semimak_jq_variants(value: str) -> list:
+    """The value mapped QWERTY->Semimak JQ and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _SEMIMAK_JQ_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2169,6 +2210,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_isrt_variants(value[::-1]))
     seeds.extend(_gallium_variants(value))
     seeds.extend(_gallium_variants(value[::-1]))
+    seeds.extend(_semimak_jq_variants(value))
+    seeds.extend(_semimak_jq_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2231,6 +2274,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_isrt_variants(text[::-1]))
         seeds.extend(_gallium_variants(text))
         seeds.extend(_gallium_variants(text[::-1]))
+        seeds.extend(_semimak_jq_variants(text))
+        seeds.extend(_semimak_jq_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2260,7 +2305,8 @@ def _decoded_variants(value: str) -> list:
                    *_arensito_variants(value),
                    *_klausler_variants(value),
                    *_isrt_variants(value),
-                   *_gallium_variants(value)):
+                   *_gallium_variants(value),
+                   *_semimak_jq_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
