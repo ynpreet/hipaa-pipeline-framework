@@ -8777,6 +8777,77 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+  Dec 23, 2026 3:05 AM run: ISRT layout forms in the
+  identifier value scan (_isrt_variants in
+  deidentification.py; ISRT, named for its home row,
+  ANSI no-angle-mod rows yclmkzfu,' / isrtgpneao; /
+  qvwdjbh/.x, with "[" / "]" / "\\" left in their
+  QWERTY spots so the layouts permute the same
+  character set). Probe first confirmed the ISRT URL,
+  word-form email, and MAC in either direction,
+  reversed URL, base64-of-layout, hex-of-layout, and
+  transform-after-hex forms matched nothing; all match
+  now. An ISRT transform after base64 encoding is
+  lossy ("O" stays put while "o" moves to ","), so
+  that form is not claimed; SSN digits and "-" stay
+  put, so SSN forms are already plain. 2 new tests
+  (suite now 547, all passing in 653.3s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 7.34s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (ISRT line, test count 545 -> 547). Push
+  did NOT land this run: three push-files attempts
+  were each interrupted by a service restart during
+  dispatch, and remote HEAD was verified still the
+  Dec 22 9:05 PM Klausler commit 3ee2751 (545 tests)
+  after each attempt. The ISRT change is complete
+  and verified locally; the next run pushes it
+  (together with its own block if it adds one).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Gallium, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
+  Dec 23, 2026 9:05 AM run: Gallium layout forms in
+  the identifier value scan (_gallium_variants in
+  deidentification.py; Gallium v2 / row-staggered form
+  by GalileoBlues, rows bldcvjfou, / nrtsgyhaei/ /
+  xqmwzkp';. with "[" / "]" / "\\" left in their
+  QWERTY spots so the layouts permute the same
+  character set). Probe first confirmed the Gallium
+  URL, word-form email, and MAC in either direction,
+  reversed URL, base64-of-layout, hex-of-layout, and
+  transform-after-hex (Gallium->QWERTY direction)
+  forms matched nothing; all match now (the
+  QWERTY->Gallium transform-after-hex form was already
+  caught by an existing variant). A Gallium transform
+  after base64 encoding is lossy ("P" stays put while
+  "p" moves to ","), so that form is not claimed; SSN
+  digits and "-" stay put, so SSN forms are already
+  plain. 2 new tests (suite now 549, all passing in
+  658.7s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 7.40s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs. README
+  updated (Gallium line, test count 547 -> 549). This
+  run pushes ISRT + Gallium together (remote HEAD was
+  the Dec 22 9:05 PM Klausler commit 3ee2751, 545
+  tests, at run start; the Dec 23 3:05 AM ISRT push
+  did not land).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Semimak, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

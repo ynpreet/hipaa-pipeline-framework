@@ -11988,6 +11988,186 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_isrt_layout(self):
+        # An ISRT-layout identifier (named for its home
+        # row, ANSI no-angle-mod form; typed on one layout
+        # while the system was set to the other) matches
+        # no plain pattern, so the scan also checks both
+        # ISRT mappings: URL, word-form email, and MAC in
+        # either direction, reversed layout,
+        # base64/hex-of-layout combinations, and an ISRT
+        # transform applied to a hex token after encoding
+        # in either direction. An ISRT transform after
+        # base64 encoding is lossy ("O" stays put while
+        # "o" moves to ","), so that form is not claimed.
+        for value, category in (
+                ("see pkk's:xxnibl-r,l.lvih'al.w,hxslwmlk "
+                 "listed", "url"),
+                ("see mffhs:,,bljk-v;k.k/lrhek.w;r,skwdkf "
+                 "listed", "url"),
+                ("contact nibl r,l ik lvih'al r,k w,h "
+                 "please", "email"),
+                ("contact bljk v;k lf k/lrhek v;f w;r "
+                 "please", "email"),
+                ("device 00:1i:2j:3w:4r:5l seen",
+                 "device_identifier"),
+                ("device 00:1l:2n:3w:4v:5k seen",
+                 "device_identifier"),
+                ("see klmwlsxh,w.la'hivl.l,r-lbinxx:s'kkp "
+                 "listed", "url"),
+                ("token bmlibCByLGwgaWsgbHZpaCdhbCByLGsg"
+                 "dyxo noted", "email"),
+                ("token YmxqayB2O2sgbGYgay9scmhlayB2O2Yg"
+                 "dzty noted", "email"),
+                ("token 6e69626c20722c6c20696b206c766968"
+                 "27616c20722c6b20772c68 noted", "email"),
+                ("token 626c6a6b20763b6b206c66206b2f6c72"
+                 "68656b20763b6620773b72 noted", "email"),
+                ("token 6i616l6520646t65206174206578616r"
+                 "706w6520646t7420636t6r noted", "email"),
+                ("token 6l616k6520646u65206174206578616v"
+                 "706w6520646u7420636u6v noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_isrt_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "'ikulbk sllb ik waubuw/ t,aa,c f' ub "
+                      "kc, clles",
+                      "hlfakjf skkj lf weajawo u;ee;c ih aj "
+                      "fc; ckkts",
+                      "kpl yfuwe jm,cb t,v nfh's ,dlm kpl "
+                      "aiqz r,g",
+                      "fmk ziawt nd;cj u;/ birhs ;xkd fmk "
+                      "elyq v;g",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "J2lrdWxiayBzbGxiIGlrIHdhdWJ1dy8gdCx"
+                      "hYSxjIGYnIHViIGtjLCBjbGxlcw==",
+                      "27696b756c626b20736c6c6220696b207761"
+                      "756275772f20742c61612c63206627207562"
+                      "206b632c20636c6c6573",
+                      "aGxmYWtqZiBza2tqIGxmIHdlYWphd28gdTtl"
+                      "ZTtjIGloIGFqIGZjOyBja2t0cw==",
+                      "686c66616b6a6620736b6b6a206c66207765"
+                      "616a61776f20753b65653b6320696820616a"
+                      "2066633b20636b6b7473",
+                      "70617469656l74207365656l20617420636w"
+                      "696l69632w20666t6w6w6t7720757020696l"
+                      "2074776t207765656j73",
+                      "70617469656k74207365656k20617420636w"
+                      "696k69632w20666u6w6w6u7720757020696k"
+                      "2074776u207765656n73",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "hash 07b029cbbcde8414 noted",
+                      "separator :: noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
+
+    def test_find_identifier_values_gallium_layout(self):
+        # A Gallium-layout identifier (Gallium v2 /
+        # row-staggered form; typed on one layout while
+        # the system was set to the other) matches no
+        # plain pattern, so the scan also checks both
+        # Gallium mappings: URL, word-form email, and MAC
+        # in either direction, reversed layout,
+        # base64/hex-of-layout combinations, and a Gallium
+        # transform applied to a hex token after encoding
+        # in either direction. A Gallium transform after
+        # base64 encoding is lossy ("P" stays put while
+        # "p" moves to ","), so that form is not claimed.
+        for value, category in (
+                ("see yvv,r:..hnkd-tud;dqnp,ed;mup.sueeulf, "
+                 "listed", "url"),
+                ("see jddmf:''ykal-eil/lzkcmwl/ric'uiwwivom "
+                 "listed", "url"),
+                ("contact hnkd tud nv dqnp,ed tuv mup "
+                 "please", "email"),
+                ("contact ykal eil kd lzkcmwl eid ric "
+                 "please", "email"),
+                ("device 00:1n:2z:3m:4t:5d seen",
+                 "device_identifier"),
+                ("device 00:1k:2q:3r:4e:5l seen",
+                 "device_identifier"),
+                ("see ,flueeus.pum;de,pnqd;dut-dknh..:r,vvy "
+                 "listed", "url"),
+                ("token aG5rZCB0dWQgbnYgZHFucCxlZCB0dXYg"
+                 "bXVw noted", "email"),
+                ("token eWthbCBlaWwga2QgbHprY213bCBlaWQg"
+                 "cmlj noted", "email"),
+                ("token 686e6b6420747564206e762064716e702c"
+                 "656420747576206d7570 noted", "email"),
+                ("token 796b616c2065696c206b64206c7a6b636d"
+                 "776c2065696420726963 noted", "email"),
+                ("token 6n616d6520646s65206174206578616t706m"
+                 "6520646s7420636s6t noted", "email"),
+                ("token 6k616l6520646u65206174206578616e706r"
+                 "6520646u7420636u6e noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_gallium_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      ",nvodkv rddk nv meokom' sueeul f, ok "
+                      "vlu lddar",
+                      "mkd;lad flla kd rw;a;rp uiwwiv om ;a "
+                      "dvi vllnf",
+                      "vyd bfoma zculk suq hfp,r uwdc vyd "
+                      "enxj tug",
+                      "djl xo;rn qsiva uiz yocmf itls djl "
+                      "wkbh eig",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "LG52b2RrdiByZGRrIG52IG1lb2tvbScgc3Vl"
+                      "ZXVsIGYsIG9rIHZsdSBsZGRhcg==",
+                      "2c6e766f646b76207264646b206e76206d65"
+                      "6f6b6f6d272073756565756c20662c206f6b"
+                      "20766c75206c64646172",
+                      "c2lvZDthbCB1aXd3aXYgb20gZnJqbGVvd2xl"
+                      "IGFsemQgY2lhZGo=",
+                      "6d6b643b6c616420666c6c61206b64207277"
+                      "3b613b727020756977776976206f6d203b61"
+                      "20647669206c6c6e66",
+                      "70617469656e74207365656e20617420636c"
+                      "696e69632c20666f6c6c6f7720757020696e"
+                      "2074776f207765656b73",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "hash 07b029cbbcde8414 noted",
+                      "separator :: noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

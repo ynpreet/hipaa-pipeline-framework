@@ -214,10 +214,16 @@ layout, a.k.a. K,UYP; "rppca:jjnoxu-efubu.ovchub'fvj;mamp",
 "noxu efu op u.ovchu efp 'fv"), including a Klausler
 transform applied to a hex token after encoding (a
 Klausler transform after base64 encoding is lossy the
-same way, so that form is not claimed).
+same way, so that form is not claimed), and ISRT-layout
+forms in either direction (ISRT, named for its home row,
+ANSI no-angle-mod form; "pkk's:xxnibl-r,l.lvih'al.w,hxslwmlk",
+"nibl r,l ik lvih'al r,k w,h"), including an ISRT
+transform applied to a hex token after encoding (an ISRT
+transform after base64 encoding is lossy the same way, so
+that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as ISRT) will not
+another keyboard layout, such as Gallium) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1602,6 +1608,82 @@ def _klausler_variants(value: str) -> list:
             for table in _KLAUSLER_TABLES]
 
 
+# ISRT rows (named for its home row; ANSI no-angle-mod
+# form yclmkzfu,' / isrtgpneao; / qvwdjbh/.x, with
+# "[", "]", and "\\" left in their QWERTY spots) at the
+# same physical key positions as QWERTY, for the same
+# layout transform. Digits and "-" stay, but "." and
+# "/" move, so a transformed URL
+# ("pkk's:xxnibl-r,l.lvih'al.w,hxslwmlk"), word-form
+# email ("nibl r,l ik lvih'al r,k w,h"), and MAC
+# ("00:1i:2j:3w:4r:5l") all match no plain pattern.
+# The two layouts permute the same character set, so
+# each direction is the other's exact inverse on
+# lowercase text -- including on hex tokens. Uppercase
+# letters whose target is punctuation stay put ("O"
+# while "o" moves to ","), so an ISRT transform after
+# base64 encoding is lossy and is not claimed. SSN
+# digits and "-" stay put, so SSN forms are already
+# plain.
+_ISRT_ROWS = ("`1234567890-=", "yclmkzfu,'[]\\",
+              "isrtgpneao;", "qvwdjbh/.x")
+
+_ISRT_TABLES = (_layout_table(_QWERTY_ROWS, _ISRT_ROWS),
+                _layout_table(_ISRT_ROWS, _QWERTY_ROWS))
+
+
+def _isrt_variants(value: str) -> list:
+    """The value mapped QWERTY->ISRT and ISRT->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _ISRT_TABLES]
+
+
+# Gallium rows (Gallium v2 / row-staggered form by
+# GalileoBlues, rows bldcvjfou, / nrtsgyhaei/ /
+# xqmwzkp';. with "[" / "]" / "\\" left in their
+# QWERTY spots) at the same physical key positions as
+# QWERTY, for the same layout transform. Digits and "-"
+# stay, but "." and "/" move, so a transformed URL
+# ("yvv,r:..hnkd-tud;dqnp,ed;mup.sueeulf,"), word-form
+# email ("hnkd tud nv dqnp,ed tuv mup"), and MAC
+# ("00:1n:2z:3m:4t:5d") all match no plain pattern.
+# The two layouts permute the same character set, so
+# each direction is the other's exact inverse on
+# lowercase text -- including on hex tokens. Uppercase
+# letters whose target is punctuation stay put ("P"
+# while "p" moves to ","), so a Gallium transform after
+# base64 encoding is lossy and is not claimed. SSN
+# digits and "-" stay put, so SSN forms are already
+# plain.
+_GALLIUM_ROWS = ("`1234567890-=", "bldcvjfou,[]\\",
+                 "nrtsgyhaei/", "xqmwzkp';.")
+
+_GALLIUM_TABLES = (_layout_table(_QWERTY_ROWS, _GALLIUM_ROWS),
+                   _layout_table(_GALLIUM_ROWS, _QWERTY_ROWS))
+
+
+def _gallium_variants(value: str) -> list:
+    """The value mapped QWERTY->Gallium and Gallium->QWERTY.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _GALLIUM_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2014,6 +2096,17 @@ def _decoded_variants(value: str) -> list:
     email) unfolds too -- the hex alphabet maps
     reversibly, unlike base64, where "W" stays put while
     "w" moves to ",".
+    ISRT-layout forms seed the chain the same way
+    ("pkk's:xxnibl-r,l.lvih'al.w,hxslwmlk",
+    reversed-layout and layout-of-decoded-text
+    combinations included), and the base64/hex decode
+    also runs on both ISRT mappings of the value, so an
+    ISRT transform applied to a hex token after encoding
+    ("6i616l6520646t65206174206578616r706w6520646t742063"
+    "6t6r", QWERTY->ISRT of the hex word-form email)
+    unfolds too -- the hex alphabet maps reversibly,
+    unlike base64, where "O" stays put while "o" moves
+    to ",".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -2072,6 +2165,10 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_arensito_variants(value[::-1]))
     seeds.extend(_klausler_variants(value))
     seeds.extend(_klausler_variants(value[::-1]))
+    seeds.extend(_isrt_variants(value))
+    seeds.extend(_isrt_variants(value[::-1]))
+    seeds.extend(_gallium_variants(value))
+    seeds.extend(_gallium_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2130,6 +2227,10 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_arensito_variants(text[::-1]))
         seeds.extend(_klausler_variants(text))
         seeds.extend(_klausler_variants(text[::-1]))
+        seeds.extend(_isrt_variants(text))
+        seeds.extend(_isrt_variants(text[::-1]))
+        seeds.extend(_gallium_variants(text))
+        seeds.extend(_gallium_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2157,7 +2258,9 @@ def _decoded_variants(value: str) -> list:
                    *_beakl_variants(value),
                    *_capewell_variants(value),
                    *_arensito_variants(value),
-                   *_klausler_variants(value)):
+                   *_klausler_variants(value),
+                   *_isrt_variants(value),
+                   *_gallium_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2226,7 +2329,7 @@ def find_identifier_values(record: dict) -> dict:
     rebuild), Graphite-, Canary-, APT-, and
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
     QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-,
-    Arensito-, and Klausler-layout forms in either
+    Arensito-, Klausler-, and ISRT-layout forms in either
     direction,
     including a
     layout transform applied to a hex token after
@@ -2237,7 +2340,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as ISRT) will not
+    another keyboard layout, such as Gallium) will not
     match.
     """
     hits = {}

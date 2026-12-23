@@ -153,6 +153,16 @@ in this repo. Demos use synthetic data only.
   Klausler's Evolved layout, a.k.a. K,UYP;
   "rppca:jjnoxu-efubu.ovchub'fvj;mamp",
   "noxu efu op u.ovchu efp 'fv"), incl. a Klausler
+  transform applied to a hex token after encoding, and
+  ISRT-layout forms in either direction (ISRT, named for
+  its home row, ANSI no-angle-mod form;
+  "pkk's:xxnibl-r,l.lvih'al.w,hxslwmlk",
+  "nibl r,l ik lvih'al r,k w,h"), incl. an ISRT
+  transform applied to a hex token after encoding, and
+  Gallium-layout forms in either direction (Gallium v2 /
+  row-staggered form by GalileoBlues;
+  "yvv,r:..hnkd-tud;dqnp,ed;mup.sueeulf,",
+  "hnkd tud nv dqnp,ed tuv mup"), incl. a Gallium
   transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
@@ -334,7 +344,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-545 stdlib-only tests (Dec 22, 2026, all passing): hash determinism and
+549 stdlib-only tests (Dec 23, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
