@@ -8918,6 +8918,41 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   the GitHub App workflows permission and licence
   choice still Preet's call (both Dec 15 3:05 AM).
 
+  Dec 24, 2026 3:05 AM run: Soul layout forms in the
+  identifier value scan (_soul_variants in
+  deidentification.py; Soul, formerly Solemak, by
+  kennetchaz of the Symmetric Typing Project, rows
+  qwldpkmuy; / asrtgfneio' / zxcvjbh,./, with "[" /
+  "]" / "\\" left in their QWERTY spots so the
+  layouts permute the same character set). Probe
+  first confirmed the Soul URL, word-form email, and
+  MAC in either direction, reversed URL,
+  base64-of-layout, hex-of-layout, and
+  transform-after-hex (Soul->QWERTY) forms matched
+  nothing (the QWERTY->Soul transform-after-hex form
+  was already caught via another layout transform);
+  all match now. A Soul transform after base64
+  encoding is lossy ("P" stays put while "p" moves
+  to ";"), so that form is not claimed; SSN digits
+  and "-" stay put, so SSN forms are already plain.
+  2 new tests (suite now 555, all passing in
+  664.3s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 7.88s,
+  governed/quarantine/summary outputs
+  byte-identical, demo audit chain prev-links valid
+  over 10,000 entries, zero SSN-shaped strings in
+  outputs. README updated (Soul line, test count
+  553 -> 555). This run pushes Soul (remote HEAD
+  was the Dec 23 9:05 PM Recurva commit f804b493,
+  553 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Semimak original, do not
+  match); single-digit trailing-year semantics
+  still an open call; CI workflow still blocked on
+  the GitHub App workflows permission and licence
+  choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

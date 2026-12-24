@@ -238,11 +238,17 @@ on the home row; ".vvyn:,,ldlwdp-dxslyad'kol,ysvudmvn",
 "hsmd tov tod sv dxslyad tov kol"), including a Recurva
 transform applied to a hex token after encoding (a Recurva
 transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Soul-layout forms in
+either direction (Soul, formerly Solemak, from the
+Symmetric Typing Project; "fpp;s://lxah;il.cyh/;apulbp",
+"nabl ryp ryl ap lxah;il ryp cyh"), including a Soul
+transform applied to a hex token after encoding (a Soul
+transform after base64 encoding is lossy the same way, so
 that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Soul) will not
-match, so the caller still has to check the dataset as a
+another keyboard layout, such as Semimak original)
+will not match, so the caller still has to check the dataset as a
 whole.
 
 These helpers implement individual Safe Harbor rules; they do not by
@@ -1785,6 +1791,44 @@ def _recurva_variants(value: str) -> list:
             for table in _RECURVA_TABLES]
 
 
+# Soul rows (Soul, formerly Solemak, by kennetchaz of the
+# Symmetric Typing Project; Colemak-like rows
+# qwldpkmuy; / asrtgfneio' / zxcvjbh,./ with "[" / "]" /
+# "\\" left in their QWERTY spots) at the same physical
+# key positions as QWERTY, for the same layout transform.
+# Digits and "-" stay, but ";" moves to the top row, so a
+# transformed URL ("fpp;s://lxah;il.cyh/;apulbp"),
+# word-form email ("nabl ryp ryl ap lxah;il ryp cyh"),
+# and MAC ("00:1a:2j:3c:4r:5l") all match no plain
+# pattern. The two layouts permute the same character
+# set, so each direction is the other's exact inverse on
+# lowercase text -- including on hex tokens. Uppercase
+# letters whose target is punctuation stay put ("P"
+# while "p" moves to ";"), so a Soul transform after
+# base64 encoding is lossy and is not claimed. SSN
+# digits and "-" stay put, so SSN forms are already
+# plain.
+_SOUL_ROWS = ("`1234567890-=", "qwldpkmuy;[]\\",
+              "asrtgfneio'", "zxcvjbh,./")
+
+_SOUL_TABLES = (_layout_table(_QWERTY_ROWS, _SOUL_ROWS),
+                _layout_table(_SOUL_ROWS, _QWERTY_ROWS))
+
+
+def _soul_variants(value: str) -> list:
+    """The value mapped QWERTY->Soul and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _SOUL_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2241,6 +2285,17 @@ def _decoded_variants(value: str) -> list:
     word-form email) unfolds too -- the hex alphabet
     maps reversibly, unlike base64, where "G" stays put
     while "g" moves to ".".
+    Soul-layout forms seed the chain the same way
+    ("fpp;s://lxah;il.cyh/;apulbp", reversed-layout and
+    layout-of-decoded-text combinations included), and
+    the base64/hex decode also runs on both Soul
+    mappings of the value, so a Soul transform applied
+    to a hex token after encoding
+    ("6a616l6520646t7420646t65206174206578616r706c65"
+    "20646t7420636t6r", QWERTY->Soul of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "P" stays put while
+    "p" moves to ";".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -2307,6 +2362,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_semimak_jq_variants(value[::-1]))
     seeds.extend(_recurva_variants(value))
     seeds.extend(_recurva_variants(value[::-1]))
+    seeds.extend(_soul_variants(value))
+    seeds.extend(_soul_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2373,6 +2430,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_semimak_jq_variants(text[::-1]))
         seeds.extend(_recurva_variants(text))
         seeds.extend(_recurva_variants(text[::-1]))
+        seeds.extend(_soul_variants(text))
+        seeds.extend(_soul_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2404,7 +2463,8 @@ def _decoded_variants(value: str) -> list:
                    *_isrt_variants(value),
                    *_gallium_variants(value),
                    *_semimak_jq_variants(value),
-                   *_recurva_variants(value)):
+                   *_recurva_variants(value),
+                   *_soul_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2474,7 +2534,7 @@ def find_identifier_values(record: dict) -> dict:
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
     QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-,
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
-    and Recurva-layout forms in either direction,
+    Recurva-, and Soul-layout forms in either direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -2484,8 +2544,8 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Soul) will not
-    match.
+    another keyboard layout, such as Semimak original)
+    will not match.
     """
     hits = {}
     for field, value in record.items():
