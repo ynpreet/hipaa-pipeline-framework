@@ -177,6 +177,11 @@ in this repo. Demos use synthetic data only.
   Solemak, from the Symmetric Typing Project;
   "fpp;s://lxah;il.cyh/;apulbp",
   "nabl ryp ryl ap lxah;il ryp cyh"), incl. a Soul
+  transform applied to a hex token after encoding, and
+  Semimak-original-layout forms in either direction
+  (Semimak by Semi, 2021 original, before the JQ cycle;
+  "czzyr://dsph-noh.h'sgyah.ovk/yszuhpz",
+  "dsph noh sz h'sgyah noz ovk"), incl. a Semimak
   transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
@@ -358,7 +363,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-555 stdlib-only tests (Dec 24, 2026, all passing): hash determinism and
+557 stdlib-only tests (Dec 24, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

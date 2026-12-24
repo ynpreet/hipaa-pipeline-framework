@@ -8953,6 +8953,43 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   the GitHub App workflows permission and licence
   choice still Preet's call (both Dec 15 3:05 AM).
 
+
+  Dec 24, 2026 9:05 AM run: Semimak original layout
+  forms in the identifier value scan
+  (_semimak_variants in deidentification.py; Semimak
+  by Semi, released 2021-07-01, rows flhvzqwuoy /
+  srntkcdeai; / x'bmjpg,./ with "[" / "]" / "\\"
+  left in their QWERTY spots so the layouts permute
+  the same character set). It differs from Semimak JQ
+  only by the 3-key '/j/q cycle the JQ mod later
+  made, so probe first found most canonical forms
+  (URL, word-form email, MAC reverse, reversed URL,
+  base64/hex-of-layout, transform-after-hex in either
+  direction) already caught through the JQ mapping;
+  the forward MAC "00:1s:2j:3b:4n:5h" matched
+  nothing and matches now, with the full mapping
+  seeded like every other layout. A Semimak transform
+  after base64 encoding is lossy ("X" stays put while
+  "x" moves to "'"), so that form is not claimed; SSN
+  digits and "-" stay put, so SSN forms are already
+  plain. 2 new tests (suite now 557, all passing in
+  669.4s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 8.36s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain valid over 10,000 entries, zero
+  SSN-shaped strings in outputs. README updated
+  (Semimak original line, test count 555 -> 557).
+  This run pushes Semimak original (remote HEAD was
+  the Dec 24 3:05 AM Soul commit 6da560f0, 555
+  tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Minimak, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

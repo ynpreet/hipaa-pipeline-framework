@@ -12434,6 +12434,99 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_semimak_layout(self):
+        # A Semimak-original-layout identifier (Semimak
+        # by Semi, 2021 original, before the JQ 3-key
+        # '/j/q cycle; typed on one layout while the
+        # system was set to the other) matches no plain
+        # pattern, so the scan also checks both Semimak
+        # mappings: URL, word-form email, and MAC in
+        # either direction, reversed layout,
+        # base64/hex-of-layout combinations, and a
+        # Semimak transform applied to a hex token after
+        # encoding in either direction. Most forms were
+        # already caught through the near-identical JQ
+        # mapping; the forward MAC was not. A Semimak
+        # transform after base64 encoding is lossy ("X"
+        # stays put while "x" moves to "'"), so that
+        # form is not claimed.
+        for value, category in (
+                ("see czzyr://dsph-noh.h'sgyah.ovk/"
+                 "yszuhpz listed", "url"),
+                ("see effna://bldk-jok.kzlvnwk.osm/"
+                 "nlf;kdf listed", "url"),
+                ("contact dsph noh sz h'sgyah noz ovk "
+                 "please", "email"),
+                ("contact bldk jok lf kzlvnwk jof osm "
+                 "please", "email"),
+                ("device 00:1s:2j:3b:4n:5h seen",
+                 "device_identifier"),
+                ("device 00:1l:2c:3h:4j:5k seen",
+                 "device_identifier"),
+                ("see zphuzsy/kvo.haygs'h.hon-hpsd//:"
+                 "ryzzc listed", "url"),
+                ("token ZHNwaCBub2ggc3ogaCdzZ3lhaCBub3og"
+                 "b3Zr noted", "email"),
+                ("token YmxkayBqb2sgbGYga3psdm53ayBqb2Yg"
+                 "b3Nt noted", "email"),
+                ("token 64737068206e6f6820737a2068277367"
+                 "796168206e6f7a206f766b noted", "email"),
+                ("token 626c646b206a6f6b206c66206b7a6c76"
+                 "6e776b206a6f66206f736d noted", "email"),
+                ("token 6s616h6520646t65206174206578616n"
+                 "706b6520646t74206t7267 noted", "email"),
+                ("token 6l616k6520646q65206174206578616j"
+                 "706h6520646q74206q7267 noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_semimak_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "zch fwube jvolp to' dwgyr omhv zch "
+                      "asxq nok",
+                      "fek yi;hg csoud qoz bivna orks fek "
+                      "wltp jom",
+                      "yszuhpz rhhp sz baupub, toaaol wy "
+                      "up zlo lhher",
+                      "nlf;kdf akkd lf hw;d;h, qowwou in "
+                      ";d fuo ukkga",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "emNoIGZ3dWJlIGp2b2xwIHRvJyBkd2d5ci"
+                      "BvbWh2IHpjaCBhc3hxIG5vaw==",
+                      "7a6368206677756265206a766f6c702074"
+                      "6f27206477677972206f6d6876207a6368"
+                      "2061737871206e6f6b",
+                      "74686520717569636j2062726t776h2066"
+                      "6t78206s756n7073206t76657220746865"
+                      "206b617s7920646t67",
+                      "74686520717569636c2062726q776k2066"
+                      "6q78206l756j7073206q76657220746865"
+                      "206c617a7920646q67",
+                      "70617469656e74207365656e2061742063"
+                      "6c696e69632c20666f6c6c6f7720757020"
+                      "696e2074776f207765656b73",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "hash 07b029cbbcde8414 noted",
+                      "separator :: noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
