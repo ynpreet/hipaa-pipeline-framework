@@ -220,10 +220,28 @@ ANSI no-angle-mod form; "pkk's:xxnibl-r,l.lvih'al.w,hxslwmlk",
 "nibl r,l ik lvih'al r,k w,h"), including an ISRT
 transform applied to a hex token after encoding (an ISRT
 transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Gallium-layout forms in
+either direction (Gallium v2 / row-staggered form by
+GalileoBlues; "yvv,r:..hnkd-tud;dqnp,ed;mup.sueeulf,",
+"hnkd tud nv dqnp,ed tuv mup"), including a Gallium
+transform applied to a hex token after encoding (a Gallium
+transform after base64 encoding is lossy the same way, so
+that form is not claimed), and Semimak JQ-layout forms in
+either direction (Semimak by Semi, JQ variant;
+"czzyr://docp-noh.hjsgyah.bog/yvotuah",
+"docp noh sz hjsgyah noz bog"), including a Semimak JQ
+transform applied to a hex token after encoding (a Semimak
+JQ transform after base64 encoding is lossy the same way,
+so that form is not claimed), and Recurva-layout forms in
+either direction (Recurva by GalileoBlues, 2023, full stop
+on the home row; ".vvyn:,,ldlwdp-dxslyad'kol,ysvudmvn",
+"hsmd tov tod sv dxslyad tov kol"), including a Recurva
+transform applied to a hex token after encoding (a Recurva
+transform after base64 encoding is lossy the same way, so
 that form is not claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Gallium) will not
+another keyboard layout, such as Soul) will not
 match, so the caller still has to check the dataset as a
 whole.
 
@@ -1725,6 +1743,48 @@ def _semimak_jq_variants(value: str) -> list:
             for table in _SEMIMAK_JQ_TABLES]
 
 
+# Recurva rows (Recurva by GalileoBlues, 2023, the
+# successor to Gallium; row-staggered form
+# frdpvqjuoy / sntcb.heai/ / zxkgwml;', with the full
+# stop on the home row and "[" / "]" / "\\" left in
+# their QWERTY spots) at the same physical key
+# positions as QWERTY, for the same layout transform.
+# Digits and "-" stay, but "." and "/" move, so a
+# transformed URL
+# (".vvyn:,,ldlwdp-dxslyad'kol,ysvudmvn"), word-form
+# email ("hsmd tov tod sv dxslyad tov kol"), and MAC
+# ("00:1s:2w:3k:4t:5d") all match no plain pattern.
+# The two layouts permute the same character set, so
+# each direction is the other's exact inverse on
+# lowercase text -- including on hex tokens. Uppercase
+# letters whose target is punctuation stay put ("G"
+# while "g" moves to "."), so a Recurva transform
+# after base64 encoding is lossy and is not claimed.
+# SSN digits and "-" stay put, so SSN forms are
+# already plain.
+_RECURVA_ROWS = ("`1234567890-=", "frdpvqjuoy[]\\",
+                 "sntcb.heai/", "zxkgwml;',")
+
+_RECURVA_TABLES = (_layout_table(_QWERTY_ROWS,
+                                 _RECURVA_ROWS),
+                   _layout_table(_RECURVA_ROWS,
+                                 _QWERTY_ROWS))
+
+
+def _recurva_variants(value: str) -> list:
+    """The value mapped QWERTY->Recurva and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _RECURVA_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2148,6 +2208,39 @@ def _decoded_variants(value: str) -> list:
     unfolds too -- the hex alphabet maps reversibly,
     unlike base64, where "O" stays put while "o" moves
     to ",".
+    Gallium-layout forms seed the chain the same way
+    ("yvv,r:..hnkd-tud;dqnp,ed;mup.sueeulf,", reversed-
+    layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on
+    both Gallium mappings of the value, so a Gallium
+    transform applied to a hex token after encoding
+    ("6n616d6520646s65206174206578616t706m6520646s"
+    "7420636s6t", QWERTY->Gallium of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "P" stays put while
+    "p" moves to ",".
+    Semimak JQ-layout forms seed the chain the same way
+    ("czzyr://docp-noh.hjsgyah.bog/yvotuah", reversed-
+    layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on
+    both Semimak JQ mappings of the value, so a Semimak
+    JQ transform applied to a hex token after encoding
+    ("6s6t686h20646t65206174206578616n706b6520646t"
+    "7420636t6n", QWERTY->Semimak JQ of the hex
+    word-form email) unfolds too -- the hex alphabet
+    maps reversibly, unlike base64, where "Y" stays put
+    while "y" moves to "'".
+    Recurva-layout forms seed the chain the same way
+    (".vvyn:,,ldlwdp-dxslyad'kol,ysvudmvn", reversed-
+    layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on
+    both Recurva mappings of the value, so a Recurva
+    transform applied to a hex token after encoding
+    ("6s616d6520646c7420646c65206174206578616t706k"
+    "6520646c7420636c6t", QWERTY->Recurva of the hex
+    word-form email) unfolds too -- the hex alphabet
+    maps reversibly, unlike base64, where "G" stays put
+    while "g" moves to ".".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -2212,6 +2305,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_gallium_variants(value[::-1]))
     seeds.extend(_semimak_jq_variants(value))
     seeds.extend(_semimak_jq_variants(value[::-1]))
+    seeds.extend(_recurva_variants(value))
+    seeds.extend(_recurva_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2276,6 +2371,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_gallium_variants(text[::-1]))
         seeds.extend(_semimak_jq_variants(text))
         seeds.extend(_semimak_jq_variants(text[::-1]))
+        seeds.extend(_recurva_variants(text))
+        seeds.extend(_recurva_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2306,7 +2403,8 @@ def _decoded_variants(value: str) -> list:
                    *_klausler_variants(value),
                    *_isrt_variants(value),
                    *_gallium_variants(value),
-                   *_semimak_jq_variants(value)):
+                   *_semimak_jq_variants(value),
+                   *_recurva_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2375,8 +2473,8 @@ def find_identifier_values(record: dict) -> dict:
     rebuild), Graphite-, Canary-, APT-, and
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
     QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-,
-    Arensito-, Klausler-, and ISRT-layout forms in either
-    direction,
+    Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
+    and Recurva-layout forms in either direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -2386,7 +2484,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Gallium) will not
+    another keyboard layout, such as Soul) will not
     match.
     """
     hits = {}

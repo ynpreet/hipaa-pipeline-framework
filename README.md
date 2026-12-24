@@ -168,7 +168,11 @@ in this repo. Demos use synthetic data only.
   by Semi, JQ variant; "czzyr://docp-noh.hjsgyah.bog/
   yvotuah", "docp noh sz hjsgyah noz bog"), incl. a
   Semimak JQ transform applied to a hex token after
-  encoding,
+  encoding, and Recurva-layout forms in either direction
+  (Recurva by GalileoBlues, 2023, full stop on the home
+  row; ".vvyn:,,ldlwdp-dxslyad'kol,ysvudmvn",
+  "hsmd tov tod sv dxslyad tov kol"), incl. a Recurva
+  transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -349,7 +353,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-551 stdlib-only tests (Dec 23, 2026, all passing): hash determinism and
+553 stdlib-only tests (Dec 23, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

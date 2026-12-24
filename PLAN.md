@@ -8881,6 +8881,43 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   the GitHub App workflows permission and licence
   choice still Preet's call (both Dec 15 3:05 AM).
 
+  Dec 23, 2026 9:05 PM run: Recurva layout forms in
+  the identifier value scan (_recurva_variants in
+  deidentification.py; Recurva by GalileoBlues, 2023,
+  row-staggered rows frdpvqjuoy / sntcb.heai/ /
+  zxkgwml;', full stop on the home row, with "[" /
+  "]" / "\\" left in their QWERTY spots so the
+  layouts permute the same character set). Probe
+  first confirmed the Recurva URL, word-form email,
+  and MAC in either direction, reversed URL,
+  base64-of-layout, hex-of-layout, and
+  transform-after-hex forms matched nothing; all
+  match now. A Recurva transform after base64
+  encoding is lossy ("G" stays put while "g" moves
+  to "."), so that form is not claimed; SSN digits
+  and "-" stay put, so SSN forms are already plain.
+  Also fixed docstring lag: module, _decoded_variants,
+  and find_identifier_values docstrings now name the
+  Gallium and Semimak JQ forms added in the two prior
+  runs (the "another layout, such as Gallium" example
+  is now Soul). 2 new tests (suite now 553, all
+  passing in 657.6s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), runtime
+  7.66s, governed/quarantine/summary outputs
+  byte-identical, demo audit chain prev-links valid
+  over 10,000 entries, zero SSN-shaped strings in
+  outputs. README updated (Recurva line, test count
+  551 -> 553). This run pushes Recurva (remote HEAD
+  was the Dec 23 3:05 PM Semimak JQ commit 034a481,
+  551 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Semimak original / Soul, do
+  not match); single-digit trailing-year semantics
+  still an open call; CI workflow still blocked on
+  the GitHub App workflows permission and licence
+  choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

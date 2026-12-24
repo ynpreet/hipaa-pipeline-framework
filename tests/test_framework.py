@@ -12250,6 +12250,96 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_recurva_layout(self):
+        # A Recurva-layout identifier (Recurva by
+        # GalileoBlues, 2023; typed on one layout while
+        # the system was set to the other) matches no
+        # plain pattern, so the scan also checks both
+        # Recurva mappings: URL, word-form email, and MAC
+        # in either direction, reversed layout,
+        # base64/hex-of-layout combinations, and a Recurva
+        # transform applied to a hex token after encoding
+        # in either direction. A Recurva transform after
+        # base64 encoding is lossy ("G" stays put while
+        # "g" moves to "."), so that form is not claimed.
+        for value, category in (
+                ("see .vvyn:,,ldlwdp-dxslyad'kol,ysvudmvn "
+                 "listed", "url"),
+                ("see jddra:''nkngkw-kxlnrmkhfon'rld;ksda "
+                 "listed", "url"),
+                ("contact hsmd tov tod sv dxslyad tov kol "
+                 "please", "email"),
+                ("contact ulsk eod eok ld kxlnrmk eod fon "
+                 "please", "email"),
+                ("device 00:1s:2w:3k:4t:5d seen",
+                 "device_identifier"),
+                ("device 00:1l:2g:3f:4e:5k seen",
+                 "device_identifier"),
+                ("see nvmduvsy,lok'daylsxd-pdwldl,,:nyvv. "
+                 "listed", "url"),
+                ("token aHNtZCB0b3YgdG9kIHN2IGR4c2x5YWQg"
+                 "dG92IGtvbA== noted", "email"),
+                ("token dWxzayBlb2QgZW9rIGxkIGt4bG5ybWsg"
+                 "ZW9kIGZvbg== noted", "email"),
+                ("token 68736d6420746f7620746f6420737620"
+                 "6478736c79616420746f76206b6f6c noted",
+                 "email"),
+                ("token 756c736b20656f6420656f6b206c6420"
+                 "6b786c6e726d6b20656f6420666f6e noted",
+                 "email"),
+                ("token 6s616d6520646c7420646c6520617420"
+                 "6578616t706k6520646c7420636c6t noted",
+                 "email"),
+                ("token 6l616k6520646q7420646q6520617420"
+                 "6578616e706f6520646q7420636q6e noted",
+                 "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_recurva_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "v.d fjuke wporm cox hjlyn ogdp v.d "
+                      "aszq tob",
+                      "djk yi;fc gwobs qox uinra otkw djk "
+                      "mlzp eov",
+                      "ysvudmv nddm sv kaumuk coaaor jy um "
+                      "vro rdden",
+                      "rld;ksd akks ld fm;s;f qommob ir ;s "
+                      "dbo bkkca",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "di5kIGZqdWtlIHdwb3JtIGNveCBoamx5biBv"
+                      "Z2RwIHYuZCBhc3pxIHRvYg==",
+                      "762e6420666a756b652077706f726d20636f"
+                      "7820686a6c796e206f67647020762e642061"
+                      "737a7120746f62",
+                      "646a6b2079693b66632067776f627320716f"
+                      "782075696e7261206f746b7720646a6b206d"
+                      "6c7a7020656f76",
+                      "70617469656e74207365656e20617420636c"
+                      "696e69632c20666f6c6c6f7720757020696e"
+                      "2074776f207765656b73",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "hash 07b029cbbcde8414 noted",
+                      "separator :: noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
