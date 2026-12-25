@@ -189,7 +189,18 @@ in this repo. Demos use synthetic data only.
   "najd tlk tld ak dxampod tlk clm"), incl. a Minimak
   transform applied to a hex token after encoding and,
   for the 4- and 8-key variants, to a base64 token
-  after encoding,
+  after encoding, and Asset-layout forms in either
+  direction (David Piepgrass's Asset, 2006, named for
+  its ASET home row;
+  "hgg;s://my-coukuc.jxam;oj.lfd/vusug",
+  "nakj elg elj ag jxam;oj elg clm"), incl. an Asset
+  transform applied to a hex token after encoding,
+  and Niro-layout forms in either direction (Niro, from
+  the Symmetric Typing Project, Asset- and
+  Colemak-inspired;
+  "hpp;s://mj-crykyc.uxam;ru.ldg/vysyp",
+  "naku elp elu ap uxam;ru elp clm"), incl. a Niro
+  transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -370,7 +381,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-559 stdlib-only tests (Dec 24, 2026, all passing): hash determinism and
+563 stdlib-only tests (Dec 25, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

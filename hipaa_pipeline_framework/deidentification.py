@@ -262,10 +262,24 @@ base64 token after encoding in either direction (the
 12-key variant moves ";" onto the "p" key, so a 12-key
 transform after base64 encoding is lossy -- "P" stays
 put while "p" moves to ";" -- and that form is not
+claimed), and Asset-layout forms in either direction
+(David Piepgrass's Asset, 2006, named for its ASET
+home row; "hgg;s://my-coukuc.jxam;oj.lfd/vusug",
+"nakj elg elj ag jxam;oj elg clm"), including an Asset
+transform applied to a hex token after encoding (an Asset
+transform after base64 encoding is lossy -- "P" stays
+put while "p" moves to ";" -- so that form is not
+claimed), and Niro-layout forms in either direction
+(Niro, from the Symmetric Typing Project, Asset- and
+Colemak-inspired; "hpp;s://mj-crykyc.uxam;ru.ldg/vysyp",
+"naku elp elu ap uxam;ru elp clm"), including a Niro
+transform applied to a hex token after encoding (a Niro
+transform after base64 encoding is lossy -- "P" stays
+put while "p" moves to ";" -- so that form is not
 claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Asset)
+another keyboard layout, such as RSTHD)
 will not match, so the caller still has to check the dataset as a
 whole.
 
@@ -1941,6 +1955,84 @@ def _minimak_variants(value: str) -> list:
             for table in _MINIMAK_TABLES]
 
 
+# Asset rows (David Piepgrass's Asset, 2006, named for
+# its ASET left home row; rows qwjfgypul; /
+# asetdhnior' / zxcvbkm,./ with "[" / "]" / "\\"
+# left in their QWERTY spots) at the same physical key
+# positions as QWERTY, for the same layout transform.
+# Digits and "-" stay, but the scheme and host letters
+# move, so a transformed URL
+# ("hgg;s://my-coukuc.jxam;oj.lfd/vusug") and word-form
+# email ("nakj elg elj ag jxam;oj elg clm") match no
+# plain pattern. The two layouts permute the same
+# character set, so each direction is the other's
+# exact inverse on lowercase text -- including on hex
+# tokens. Uppercase "P" stays put while "p" moves to
+# ";", so an Asset transform after base64 encoding is
+# lossy and is not claimed. SSN digits and "-" stay
+# put, so SSN forms are already plain.
+_ASSET_ROWS = ("`1234567890-=", "qwjfgypul;[]\\",
+               "asetdhnior'", "zxcvbkm,./")
+
+_ASSET_TABLES = (_layout_table(_QWERTY_ROWS,
+                               _ASSET_ROWS),
+                 _layout_table(_ASSET_ROWS,
+                               _QWERTY_ROWS))
+
+
+def _asset_variants(value: str) -> list:
+    """The value mapped QWERTY->Asset and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _ASSET_TABLES]
+
+
+# Niro rows (Niro, from kennetchaz's Symmetric Typing
+# Project, inspired by Asset and Colemak; rows
+# qwudpjfyl; / asetghniro' / zxcvbkm,./ with "[" / "]" /
+# "\\" left in their QWERTY spots) at the same physical
+# key positions as QWERTY, for the same layout transform.
+# Digits and "-" stay, but the scheme and host letters
+# move, so a transformed URL
+# ("hpp;s://mj-crykyc.uxam;ru.ldg/vysyp") and word-form
+# email ("naku elp elu ap uxam;ru elp clm") match no
+# plain pattern. The two layouts permute the same
+# character set, so each direction is the other's exact
+# inverse on lowercase text -- including on hex tokens.
+# Uppercase "P" stays put while "p" moves to ";", so a
+# Niro transform after base64 encoding is lossy and is
+# not claimed. SSN digits and "-" stay put, so SSN forms
+# are already plain.
+_NIRO_ROWS = ("`1234567890-=", "qwudpjfyl;[]\\",
+              "asetghniro'", "zxcvbkm,./")
+
+_NIRO_TABLES = (_layout_table(_QWERTY_ROWS,
+                              _NIRO_ROWS),
+                _layout_table(_NIRO_ROWS,
+                              _QWERTY_ROWS))
+
+
+def _niro_variants(value: str) -> list:
+    """The value mapped QWERTY->Niro and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _NIRO_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2433,6 +2525,28 @@ def _decoded_variants(value: str) -> list:
     letters move, so uppercase maps to uppercase; the
     12-key variant is lossy there, where "P" stays put
     while "p" moves to ";").
+    Asset-layout forms seed the chain the same way
+    ("hgg;s://my-coukuc.jxam;oj.lfd/vusug", reversed-
+    layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on
+    both Asset mappings of the value, so an Asset
+    transform applied to a hex token after encoding
+    ("6a616d6520646r7420646r65206174206578616g706c6520"
+    "646r7420636r6g", Asset->QWERTY of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "P" stays put
+    while "p" moves to ";".
+    Niro-layout forms seed the chain the same way
+    ("hpp;s://mj-crykyc.uxam;ru.ldg/vysyp", reversed-
+    layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on
+    both Niro mappings of the value, so a Niro transform
+    applied to a hex token after encoding
+    ("6a616d6520646u7420646u65206174206578616r706c6520"
+    "646u7420636u6r", Niro->QWERTY of the hex word-form
+    email) unfolds too -- the hex alphabet maps
+    reversibly, unlike base64, where "P" stays put
+    while "p" moves to ";".
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -2505,6 +2619,10 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_semimak_variants(value[::-1]))
     seeds.extend(_minimak_variants(value))
     seeds.extend(_minimak_variants(value[::-1]))
+    seeds.extend(_asset_variants(value))
+    seeds.extend(_asset_variants(value[::-1]))
+    seeds.extend(_niro_variants(value))
+    seeds.extend(_niro_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2577,6 +2695,10 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_semimak_variants(text[::-1]))
         seeds.extend(_minimak_variants(text))
         seeds.extend(_minimak_variants(text[::-1]))
+        seeds.extend(_asset_variants(text))
+        seeds.extend(_asset_variants(text[::-1]))
+        seeds.extend(_niro_variants(text))
+        seeds.extend(_niro_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2611,7 +2733,9 @@ def _decoded_variants(value: str) -> list:
                    *_recurva_variants(value),
                    *_soul_variants(value),
                    *_semimak_variants(value),
-                   *_minimak_variants(value)):
+                   *_minimak_variants(value),
+                   *_asset_variants(value),
+                   *_niro_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2681,9 +2805,9 @@ def find_identifier_values(record: dict) -> dict:
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
     QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-,
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
-    Recurva-, Soul-, Semimak-original-, and
-    Minimak-layout forms (4-, 8-, and 12-key variants)
-    in either direction,
+    Recurva-, Soul-, Semimak-original-, Minimak-
+    (4-, 8-, and 12-key variants), Asset-, and
+    Niro-layout forms in either direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -2694,7 +2818,7 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Asset)
+    another keyboard layout, such as RSTHD)
     will not match.
     """
     hits = {}

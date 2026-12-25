@@ -9034,6 +9034,92 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+
+  Dec 24, 2026 9:05 PM run: Asset layout forms in
+  the identifier value scan (_asset_variants in
+  deidentification.py; David Piepgrass's Asset, 2006,
+  named for its ASET home row, rows qwjfgypul; /
+  asetdhnior' / zxcvbkm,./ with "[" / "]" / "\\"
+  left in their QWERTY spots so the layouts permute
+  the same character set). Probe first confirmed the
+  Asset URL, word-form email, and MAC in either
+  direction, reversed URL, base64-of-layout,
+  hex-of-layout, and Asset->QWERTY transform-after-hex
+  forms matched nothing (the QWERTY->Asset
+  transform-after-hex form was already caught via
+  another layout); all match now. An Asset transform
+  after base64 encoding is lossy ("P" stays put while
+  "p" moves to ";"), so that form is not claimed; SSN
+  digits and "-" stay put, so SSN forms are already
+  plain. 2 new tests (suite now 561, all passing in
+  667.2s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 7.98s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings in outputs; an
+  Asset word-form email in diagnosis_code quarantines
+  (safe_diagnosis_code returns None) while a clean
+  code governs. README updated (Asset line, test
+  count 559 -> 561). This run pushes Asset (remote
+  HEAD was the Dec 24 3:05 PM Minimak commit 2f3659cc,
+  559 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Niro, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
+- Dec 25, 2026 3:05 AM run: Asset push retried at run
+  start and the combined Asset+Niro push once more
+  at run end; all three push-files attempts were cut off
+  by service restarts during approval and remote HEAD
+  verified still the Dec 24 Minimak commit 2f3659cc
+  (559 tests) after each attempt -- nothing landed, no
+  duplicate. Rather than loop on approval, this run
+  advanced the next block locally so Asset + Niro land
+  in one push: Niro layout forms in the identifier
+  value scan (_niro_variants in deidentification.py;
+  Niro from kennetchaz's Symmetric Typing Project,
+  Asset- and Colemak-inspired, rows qwudpjfyl; /
+  asetghniro' / zxcvbkm,./ read from the project's
+  official layout diagram and cross-checked against
+  its unchanged-keys list, with "[" / "]" / "\\" left
+  in their QWERTY spots so the layouts permute the
+  same character set). Probe first confirmed the Niro
+  URL and word-form email in either direction, the
+  QWERTY->Niro MAC, reversed URL, base64-of-layout,
+  hex-of-layout, and Niro->QWERTY transform-after-hex
+  forms matched nothing (the Niro->QWERTY MAC and
+  QWERTY->Niro transform-after-hex forms were already
+  caught via other layouts); all match now. A Niro
+  transform after base64 encoding is lossy ("P" stays
+  put while "p" moves to ";"), so that form is not
+  claimed; SSN digits and "-" stay put, so SSN forms
+  are already plain. 2 new tests (suite now 563, all
+  passing in 671.4s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 8.05s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero raw member IDs in governed/quarantine
+  outputs, zero SSN-shaped strings; a Niro word-form
+  email in diagnosis_code quarantines
+  (safe_diagnosis_code returns None) while a clean
+  code governs. README updated (Niro line, test count
+  561 -> 563). PUSH STILL PENDING: local tree now
+  carries Asset (561) + Niro (563) over remote Minimak
+  2f3659cc; next run pushes the combined 4 files
+  (paths file ~/workspace/eb1a-open-source/asset-paths.bin,
+  same 4 paths) as one commit before new work.
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. RSTHD, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
