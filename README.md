@@ -182,7 +182,14 @@ in this repo. Demos use synthetic data only.
   (Semimak by Semi, 2021 original, before the JQ cycle;
   "czzyr://dsph-noh.h'sgyah.ovk/yszuhpz",
   "dsph noh sz h'sgyah noz ovk"), incl. a Semimak
-  transform applied to a hex token after encoding,
+  transform applied to a hex token after encoding, and
+  Minimak-layout forms in either direction (Ted
+  Lilley's Minimak, 2012, 4-, 8-, and 12-key variants;
+  "hkkps://my-coijic.dxampod.lrg/visik",
+  "najd tlk tld ak dxampod tlk clm"), incl. a Minimak
+  transform applied to a hex token after encoding and,
+  for the 4- and 8-key variants, to a base64 token
+  after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -363,7 +370,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-557 stdlib-only tests (Dec 24, 2026, all passing): hash determinism and
+559 stdlib-only tests (Dec 24, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

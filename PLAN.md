@@ -8990,6 +8990,50 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+
+  Dec 24, 2026 3:05 PM run: Minimak layout forms in
+  the identifier value scan (_minimak_variants in
+  deidentification.py; Ted Lilley's Minimak, 2012, in
+  its 4-, 8-, and 12-key variants -- rows
+  qwdrkyuiop / astfghjel;' / zxcvbnm,./,
+  qwdrkyuilp / astfghneo;' / zxcvbjm,./, and
+  qwdfkyuil; / astrghneop' / zxcvbjm,./ with "[" /
+  "]" / "\\" left in their QWERTY spots so each
+  variant permutes the same character set). Probe
+  first: URL, word-form email, reversed, and
+  transform-after-hex forms matched nothing for any
+  variant in either direction (the "@" email and MAC
+  forms already match plain patterns; SSN digits and
+  "-" stay put). All six mappings are seeded like
+  every other layout, so URL / word-form email /
+  reversed / base64-of-layout / hex-of-layout /
+  transform-after-hex forms match for every variant
+  in either direction; the 4- and 8-key variants
+  move only letters, so a transform after base64
+  encoding is reversible and claimed there too,
+  while the 12-key variant moves ";" onto the "p"
+  key ("P" stays put while "p" moves to ";"), so
+  that form is not claimed. 2 new tests (suite now
+  559, all passing in 661.7s). Demo re-verified:
+  10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  runtime 8.34s, governed/quarantine/summary outputs
+  byte-identical, demo audit chain valid over 10,000
+  entries, zero raw member IDs, patient names, or
+  SSN-shaped strings in outputs; a Minimak word-form
+  email in diagnosis_code quarantines as
+  deidentification_failed while a clean code governs.
+  README updated (Minimak line, test count 557 ->
+  559). This run pushes Minimak (remote HEAD was the
+  Dec 24 9:05 AM Semimak-original commit bc0813e7,
+  557 tests, at run start).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Asset, do not match);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

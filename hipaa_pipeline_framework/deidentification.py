@@ -251,10 +251,21 @@ original, before the JQ cycle;
 "dsph noh sz h'sgyah noz ovk"), including a Semimak
 transform applied to a hex token after encoding (a
 Semimak transform after base64 encoding is lossy the
-same way, so that form is not claimed).
+same way, so that form is not claimed), and Minimak-layout
+forms in either direction (Ted Lilley's Minimak, 2012,
+in its 4-, 8-, and 12-key variants;
+"hkkps://my-coijic.dxampod.lrg/visik",
+"najd tlk tld ak dxampod tlk clm"), including a Minimak
+transform applied to a hex token after encoding and, for
+the 4- and 8-key variants (only letters move), to a
+base64 token after encoding in either direction (the
+12-key variant moves ";" onto the "p" key, so a 12-key
+transform after base64 encoding is lossy -- "P" stays
+put while "p" moves to ";" -- and that form is not
+claimed).
 Pattern scanning is still a safety net, not proof of absence:
 other split or encoded identifiers (e.g. a transform on
-another keyboard layout, such as Minimak)
+another keyboard layout, such as Asset)
 will not match, so the caller still has to check the dataset as a
 whole.
 
@@ -1880,6 +1891,56 @@ def _semimak_variants(value: str) -> list:
             for table in _SEMIMAK_TABLES]
 
 
+# Minimak rows (Ted Lilley's Minimak, 2012; a staged
+# family moving only 4, 8, or 12 keys from QWERTY --
+# 4-key rows qwdrkyuiop / astfghjel;' / zxcvbnm,./,
+# 8-key rows qwdrkyuilp / astfghneo;' / zxcvbjm,./,
+# 12-key rows qwdfkyuil; / astrghneop' / zxcvbjm,./,
+# with "[" / "]" / "\\" left in their QWERTY spots) at
+# the same physical key positions as QWERTY, for the
+# same layout transform. Digits and "-" stay, but the
+# scheme and host letters move, so a transformed URL
+# ("hkkps://my-coijic.dxampod.lrg/visik", 8-key) and
+# word-form email ("najd tlk tld ak dxampod tlk clm")
+# match no plain pattern. Each variant permutes the
+# same character set, so each direction is the other's
+# exact inverse on lowercase text -- including on hex
+# tokens. The 4- and 8-key variants move only letters,
+# so uppercase maps to uppercase and a transform after
+# base64 encoding is reversible in either direction;
+# the 12-key variant moves ";" onto the "p" key, so
+# uppercase "P" stays put while "p" moves to ";" and a
+# 12-key transform after base64 encoding is lossy and
+# is not claimed. SSN digits and "-" stay put, so SSN
+# forms are already plain.
+_MINIMAK_ROWS = (("`1234567890-=", "qwdrkyuiop[]\\",
+                  "astfghjel;'", "zxcvbnm,./"),
+                 ("`1234567890-=", "qwdrkyuilp[]\\",
+                  "astfghneo;'", "zxcvbjm,./"),
+                 ("`1234567890-=", "qwdfkyuil;[]\\",
+                  "astrghneop'", "zxcvbjm,./"))
+
+_MINIMAK_TABLES = tuple(
+    table for rows in _MINIMAK_ROWS
+    for table in (_layout_table(_QWERTY_ROWS, rows),
+                  _layout_table(rows, _QWERTY_ROWS)))
+
+
+def _minimak_variants(value: str) -> list:
+    """The value mapped QWERTY->Minimak and back, for
+    each of the 4-, 8-, and 12-key variants.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks them all. Ordinary prose does not
+    manufacture hits: the mapped text still has to
+    match an identifier pattern to count. Scan-only:
+    mapped text is never reported.
+    """
+    return [value.translate(table)
+            for table in _MINIMAK_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2358,6 +2419,20 @@ def _decoded_variants(value: str) -> list:
     word-form email) unfolds too -- the hex alphabet
     maps reversibly, unlike base64, where "X" stays put
     while "x" moves to "'".
+    Minimak-layout forms (4-, 8-, and 12-key variants)
+    seed the chain the same way
+    ("hkkps://my-coijic.dxampod.lrg/visik", reversed-
+    layout and layout-of-decoded-text combinations
+    included), and the base64/hex decode also runs on
+    all Minimak mappings of the value, so a Minimak
+    transform applied to a hex token after encoding
+    ("6a616d6520646f7420646f65206174206578616t706c65"
+    "20646f7420636f6t", QWERTY->Minimak of the hex
+    word-form email) unfolds too, as does a 4- or
+    8-key transform after base64 encoding (only
+    letters move, so uppercase maps to uppercase; the
+    12-key variant is lossy there, where "P" stays put
+    while "p" moves to ";").
     The raw value is always first, so
     plain identifiers match exactly as before. Only the
     transformed text is scanned — never reported.
@@ -2428,6 +2503,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_soul_variants(value[::-1]))
     seeds.extend(_semimak_variants(value))
     seeds.extend(_semimak_variants(value[::-1]))
+    seeds.extend(_minimak_variants(value))
+    seeds.extend(_minimak_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2498,6 +2575,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_soul_variants(text[::-1]))
         seeds.extend(_semimak_variants(text))
         seeds.extend(_semimak_variants(text[::-1]))
+        seeds.extend(_minimak_variants(text))
+        seeds.extend(_minimak_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2531,7 +2610,8 @@ def _decoded_variants(value: str) -> list:
                    *_semimak_jq_variants(value),
                    *_recurva_variants(value),
                    *_soul_variants(value),
-                   *_semimak_variants(value)):
+                   *_semimak_variants(value),
+                   *_minimak_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2601,18 +2681,20 @@ def find_identifier_values(record: dict) -> dict:
     Colemak-DH-, Neo-, Sturdy-, BÉPO-, QGMLWY-,
     QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-,
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
-    Recurva-, Soul-, and Semimak-original-layout forms
+    Recurva-, Soul-, Semimak-original-, and
+    Minimak-layout forms (4-, 8-, and 12-key variants)
     in either direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
-    base64 encoding, and for QFMLWY a transform after
-    base64 encoding in either direction; BÉPO->QWERTY
+    base64 encoding, and for QFMLWY and the 4- and
+    8-key Minimak variants a transform after base64
+    encoding in either direction; BÉPO->QWERTY
     digit forms are ambiguous where a hyphen lands as
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as Minimak)
+    another keyboard layout, such as Asset)
     will not match.
     """
     hits = {}

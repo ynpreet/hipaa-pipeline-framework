@@ -12527,6 +12527,119 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_minimak_layout(self):
+        # A Minimak-layout identifier (Ted Lilley's
+        # Minimak, 2012, in its 4-, 8-, and 12-key
+        # variants; typed on one layout while the system
+        # was set to the other) matches no plain pattern,
+        # so the scan also checks all Minimak mappings:
+        # URL and word-form email in either direction for
+        # each variant, reversed layout, base64/hex-of-
+        # layout combinations, and a Minimak transform
+        # applied to a hex token after encoding in either
+        # direction. The 4- and 8-key variants move only
+        # letters, so a transform after base64 encoding
+        # is reversible there too; the 12-key variant
+        # moves ";" onto the "p" key ("P" stays put while
+        # "p" moves to ";"), so that form is not claimed.
+        for value, category in (
+                ("see hkkps://my-clinic.dxampld.org/"
+                 "visik listed", "url"),
+                ("see hddps://my-clinic.kxamplk.org/"
+                 "visid listed", "url"),
+                ("see hkkps://my-coijic.dxampod.lrg/"
+                 "visik listed", "url"),
+                ("see hddps://my-coijic.kxampok.lrg/"
+                 "visid listed", "url"),
+                ("see hkk;s://my-coijic.dxam;od.lfg/"
+                 "visik listed", "url"),
+                ("see hdd;s://my-coijic.kxam;ok.lfg/"
+                 "visid listed", "url"),
+                ("contact jand tok tod ak dxampld tok "
+                 "com please", "email"),
+                ("contact jank eod eok ad kxamplk eod "
+                 "com please", "email"),
+                ("contact najd tlk tld ak dxampod tlk "
+                 "clm please", "email"),
+                ("contact najk eld elk ad kxampok eld "
+                 "clm please", "email"),
+                ("contact najd tlk tld ak dxam;od tlk "
+                 "clm please", "email"),
+                ("contact najk eld elk ad kxam;ok eld "
+                 "clm please", "email"),
+                ("see kisiv/grl.dopmaxd.cijioc-ym//:"
+                 "spkkh listed", "url"),
+                ("token bmFqZCB0bGsgdGxkIGFrIGR4YW1wb2"
+                 "QgdGxrIGNsbQ== noted", "email"),
+                ("token bmFqayBlbGQgZWxrIGFkIGt4YW1wb2"
+                 "sgZWxkIGNsbQ== noted", "email"),
+                ("token 6e616a6420746c6b20746c6420616b"
+                 "206478616d706f6420746c6b20636c6d "
+                 "noted", "email"),
+                ("token 6e616a6b20656c6420656c6b206164"
+                 "206b78616d706f6b20656c6420636c6d "
+                 "noted", "email"),
+                ("token 6a616d6520646f7420646f65206174"
+                 "206578616t706c6520646f7420636f6t "
+                 "noted", "email"),
+                ("token 6a616k6520646f7420646f65206174"
+                 "206578616e706c6520646f7420636f6e "
+                 "noted", "email"),
+                ("token 6a616d6520646r7420646r65206174"
+                 "206578616t706c6520646r7420636r6t "
+                 "noted", "email"),
+                ("token 6a616k6520646r7420646r65206174"
+                 "206578616e706c6520646r7420636r6e "
+                 "noted", "email"),
+                ("token amFuZSBeb3QgZG9lIGF0IGV4YW1wbG"
+                 "UgZG90IGNvbQ== noted", "email"),
+                ("token amFuZSBtb3QgZG9oIGF0IGV4YW1wbG"
+                 "UgZG90IGJvbQ== noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_minimak_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "khd quice brlwj flx numps lvdr khd "
+                      "oazy tlg",
+                      "dhk quict brlwj flx numps lvkr dhk "
+                      "oazy elg",
+                      "khd quice bflwj rlx num;s lvdf khd "
+                      "oazy tlg",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "a2hkIHF1aWNlIGJyb3duIGZveCBqdW1wcy"
+                      "BvdmRyIGtoZCBsYXp5IHRvZw==",
+                      "74686520717569636b2062726f776d2066"
+                      "6f78206a756t7073206f76657220746865"
+                      "206c617a7920646f67",
+                      "74686520717569636b2062726r776d2066"
+                      "6r78206a756t7073206r76657220746865"
+                      "206c617a7920646r67",
+                      "70617469656e74207365656e2061742063"
+                      "6c696e69632c20666f6c6c6f7720757020"
+                      "696e2074776f207765656b73",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "hash 07b029cbbcde8414 noted",
+                      "separator :: noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
