@@ -9654,7 +9654,8 @@ class TestIdentifierValueScan(unittest.TestCase):
                       "jane_doe [at] example [dot] co [dot] uk",
                       "jane dot doe at example dot com",
                       "jane.doe at example.com",
-                      "jane.doe at example dot co dot uk"):
+                      "jane.doe at example dot co dot uk",
+                      "12345@example.com"):
             self.assertEqual(
                 find_identifier_values(
                     {"notes": f"contact {value} please"}),
@@ -9664,7 +9665,10 @@ class TestIdentifierValueScan(unittest.TestCase):
         # Conservative by design: doses, times, and prose with
         # "at"/"dot" but no address shape pass, as does a word-form
         # address on an uncommon TLD (word form is restricted to
-        # common TLDs; the "@"/bracket forms are not).
+        # common TLDs; "@"/bracket forms are too when the local
+        # part is numeric-only, so layout mapping plus
+        # percent-decoding cannot manufacture one from ordinary
+        # text -- "discount 50%40 stores" under AdNW).
         for value in ("meet at 3 dot 5 percent",
                       "the dose is 2.5 mg at noon",
                       "version 1 dot 2 at startup",
@@ -12918,6 +12922,71 @@ class TestIdentifierValueScan(unittest.TestCase):
                       "hash 07b029cbbcde8414 noted",
                       "separator :: noted",
                       "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
+    def test_find_identifier_values_adnw_layout(self):
+        # An AdNW-layout identifier (AdNW, "Aus der
+        # Neo-Welt", German/English optimised; typed on
+        # one layout while the system was set to the
+        # other) matches no plain pattern, so the scan
+        # also checks both AdNW mappings: URL, word-form
+        # email, and MAC in either direction, reversed
+        # layout, base64/hex-of-layout combinations, and
+        # an AdNW transform applied to a hex token after
+        # encoding in either direction. A transform after
+        # base64 encoding is lossy (uppercase letters
+        # whose target is punctuation stay put) and is
+        # not claimed; SSN digits and "-" stay put, so
+        # SSN forms are already plain.
+        for value, category in (
+                ('see djjfi:zzpv--ncbc-mqyhpfnqml.oz,cicj listed', 'url'),
+                ('see ajjm;:bb.xcioslsirdzf.modrgkubys;sj listed', 'url'),
+                ('contact thbq elj elq hj qyhpfnq elj -lp please', 'email'),
+                ('contact tfld hgj hgd fj dzf.mod hgj ig. please', 'email'),
+                ('mac 00:1h:2/:3-:4e:5q seen', 'device_identifier'),
+                ('mac 00:1f:2n:3i:4h:5d seen', 'device_identifier'),
+                ('see jcic,zo.lmqnfphyqm-cbcn--vpzz:ifjjd listed', 'url'),
+                ('token dGhicSBlbGogZWxxIGhqIHF5aHBmbnEgZWxqIC1scA== noted', 'email'),
+                ('token dGZsZCBoZ2ogaGdkIGZqIGR6Zi5tb2QgaGdqIGlnLg== noted', 'email'),
+                ('token 7468627120656c6a20656c7120686a2071796870666e7120656c6a202d6c70 noted', 'email'),
+                ('token 74666c642068676a2068676420666a20647a662e6d6f642068676a2069672e noted', 'email'),
+                ('token 6h616q6520646a7420646a65206174206578616e706-6520646a7420636a6e noted', 'email'),
+                ('token 6f616d6520646p7420646p65206174206578616h706i6520646p7420636p6h noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_adnw_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                'jdq kgc-r /.lub aly tgpfi l,q. jdq nhxv elo',
+                'jad ewsiq nkg,l pgz tw.m; gydk jad of/x hgu',
+                'fhjcqbj iqqb hj -ncbc-w alnnlu gf cb jul uqqri',
+                'mfjsdlj ;ddl fj ioslsiv pgoog, wm sl j,g ,ddq;',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                '74686520717569636/2062726a776q20666a78206h756e7073206a76657220746865206-617h7920646a67',
+                '74686520717569636n2062726p776d20666p78206f756h7073206p76657220746865206i617f7920646p67',
+                '70617469656q74207365656q20617420636-696q69632-20666a6-6-6a7720757020696q2074776a207765656/73',
+                '70617469656d74207365656d20617420636i696d69632i20666p6i6i6p7720757020696d2074776p207765656n73',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
             self.assertEqual(
                 find_identifier_values({"notes": value}),
                 {}, value)

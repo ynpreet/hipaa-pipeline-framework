@@ -371,10 +371,36 @@ _EMAIL_LOCAL = _EMAIL_LOCAL_LABEL + r"(?:" + _EMAIL_DOT_SEP \
 _EMAIL_DOMAIN = (_EMAIL_DOMAIN_LABEL + r"(?:" + _EMAIL_DOT_SEP
                  + _EMAIL_DOMAIN_LABEL + r")*" + _EMAIL_DOT_SEP
                  + r"[A-Za-z]{2,}")
+_EMAIL_AT = r"(?:\s*@\s*|\s*[\[({]\s*at\s*[\])}]\s*)"
+# A numeric-only local part is weaker evidence: layout
+# mapping plus percent-decoding manufactures one from
+# ordinary text ("discount 50%40 stores" maps under AdNW
+# to "eci-lgbj 50%40 ijl.qi", i.e. "50@ ijl.qi"), so a
+# numeric-only local part counts only on a common TLD
+# ("12345@example.com" still matches). A local part with
+# a letter matches on any TLD, as before.
+_EMAIL_LOCAL_WITH_LETTER = (
+    r"(?:" + _EMAIL_LOCAL_LABEL + _EMAIL_DOT_SEP + r")*"
+    + r"[A-Za-z0-9_%+-]*[A-Za-z][A-Za-z0-9_%+-]*"
+    + r"(?:" + _EMAIL_DOT_SEP + _EMAIL_LOCAL_LABEL + r")*")
+_EMAIL_COMMON_TLD = (
+    r"(?:com|org|net|edu|gov|mil|int|io|co|ai|me|us|uk|ca"
+    r"|au|de|in|info|biz|health|care|clinic|app|dev|xyz"
+    r"|online|pro|name|mobi|asia|tel|aero|museum|coop"
+    r"|travel|jobs|cat|post|fr|es|it|nl|se|no|dk|fi|be"
+    r"|ch|at|nz|ie|za|br|mx|jp|kr|cn|tw|hk|sg|my|ph|id"
+    r"|th|vn|pk|bd|lk|np|ae|sa|qa|kw|eg|ng|ke|gh|ar|cl"
+    r"|pe|ve|pl|cz|sk|hu|ro|bg|hr|rs|si|lt|lv|ee|gr|pt"
+    r"|tr|il|ru|ua)")
+_EMAIL_DOMAIN_COMMON_TLD = (
+    _EMAIL_DOMAIN_LABEL + r"(?:" + _EMAIL_DOT_SEP
+    + _EMAIL_DOMAIN_LABEL + r")*" + _EMAIL_DOT_SEP
+    + _EMAIL_COMMON_TLD)
 _EMAIL_STRONG_RE = re.compile(
-    r"\b" + _EMAIL_LOCAL
-    + r"(?:\s*@\s*|\s*[\[({]\s*at\s*[\])}]\s*)"
-    + _EMAIL_DOMAIN + r"\b", re.I)
+    r"\b(?:" + _EMAIL_LOCAL_WITH_LETTER + _EMAIL_AT
+    + _EMAIL_DOMAIN
+    + r"|" + _EMAIL_LOCAL + _EMAIL_AT
+    + _EMAIL_DOMAIN_COMMON_TLD + r")\b", re.I)
 _EMAIL_WORD_RE = re.compile(
     r"\b" + _EMAIL_LOCAL + r"\s+at\s+"
     + r"[A-Za-z][A-Za-z0-9-]*(?:" + _EMAIL_DOT_SEP
@@ -2071,6 +2097,48 @@ def _rsthd_variants(value: str) -> list:
             for table in _RSTHD_TABLES]
 
 
+# AdNW rows (AdNW, "Aus der Neo-Welt", the German/English
+# optimised successor to NordTast; rows for normal
+# keyboards kuq.jvgclf / hieaodtrns / xy-,/bpwmz, with
+# "[" / "]" / "\\" / "'" and the number row left in their
+# QWERTY spots) at the same physical key positions as
+# QWERTY, for the same layout transform. Digits and "-"
+# stay, but the scheme and host letters move, so a
+# transformed URL ("djjfi:zzpv--ncbc-mqyhpfnqml.oz,cicj")
+# and word-form email ("thbq elj elq hj qyhpfnq elj -lp")
+# match no plain pattern. Each direction is the other's
+# exact inverse on lowercase text -- including on hex
+# tokens. Uppercase letters whose target is punctuation
+# stay put ("R" while "r" moves to "."), so an AdNW
+# transform after base64 encoding is lossy and is not
+# claimed. SSN digits and "-" stay put, so SSN forms are
+# already plain. (Malt/Maltron was checked first this
+# run and skipped: its E sits on a thumb key with no
+# standard-keyboard form, so mapping it onto QWERTY rows
+# would mean inventing positions.)
+_ADNW_ROWS = ("`1234567890-=", "kuq.jvgclf[]\\",
+              "hieaodtrns'", "xy-,/bpwmz")
+
+_ADNW_TABLES = (_layout_table(_QWERTY_ROWS,
+                              _ADNW_ROWS),
+                _layout_table(_ADNW_ROWS,
+                              _QWERTY_ROWS))
+
+
+def _adnw_variants(value: str) -> list:
+    """The value mapped QWERTY->AdNW and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _ADNW_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2663,6 +2731,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_niro_variants(value[::-1]))
     seeds.extend(_rsthd_variants(value))
     seeds.extend(_rsthd_variants(value[::-1]))
+    seeds.extend(_adnw_variants(value))
+    seeds.extend(_adnw_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2741,6 +2811,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_niro_variants(text[::-1]))
         seeds.extend(_rsthd_variants(text))
         seeds.extend(_rsthd_variants(text[::-1]))
+        seeds.extend(_adnw_variants(text))
+        seeds.extend(_adnw_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2778,7 +2850,8 @@ def _decoded_variants(value: str) -> list:
                    *_minimak_variants(value),
                    *_asset_variants(value),
                    *_niro_variants(value),
-                   *_rsthd_variants(value)):
+                   *_rsthd_variants(value),
+                   *_adnw_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2849,8 +2922,8 @@ def find_identifier_values(record: dict) -> dict:
     QFMLWY-, QGMLWB-, MTGAP-, BEAKL-, Capewell-,
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
     Recurva-, Soul-, Semimak-original-, Minimak-
-    (4-, 8-, and 12-key variants), Asset-, and
-    Niro-layout forms in either direction,
+    (4-, 8-, and 12-key variants), Asset-, Niro-,
+    RSTHD-, and AdNW-layout forms in either direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
@@ -2861,7 +2934,8 @@ def find_identifier_values(record: dict) -> dict:
     "8" and are not claimed);
     it is still a safety net, not a proof —
     other split or encoded identifiers (e.g. a transform on
-    another keyboard layout, such as RSTHD)
+    another keyboard layout, such as Malt/Maltron, whose
+    thumb-key E has no standard-keyboard form)
     will not match.
     """
     hits = {}

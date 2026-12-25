@@ -9158,6 +9158,51 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   licence choice still Preet's call (both Dec 15
   3:05 AM).
 
+- Dec 25, 2026 3:05 PM run: Malt checked first and
+  skipped -- its E sits on a thumb key with no
+  standard-keyboard form, so mapping it onto QWERTY
+  rows would mean inventing positions. Next block
+  instead: AdNW layout forms in the identifier value
+  scan (_adnw_variants in deidentification.py; AdNW,
+  "Aus der Neo-Welt", German/English optimised, rows
+  for normal keyboards kuq.jvgclf / hieaodtrns /
+  xy-,/bpwmz with "[" / "]" / "\\" / "'" and the number
+  row left in their QWERTY spots). Probe first
+  confirmed the AdNW URL and word-form email in either
+  direction, MAC in either direction, reversed URL,
+  base64-of-layout, hex-of-layout, and
+  transform-after-hex in either direction all matched
+  nothing (transform-after-hex forward was already
+  caught via another layout); all match now. A
+  transform after base64 encoding is lossy (uppercase
+  letters whose target is punctuation stay put) and is
+  not claimed; SSN digits and "-" stay put, so SSN
+  forms are already plain. First full-suite run caught
+  one manufactured hit: layout mapping plus
+  percent-decoding turned "discount 50%40 stores" into
+  "50@ ijl.qi", so a numeric-only email local part now
+  counts only on a common TLD ("12345@example.com"
+  still matches; letter locals match on any TLD as
+  before). Also fixed the stale
+  find_identifier_values docstring (still named RSTHD
+  as not matching). 2 new tests (suite now 567, all
+  passing in 699.2s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries, zero SSN-shaped strings; an AdNW word-form
+  email in diagnosis_code quarantines
+  (safe_diagnosis_code returns None) while a clean
+  code governs. README updated (AdNW line, test count
+  565 -> 567). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. Qwpr, do
+  not match; Malt has no standard-keyboard form);
+  single-digit trailing-year semantics still an open
+  call; CI workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
