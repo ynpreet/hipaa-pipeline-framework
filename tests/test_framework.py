@@ -12823,6 +12823,105 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_rsthd_layout(self):
+        # An RSTHD-layout identifier (Simon Zeng's RSTHD,
+        # 2016, computer-optimised for split keyboards;
+        # the author's ANSI version for standard
+        # keyboards; typed on one layout while the system
+        # was set to the other) matches no plain pattern,
+        # so the scan also checks both RSTHD mappings:
+        # URL, word-form email, MAC, and SSN ("-" moves
+        # to "[") in either direction, reversed layout,
+        # base64/hex-of-layout combinations, and an RSTHD
+        # transform applied to a hex or base64 token after
+        # encoding in either direction (letters map to
+        # letters, so neither is lossy).
+        for value, category in (
+                ("see mkk;s://wz[gioxog.yvrw;iy.ufd/"
+                 "posok listed", "url"),
+                ("see fddvs://he[wuljlw.kn;hvuk.iac/"
+                 "xlsld listed", "url"),
+                ("contact nrxy tuk tuy rk yvrw;iy tuk "
+                 "guw please", "email"),
+                ("contact q;jk gid gik ;d kn;hvuk gid "
+                 "wih please", "email"),
+                ("mac 00:1r:2b:3g:4t:5y seen",
+                 "device_identifier"),
+                ("mac 00:1;:2b:3w:4g:5k seen",
+                 "device_identifier"),
+                ("ssn 123[45[6789 noted", "ssn"),
+                ("see kosop/dfu.yi;wrvy.goxoig[zw//:"
+                 "s;kkm listed", "url"),
+                ("token bnJ4eSB0dWsgdHV5IHJrIHl2cnc7"
+                 "aXkgdHVrIGd1dw== noted", "email"),
+                ("token cTtqayBnaWQgZ2lrIDtkIGtuO2h2"
+                 "dWsgZ2lkIHdpaA== noted", "email"),
+                ("token 6e7278792074756b207475792072"
+                 "6b20797672773b69792074756b20677577 "
+                 "noted", "email"),
+                ("token 713b6a6b206769642067696b203b"
+                 "64206b6e3b6876756b2067696420776968 "
+                 "noted", "email"),
+                ("token 6r616y6520646h7420646h652061"
+                 "74206578616t706g6520646h7420636h6t "
+                 "noted", "email"),
+                ("token 6;616k6520646r7420646r652061"
+                 "74206578616g706w6520646r7420636r6g "
+                 "noted", "email"),
+                ("token rwHlQSBeb3JdQD9iODH0ODP4ZC1c"
+                 "bDLdQD90ODXpbJ]] noted", "email"),
+                ("token ;hRoYSBtb3ZcYC9uLCR0LCX4EM1m"
+                 "bCOcYC90LCJxbZ]] noted", "email")):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_rsthd_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in ("patient seen at clinic, follow up in "
+                      "two weeks",
+                      "dose increased to 3.5 mg twice daily",
+                      "the quick brown fox jumps over the "
+                      "lazy dog",
+                      "happy birthday to you",
+                      "kmy jloge bfucx huv nlw;s upyf kmy "
+                      "irqz tud",
+                      "dfk zolwt baimj rin qohvs ixka dfk "
+                      "u;ye gic",
+                      ";rkoyxk syyx rk gioxog, huiiuc l; "
+                      "ox kcu cyyes",
+                      "v;dlkjd skkj ;d wuljlw, riuuim ov "
+                      "lj dmi mkkts",
+                      "ratio 1:2:3 and time 10:30:00 recorded",
+                      "code AB12-CD34-EF56 assigned",
+                      "service 2026-03-15 amount 1234.56",
+                      "dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcy"
+                      "BvdmVyIHRoZSBsYXp5IGRvZw==",
+                      "74686520717569636b2062726h776y2066"
+                      "6h78206r756t7073206h76657220746865"
+                      "206g617r7920646h67",
+                      "74686520717569636b2062726r776k2066"
+                      "6r78206;756g7073206r76657220746865"
+                      "206c617a7920646r67",
+                      "70617469656y74207365656y2061742063"
+                      "6g696y69632g20666h6g6g6h7720757020"
+                      "696y2074776h207765656b73",
+                      "70617469656k74207365656k2061742063"
+                      "6w696k69632w20666r6w6w6r7720757020"
+                      "696k2074776r207765656b73",
+                      "hash 9f86d081884c7d659a2feaa0c55ad015 "
+                      "noted",
+                      "hash 07b029cbbcde8414 noted",
+                      "separator :: noted",
+                      "total 10000 records, 1589 governed"):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

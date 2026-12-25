@@ -9120,6 +9120,44 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+- Dec 25, 2026 9:05 AM run: the pending Asset+Niro
+  push LANDED first (commit dcdf6188, remote HEAD
+  verified; approval granted this run after the Dec 24
+  timeouts and Dec 25 3:05 AM restart cut-offs). Then
+  the next block: RSTHD layout forms in the identifier
+  value scan (_rsthd_variants in deidentification.py;
+  Simon Zeng's RSTHD, 2016, computer-optimised for
+  split keyboards with E on a thumb key; the author's
+  ANSI version for standard keyboards returns E to the
+  home row, rows jcyfkzlou;-=\ / rsthdmneia' /
+  qvgpbxw,./ with "[" / "]" on the number row where
+  QWERTY has "-" / "=", read from the author's ANSI
+  version as published). Probe first confirmed the
+  RSTHD URL and word-form email in either direction,
+  MAC in either direction, SSN with "[" separators
+  ("-" moves to "["), reversed URL, base64-of-layout,
+  hex-of-layout, and transform-after-hex/base64 forms
+  in either direction all matched nothing; all match
+  now (letters map to letters, so neither encoding
+  transform is lossy). 2 new tests (suite now 565, all
+  passing in 687.4s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 8.17s,
+  governed/quarantine/summary outputs byte-identical,
+  demo audit chain prev-links valid over 10,000
+  entries (audit files differ only in timestamps and
+  the hashes chained over them), zero SSN-shaped
+  strings; an RSTHD word-form email in diagnosis_code
+  quarantines (safe_diagnosis_code returns None) while
+  a clean code governs. README updated (RSTHD line,
+  test count 563 -> 565). Next gap: value scan is
+  still pattern-only (other keyboard layouts, e.g.
+  Malt, do not match); single-digit trailing-year
+  semantics still an open call; CI workflow still
+  blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15
+  3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

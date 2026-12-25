@@ -201,6 +201,12 @@ in this repo. Demos use synthetic data only.
   "hpp;s://mj-crykyc.uxam;ru.ldg/vysyp",
   "naku elp elu ap uxam;ru elp clm"), incl. a Niro
   transform applied to a hex token after encoding,
+  and RSTHD-layout forms in either direction (Simon
+  Zeng's RSTHD, 2016, author's ANSI version;
+  "mkk;s://wz[gioxog.yvrw;iy.ufd/posok",
+  "nrxy tuk tuy rk yvrw;iy tuk guw"), incl. an RSTHD
+  transform applied to a hex or base64 token after
+  encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -381,7 +387,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-563 stdlib-only tests (Dec 25, 2026, all passing): hash determinism and
+565 stdlib-only tests (Dec 25, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
