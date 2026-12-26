@@ -12991,6 +12991,72 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_qwpr_layout(self):
+        # A Qwpr-layout identifier (Jameson Quinn's Qwpr,
+        # 2013, named for its first four keys; only 11
+        # letter keys move from QWERTY; typed on one
+        # layout while the system was set to the other)
+        # matches no plain pattern, so the scan also
+        # checks both Qwpr mappings: URL, word-form
+        # email, and MAC in either direction, reversed
+        # layout, base64/hex-of-layout combinations, and
+        # a Qwpr transform applied to a hex token after
+        # encoding in either direction. A transform after
+        # base64 encoding is lossy (uppercase "P" stays
+        # put while "p" moves to ";") and is not claimed;
+        # SSN digits and "-" stay put, so SSN forms are
+        # already plain.
+        for value, category in (
+                ('see hff;s://my-cokjkc.pxam;op.lrg/vkskf listed', 'url'),
+                ('see hffes://my-cokjkc.;xameo;.lrg/vkskf listed', 'url'),
+                ('contact najp dlf dlp af pxam;op dlf clm please', 'email'),
+                ('contact naj; dlf dl; af ;xameo; dlf clm please', 'email'),
+                ('mac 00:1a:2b:3c:4d:5p seen', 'device_identifier'),
+                ('mac 00:1a:2b:3c:4d:5; seen', 'device_identifier'),
+                ('see fkskv/grl.po;maxp.ckjkoc-ym//:s;ffh listed', 'url'),
+                ('token bmFqcCBkbGYgZGxwIGFmIHB4YW07b3AgZGxmIGNsbQ== noted', 'email'),
+                ('token bmFqOyBkbGYgZGw7IGFmIDt4YW1lbzsgZGxmIGNsbQ== noted', 'email'),
+                ('token 6e616a7020646c6620646c70206166207078616d3b6f7020646c6620636c6d noted', 'email'),
+                ('token 6e616a3b20646c6620646c3b206166203b78616d656f3b20646c6620636c6d noted', 'email'),
+                ('token 6a616p6520646t7420646t65206174206578616d706c6520646t7420636t6d noted', 'email'),
+                ('token 6a616;6520646t7420646t65206174206578616d706c6520646t7420636t6d noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_qwpr_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                ';afkpjf sppj af cokjkc, tloolw u; kj fwl wppis',
+                'eafk;jf s;;j af cokjkc, tloolw ue kj fwl w;;is',
+                'fhp qukci brlwj tlx num;s lvpr fhp oazy dlg',
+                'fh; qukci brlwj tlx numes lv;r fh; oazy dlg',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                '74686520717569636b2062726t776p20666t78206a756d7073206t76657220746865206c617a7920646t67',
+                '74686520717569636b2062726t776;20666t78206a756d7073206t76657220746865206c617a7920646t67',
+                '70617469656p74207365656p20617420636c696p69632c20666t6c6c6t7720757020696p2074776t207765656b73',
+                '70617469656;74207365656;20617420636c696;69632c20666t6c6c6t7720757020696;2074776t207765656b73',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

@@ -396,9 +396,22 @@ _EMAIL_DOMAIN_COMMON_TLD = (
     _EMAIL_DOMAIN_LABEL + r"(?:" + _EMAIL_DOT_SEP
     + _EMAIL_DOMAIN_LABEL + r")*" + _EMAIL_DOT_SEP
     + _EMAIL_COMMON_TLD)
+# A short domain label before an uncommon TLD is also
+# weaker evidence: layout mapping plus base64 decoding
+# manufactures "iukkus@br.rkv" and "x@lg.bo" from
+# harmless encoded prose under Qwpr, so an uncommon TLD
+# counts only when the label before it has 3+ characters
+# ("jane@example.xyz" still matches; a common TLD
+# matches at any label length, as before).
+_EMAIL_DOMAIN_LABEL_3 = (
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9]){2,}")
+_EMAIL_DOMAIN_UNCOMMON_TLD = (
+    r"(?:" + _EMAIL_DOMAIN_LABEL + _EMAIL_DOT_SEP + r")*"
+    + _EMAIL_DOMAIN_LABEL_3 + _EMAIL_DOT_SEP
+    + r"[A-Za-z]{2,}")
 _EMAIL_STRONG_RE = re.compile(
     r"\b(?:" + _EMAIL_LOCAL_WITH_LETTER + _EMAIL_AT
-    + _EMAIL_DOMAIN
+    + _EMAIL_DOMAIN_UNCOMMON_TLD
     + r"|" + _EMAIL_LOCAL + _EMAIL_AT
     + _EMAIL_DOMAIN_COMMON_TLD + r")\b", re.I)
 _EMAIL_WORD_RE = re.compile(
@@ -2139,6 +2152,45 @@ def _adnw_variants(value: str) -> list:
             for table in _ADNW_TABLES]
 
 
+# Qwpr rows (Jameson Quinn's Qwpr, 2013, named for its
+# first four keys; only 11 letter keys move from QWERTY
+# and only p and e switch fingers; rows qwprfyukl;[]\ /
+# asdtghnioe' / zxcvbjm,./ with the number row left in
+# its QWERTY spots, read from the author's layout
+# diagram) at the same physical key positions as QWERTY,
+# for the same layout transform. Digits and "-" stay,
+# but the scheme and host letters move, so a transformed
+# URL ("hff;s://my-cokjkc.pxam;op.lrg/vkskf") and
+# word-form email ("najp dlf dlp af pxam;op dlf clm")
+# match no plain pattern. Each direction is the other's
+# exact inverse on lowercase text -- including on hex
+# tokens. Uppercase "P" stays put while "p" moves to
+# ";", so a Qwpr transform after base64 encoding is
+# lossy and is not claimed. SSN digits and "-" stay
+# put, so SSN forms are already plain.
+_QWPR_ROWS = ("`1234567890-=", "qwprfyukl;[]\\",
+              "asdtghnioe'", "zxcvbjm,./")
+
+_QWPR_TABLES = (_layout_table(_QWERTY_ROWS,
+                              _QWPR_ROWS),
+                _layout_table(_QWPR_ROWS,
+                              _QWERTY_ROWS))
+
+
+def _qwpr_variants(value: str) -> list:
+    """The value mapped QWERTY->Qwpr and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _QWPR_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2733,6 +2785,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_rsthd_variants(value[::-1]))
     seeds.extend(_adnw_variants(value))
     seeds.extend(_adnw_variants(value[::-1]))
+    seeds.extend(_qwpr_variants(value))
+    seeds.extend(_qwpr_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2813,6 +2867,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_rsthd_variants(text[::-1]))
         seeds.extend(_adnw_variants(text))
         seeds.extend(_adnw_variants(text[::-1]))
+        seeds.extend(_qwpr_variants(text))
+        seeds.extend(_qwpr_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2851,7 +2907,8 @@ def _decoded_variants(value: str) -> list:
                    *_asset_variants(value),
                    *_niro_variants(value),
                    *_rsthd_variants(value),
-                   *_adnw_variants(value)):
+                   *_adnw_variants(value),
+                   *_qwpr_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2923,7 +2980,8 @@ def find_identifier_values(record: dict) -> dict:
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
     Recurva-, Soul-, Semimak-original-, Minimak-
     (4-, 8-, and 12-key variants), Asset-, Niro-,
-    RSTHD-, and AdNW-layout forms in either direction,
+    RSTHD-, AdNW-, and Qwpr-layout forms in either
+    direction,
     including a
     layout transform applied to a hex token after
     encoding (and, for Neo, a QWERTY->Neo transform after
