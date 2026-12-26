@@ -9285,6 +9285,47 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   licence choice still Preet's call (both Dec 15
   3:05 AM).
 
+- Dec 26, 2026 9:05 AM run: Boo layout forms added
+  to the identifier value scan (_boo_variants in
+  deidentification.py; Boo, developed spring-summer
+  2021 by Discord user Boo; 30-key rows ,.ucvqfdly /
+  aoesgbntri / ;x'wzphmkj read from the layout
+  registries that carry it, with the author's
+  punctuation: "?" on the "[" key ("/" shifted), "="
+  on "]", "-" next to Enter on the "'" key, "[" / "]"
+  on the number-row "-" / "=" keys, and "\\" left in
+  its QWERTY spot). Probe first confirmed the Boo URL
+  and word-form email in either direction, MAC in
+  either direction, reversed URL, base64-of-layout,
+  hex-of-layout, and transform-after-hex in either
+  direction all matched nothing; all match now. "/"
+  is the shift of Boo's "?" key, so a second
+  forward-plain variant with "/" dropped restores
+  the reverse URL form, whose slashes stay put. A
+  transform after base64 encoding is lossy (uppercase
+  "Q" stays put while "q" moves to ",") and is not
+  claimed; SSN separators move ("123[45[6789",
+  "123'45'6789") but already match the plain
+  separator pattern, so they are regression cases
+  only. 2 new tests (suite now 573, all passing in
+  788.8s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs
+  byte-identical, demo audit chain valid over 10,000
+  entries, zero raw member IDs and zero SSN-shaped
+  strings in governed/quarantine outputs; a Boo
+  word-form email in diagnosis_code quarantines
+  (safe_diagnosis_code returns None) while a clean
+  code governs. README updated (Boo line, test count
+  571 -> 573). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. Hands
+  Down, do not match; Malt has no standard-keyboard
+  form); single-digit trailing-year semantics still
+  an open call; CI workflow still blocked on the
+  GitHub App workflows permission and licence choice
+  still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

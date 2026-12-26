@@ -220,6 +220,10 @@ in this repo. Demos use synthetic data only.
   "gmm,r:..cv-beopob;hjsc,eh;udk.zorom",
   "ysph num nuh sm hjsc,eh num buc"), incl. a Whorf
   transform applied to a hex token after encoding,
+  and Boo-layout forms in either direction (Boo, 2021;
+  "bvvyo:jjhq['rdpd'kuxahyruk'lhjwdodv",
+  "napu elv elu av uxahyru elv 'lh"), incl. a Boo
+  transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -400,7 +404,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-571 stdlib-only tests (Dec 26, 2026, all passing): hash determinism and
+573 stdlib-only tests (Dec 26, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

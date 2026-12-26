@@ -2230,6 +2230,57 @@ def _whorf_variants(value: str) -> list:
             for table in _WHORF_TABLES]
 
 
+# Boo rows (Boo, developed spring-summer 2021 by
+# Discord user Boo; 30-key rows ,.ucvqfdly / aoesgbntri /
+# ;x'wzphmkj read from the layout registries that carry
+# it, with the author's punctuation: "?" on the "["
+# key ("/" shifted), "=" on "]", "-" next to Enter on
+# the "'" key, "[" / "]" on the number-row "-" / "="
+# keys, and "\\" left in its QWERTY spot) at the same
+# physical key positions as QWERTY, for the same layout
+# transform. Digits stay, but the scheme and host
+# letters move, so a transformed URL
+# ("bvvyo:jjhq['rdpd'kuxahyruk'lhjwdodv") and word-form
+# email ("napu elv elu av uxahyru elv 'lh") match no
+# plain pattern. The two layouts permute nearly the
+# same character set ("?" in, "/" out -- "/" is the
+# shift of the Boo "?" key), so each direction is the
+# other's exact inverse on lowercase text -- including
+# on hex tokens. A plain "/" stays put going
+# Boo->QWERTY while the forward mapping sends it to
+# "j", so a second forward variant with "/" dropped
+# restores the reverse URL form. Uppercase letters
+# whose target is punctuation stay put ("Q" while "q"
+# moves to ","), so a Boo transform after base64
+# encoding is lossy and is not claimed. SSN separators
+# move ("123[45[6789", "123'45'6789") but already match
+# the plain separator pattern, so they are regression
+# cases only.
+_BOO_ROWS = ("`1234567890[]", ",.ucvqfdly?=\\",
+             "aoesgbntri-", ";x'wzphmkj")
+
+_BOO_FORWARD_TABLE = _layout_table(_QWERTY_ROWS, _BOO_ROWS)
+_BOO_FORWARD_PLAIN_TABLE = dict(_BOO_FORWARD_TABLE)
+_BOO_FORWARD_PLAIN_TABLE.pop(ord("/"), None)
+_BOO_TABLES = (_BOO_FORWARD_TABLE,
+               _layout_table(_BOO_ROWS, _QWERTY_ROWS),
+               _BOO_FORWARD_PLAIN_TABLE)
+
+
+def _boo_variants(value: str) -> list:
+    """The value mapped QWERTY->Boo, Boo->QWERTY, and
+    through the Boo forward-plain table.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks them all. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table) for table in _BOO_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2828,6 +2879,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_qwpr_variants(value[::-1]))
     seeds.extend(_whorf_variants(value))
     seeds.extend(_whorf_variants(value[::-1]))
+    seeds.extend(_boo_variants(value))
+    seeds.extend(_boo_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2912,6 +2965,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_qwpr_variants(text[::-1]))
         seeds.extend(_whorf_variants(text))
         seeds.extend(_whorf_variants(text[::-1]))
+        seeds.extend(_boo_variants(text))
+        seeds.extend(_boo_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2952,7 +3007,8 @@ def _decoded_variants(value: str) -> list:
                    *_rsthd_variants(value),
                    *_adnw_variants(value),
                    *_qwpr_variants(value),
-                   *_whorf_variants(value)):
+                   *_whorf_variants(value),
+                   *_boo_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -3024,7 +3080,7 @@ def find_identifier_values(record: dict) -> dict:
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
     Recurva-, Soul-, Semimak-original-, Minimak-
     (4-, 8-, and 12-key variants), Asset-, Niro-,
-    RSTHD-, AdNW-, Qwpr-, and Whorf-layout forms in
+    RSTHD-, AdNW-, Qwpr-, Whorf-, and Boo-layout forms in
     either
     direction,
     including a
