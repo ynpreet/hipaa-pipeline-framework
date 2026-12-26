@@ -9326,6 +9326,42 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   GitHub App workflows permission and licence choice
   still Preet's call (both Dec 15 3:05 AM).
 
+- Dec 26, 2026 3:05 PM run: Hands Down Neu layout
+  forms added to the identifier value scan
+  (_hands_down_neu_variants in deidentification.py;
+  Alan Reiser's Hands Down family, Neu released early
+  summer 2021, the version for standard keyboards;
+  rows wfmpv/.q"'z() / rsntg,aeihj / xcldb-uoyk with
+  "=" / "\\" on the number-row "-" / "=" keys,
+  punctuation in the right hand's centre column and
+  Z and J at the right edge). Probe first confirmed
+  the Neu URL and word-form email in either
+  direction, MAC in either direction, reversed URL,
+  base64-of-layout, hex-of-layout, and
+  transform-after-hex in either direction all matched
+  nothing; all match now. A transform after base64
+  encoding is lossy (uppercase "Y" stays put while
+  "y" moves to "/") and is not claimed. 2 new tests
+  (suite now 575, all passing in 704.3s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 10.89s,
+  governed/quarantine/summary outputs
+  byte-identical, demo audit chain prev-links valid
+  over 10,000 entries, zero raw member IDs and zero
+  SSN-shaped strings in governed/quarantine outputs;
+  a Hands Down Neu word-form email in diagnosis_code
+  quarantines (safe_diagnosis_code returns None)
+  while a clean code governs. README updated (Hands
+  Down Neu line, test count 573 -> 575). Next gap:
+  value scan is still pattern-only (other keyboard
+  layouts, e.g. Nerps, do not match; Malt has no
+  standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App workflows
+  permission and licence choice still Preet's call
+  (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

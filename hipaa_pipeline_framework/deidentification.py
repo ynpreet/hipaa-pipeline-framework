@@ -2281,6 +2281,44 @@ def _boo_variants(value: str) -> list:
     return [value.translate(table) for table in _BOO_TABLES]
 
 
+# Hands Down Neu rows (Alan Reiser's Hands Down family,
+# Neu released early summer 2021, the version for
+# standard keyboards; rows wfmpv/.q"'z() / rsntg,aeihj /
+# xcldb-uoyk with "=" / "\" on the number-row "-" / "="
+# keys, punctuation in the right hand's centre column
+# and Z and J at the right edge) at the same physical
+# key positions as QWERTY, for the same layout
+# transform. Digits stay, but the scheme and host
+# letters move, so a transformed URL
+# (",vv\'s:kkar-m=n"mymcru\'imyl"uk\'p"tqim") and
+# word-form email ("ar-m n"v n"m rv mcru\'im n"v l"u")
+# match no plain pattern. Uppercase letters whose
+# target is punctuation stay put ("Y" while "y" moves
+# to "/"), so a Hands Down Neu transform after base64
+# encoding is lossy and is not claimed.
+_HANDS_DOWN_NEU_ROWS = ("`1234567890=\\", "wfmpv/.q\"'z()",
+                        "rsntg,aeihj", "xcldb-uoyk")
+
+_HANDS_DOWN_NEU_TABLES = (_layout_table(_QWERTY_ROWS,
+                                        _HANDS_DOWN_NEU_ROWS),
+                          _layout_table(_HANDS_DOWN_NEU_ROWS,
+                                        _QWERTY_ROWS))
+
+
+def _hands_down_neu_variants(value: str) -> list:
+    """The value mapped QWERTY->Hands Down Neu and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _HANDS_DOWN_NEU_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2881,6 +2919,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_whorf_variants(value[::-1]))
     seeds.extend(_boo_variants(value))
     seeds.extend(_boo_variants(value[::-1]))
+    seeds.extend(_hands_down_neu_variants(value))
+    seeds.extend(_hands_down_neu_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2967,6 +3007,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_whorf_variants(text[::-1]))
         seeds.extend(_boo_variants(text))
         seeds.extend(_boo_variants(text[::-1]))
+        seeds.extend(_hands_down_neu_variants(text))
+        seeds.extend(_hands_down_neu_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -3008,7 +3050,8 @@ def _decoded_variants(value: str) -> list:
                    *_adnw_variants(value),
                    *_qwpr_variants(value),
                    *_whorf_variants(value),
-                   *_boo_variants(value)):
+                   *_boo_variants(value),
+                   *_hands_down_neu_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -3080,7 +3123,8 @@ def find_identifier_values(record: dict) -> dict:
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
     Recurva-, Soul-, Semimak-original-, Minimak-
     (4-, 8-, and 12-key variants), Asset-, Niro-,
-    RSTHD-, AdNW-, Qwpr-, Whorf-, and Boo-layout forms in
+    RSTHD-, AdNW-, Qwpr-, Whorf-, Boo-, and Hands Down
+    Neu-layout forms in
     either
     direction,
     including a
