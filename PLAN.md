@@ -9245,6 +9245,46 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+- Dec 26, 2026 3:05 AM run: pending Qwpr push
+  LANDED first (commit 6ff627c0, 569 tests, remote
+  HEAD verified; approval took until midday). Then
+  Whorf layout forms added to the identifier value
+  scan (_whorf_variants in deidentification.py;
+  Whorf, 2021, by whorf / NotGate; rows
+  flhdmvwou,/ / srntkgyaei- / xjbzqpc';. read from
+  the layout registries that carry it, with "]" and
+  "\\" left in their QWERTY spots). Probe first
+  confirmed the Whorf URL and word-form email in
+  either direction, reversed URL, base64-of-layout,
+  hex-of-layout, and inverse transform-after-hex
+  all matched nothing; all match now (forward MAC
+  and forward transform-after-hex already matched
+  via a neighbouring layout and are regression
+  cases only). A transform after base64 encoding
+  is lossy (uppercase "P" stays put while "p"
+  moves to ",") and is not claimed; "-" sits both
+  on the number row and at the home-row end, so
+  SSN forms are not claimed beyond the plain
+  forward form. 2 new tests (suite now 571, all
+  passing in 855.0s). Demo re-verified: 10,000 in
+  -> 1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs
+  byte-identical, demo audit chain prev-links
+  valid over 10,000 entries, zero SSN-shaped
+  strings in governed/quarantine outputs; a Whorf
+  word-form email in diagnosis_code quarantines
+  (safe_diagnosis_code returns None) while a clean
+  code governs. README updated (Whorf line, test
+  count 569 -> 571). Next gap: value scan is still
+  pattern-only (other keyboard layouts, e.g. Boo,
+  do not match; Malt has no standard-keyboard
+  form); single-digit trailing-year semantics
+  still an open call; CI workflow still blocked
+  on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15
+  3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

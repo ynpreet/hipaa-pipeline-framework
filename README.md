@@ -215,6 +215,10 @@ in this repo. Demos use synthetic data only.
   Quinn's Qwpr, 2013, only 11 letter keys move from
   QWERTY; "hff;s://my-cokjkc.pxam;op.lrg/vkskf",
   "najp dlf dlp af pxam;op dlf clm"), incl. a Qwpr
+  transform applied to a hex token after encoding, and
+  Whorf-layout forms in either direction (Whorf, 2021;
+  "gmm,r:..cv-beopob;hjsc,eh;udk.zorom",
+  "ysph num nuh sm hjsc,eh num buc"), incl. a Whorf
   transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
@@ -396,7 +400,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-569 stdlib-only tests (Dec 25, 2026, all passing): hash determinism and
+571 stdlib-only tests (Dec 26, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

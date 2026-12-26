@@ -2191,6 +2191,45 @@ def _qwpr_variants(value: str) -> list:
             for table in _QWPR_TABLES]
 
 
+# Whorf rows (Whorf, 2021, by whorf / NotGate; rows
+# flhdmvwou,/ / srntkgyaei- / xjbzqpc';. read from the
+# layout registries that carry it, with "]" and "\\" left
+# in their QWERTY spots) at the same physical key
+# positions as QWERTY, for the same layout transform.
+# Digits stay, but the scheme and host letters move, so
+# a transformed URL ("gmm,r:..cv-beopob;hjsc,eh;udk.zorom")
+# and word-form email ("ysph num nuh sm hjsc,eh num buc")
+# match no plain pattern. "-" sits both on the number
+# row and at the home-row end, so it is ambiguous in
+# the inverse mapping (which reads it as "'") and SSN
+# forms are not claimed beyond the plain forward form,
+# where digits and "-" stay put. Uppercase letters
+# whose target is punctuation stay put ("P" while "p"
+# moves to ","), so a Whorf transform after base64
+# encoding is lossy and is not claimed.
+_WHORF_ROWS = ("`1234567890-=", "flhdmvwou,/]\\",
+               "srntkgyaei-", "xjbzqpc';.")
+
+_WHORF_TABLES = (_layout_table(_QWERTY_ROWS,
+                               _WHORF_ROWS),
+                 _layout_table(_WHORF_ROWS,
+                               _QWERTY_ROWS))
+
+
+def _whorf_variants(value: str) -> list:
+    """The value mapped QWERTY->Whorf and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _WHORF_TABLES]
+
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2787,6 +2826,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_adnw_variants(value[::-1]))
     seeds.extend(_qwpr_variants(value))
     seeds.extend(_qwpr_variants(value[::-1]))
+    seeds.extend(_whorf_variants(value))
+    seeds.extend(_whorf_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -2869,6 +2910,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_adnw_variants(text[::-1]))
         seeds.extend(_qwpr_variants(text))
         seeds.extend(_qwpr_variants(text[::-1]))
+        seeds.extend(_whorf_variants(text))
+        seeds.extend(_whorf_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -2908,7 +2951,8 @@ def _decoded_variants(value: str) -> list:
                    *_niro_variants(value),
                    *_rsthd_variants(value),
                    *_adnw_variants(value),
-                   *_qwpr_variants(value)):
+                   *_qwpr_variants(value),
+                   *_whorf_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -2980,7 +3024,8 @@ def find_identifier_values(record: dict) -> dict:
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
     Recurva-, Soul-, Semimak-original-, Minimak-
     (4-, 8-, and 12-key variants), Asset-, Niro-,
-    RSTHD-, AdNW-, and Qwpr-layout forms in either
+    RSTHD-, AdNW-, Qwpr-, and Whorf-layout forms in
+    either
     direction,
     including a
     layout transform applied to a hex token after
