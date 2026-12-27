@@ -13393,6 +13393,75 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+
+    def test_find_identifier_values_megamak_layout(self):
+        # A Megamak-layout identifier (Megamak, in the AKL
+        # layout registries under Smudge, after
+        # Nerps/Nerts; typed on one layout while the
+        # system was set to the other) matches no plain
+        # pattern, so the scan also checks both Megamak
+        # mappings: URL and word-form email in either
+        # direction, MAC, reversed layout,
+        # base64/hex-of-layout combinations, and a
+        # Megamak transform applied to a hex token after
+        # encoding in either direction. The forward
+        # email, MAC, reversed, forward base64/hex, and
+        # transform-after-hex forms already matched via
+        # neighbouring layout mappings and are regression
+        # cases here. A transform after base64 encoding
+        # is lossy (uppercase "P" stays put while "p"
+        # moves to ";") and is not claimed.
+        for value, category in (
+                ('see bkk;r:..yvch;iy,duh.dupkcdk listed', 'url'),
+                ('see mffnd:,,kq;vnwk/aiv,aijf;af listed', 'url'),
+                ('contact nubp suk suy ck yvch;iy suk duh please', 'email'),
+                ('contact zimj cif cik ;f kq;vnwk cif aiv please', 'email'),
+                ('mac 00:1c:2q:3d:4s:5y seen', 'device_identifier'),
+                ('mac 00:1;:2h:3a:4c:5k seen', 'device_identifier'),
+                ('see hud kus yi;hcvy kc yus kus pbun listed', 'email'),
+                ('token bnVicCBzdWsgc3V5IGNrIHl2Y2g7aXkgc3VrIGR1aA== noted', 'email'),
+                ('token emltaiBjaWYgY2lrIDtmIGtxO3Zud2sgY2lmIGFpdg== noted', 'email'),
+                ('token 6e7562702073756b2073757920636b20797663683b69792073756b20647568 noted', 'email'),
+                ('token 7a696d6a206369662063696b203b66206b713b766e776b2063696620616976 noted', 'email'),
+                ('token 6c6t686y2y646t65406578616s706d652y636t6s noted', 'email'),
+                ('token 6;6u686k2k646u65406578616c706a652k636u6c noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_megamak_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                'kby xfode qwulp tuv nfh;r umyw kby icjz sug',
+                'fmk bolat hsirj uiq zovnd ixks fmk w;ye cig',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'a2J5IHhmb2RlIHF3dWxwIHR1diBuZmg7ciB1bXl3IGtieSBpY2p6IHN1Zw==',
+                'Zm1rIGJvbGF0IGhzaXJqIHVpcSB6b3ZuZCBpeGtzIGZtayB3O3llIGNpZw==',
+                '6b62792078666f6465207177756c7020747576206e66683b7220756d7977206b62792069636a7a20737567',
+                '666d6b20626f6c617420687369726a20756971207a6f766e642069786b7320666d6b20773b796520636967',
+                '74686520717569636q2062726t776y20666t78',
+                '74686520717569636h2062726u776k20666u78',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
