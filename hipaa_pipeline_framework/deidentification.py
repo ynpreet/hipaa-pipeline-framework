@@ -2437,6 +2437,45 @@ def _megamak_variants(value: str) -> list:
     return [value.translate(table)
             for table in _MEGAMAK_TABLES]
 
+# Sertain rows (Sertain, in the AKL layout registries
+# under Smudge, after Megamak; rows xldkvzwou; /
+# srtnfgyeia/ / qjmhbpc',. -- with the number row and
+# "[]\\" left in their QWERTY spots) at the same
+# physical key positions as QWERTY, for the same
+# layout transform. Digits stay, but the scheme and
+# host letters move, so a transformed URL
+# ("gvv;r:..djsc;id,muc.;ukvsi") and word-form email
+# ("yugp tuv rcovg sv djsc;id tuv muc") match no plain
+# pattern. The two layouts permute the same character
+# set, so each direction is the other's exact inverse
+# on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay
+# put ("P" while "p" moves to ";"), so a Sertain
+# transform after base64 encoding is lossy and is not
+# claimed. SSN digits and "-" stay put, so SSN forms
+# are already plain.
+_SERTAIN_ROWS = ("`1234567890-=", "xldkvzwou;[]\\",
+                 "srtnfgyeia/", "qjmhbpc',.")
+
+_SERTAIN_TABLES = (_layout_table(_QWERTY_ROWS,
+                                 _SERTAIN_ROWS),
+                   _layout_table(_SERTAIN_ROWS,
+                                 _QWERTY_ROWS))
+
+
+def _sertain_variants(value: str) -> list:
+    """The value mapped QWERTY->Sertain and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _SERTAIN_TABLES]
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -3045,6 +3084,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_nerts_variants(value[::-1]))
     seeds.extend(_megamak_variants(value))
     seeds.extend(_megamak_variants(value[::-1]))
+    seeds.extend(_sertain_variants(value))
+    seeds.extend(_sertain_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -3139,6 +3180,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_nerts_variants(text[::-1]))
         seeds.extend(_megamak_variants(text))
         seeds.extend(_megamak_variants(text[::-1]))
+        seeds.extend(_sertain_variants(text))
+        seeds.extend(_sertain_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -3184,7 +3227,8 @@ def _decoded_variants(value: str) -> list:
                    *_hands_down_neu_variants(value),
                    *_nerps_variants(value),
                    *_nerts_variants(value),
-                   *_megamak_variants(value)):
+                   *_megamak_variants(value),
+                   *_sertain_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
