@@ -229,7 +229,17 @@ in this repo. Demos use synthetic data only.
   ",vv\'s:kkar-m=n"mymcru\'imyl"uk\'p"tqim",
   "ar-m n"v n"m rv mcru\'im n"v l"u"), incl. a Hands
   Down Neu transform applied to a hex token after
-  encoding, phone, URL,
+  encoding, and Nerps-layout forms in either direction
+  (Nerps, AKL registries;
+  "yvv;r:..fz-miobom,djnf;id,upg.corov",
+  "hnbd tuv tud nv djnf;id tuv muf"), incl. a Nerps
+  transform applied to a hex token after encoding,
+  and Nerts-layout forms in either direction
+  (Nerts, AKL registries, Nerps' sibling;
+  "yxx;r:..djnf;id,muf.;nxodbx",
+  "hnbd tux tud nx djnf;id tux muf"), incl. a Nerts
+  transform applied to a hex token after encoding,
+  phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
   MAC device identifiers in colon/hyphen/Cisco-dotted form; a bare
@@ -409,7 +419,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-575 stdlib-only tests (Dec 26, 2026, all passing): hash determinism and
+579 stdlib-only tests (Dec 27, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

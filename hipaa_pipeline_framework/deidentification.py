@@ -2319,6 +2319,85 @@ def _hands_down_neu_variants(value: str) -> list:
             for table in _HANDS_DOWN_NEU_TABLES]
 
 
+# Nerps rows (Nerps, in the AKL layout registries under
+# Smudge; rows xldpvzkou; / nrtsgyheia/ / qjmcwbf',.
+# with the number row and "[]\\" left in their QWERTY
+# spots) at the same physical key positions as QWERTY,
+# for the same layout transform. Digits stay, but the
+# scheme and host letters move, so a transformed URL
+# ("yvv;r:..fz-miobom,djnf;id,upg.corov") and word-form
+# email ("hnbd tuv tud nv djnf;id tuv muf") match no
+# plain pattern. The two layouts permute the same
+# character set, so each direction is the other's exact
+# inverse on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay
+# put ("P" while "p" moves to ";"), so a Nerps
+# transform after base64 encoding is lossy and is not
+# claimed. SSN digits and "-" stay put, so SSN forms
+# are already plain.
+_NERPS_ROWS = ("`1234567890-=", "xldpvzkou;[]\\",
+               "nrtsgyheia/", "qjmcwbf',.")
+
+_NERPS_TABLES = (_layout_table(_QWERTY_ROWS,
+                               _NERPS_ROWS),
+                 _layout_table(_NERPS_ROWS,
+                               _QWERTY_ROWS))
+
+
+def _nerps_variants(value: str) -> list:
+    """The value mapped QWERTY->Nerps and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _NERPS_TABLES]
+
+
+# Nerts rows (Nerts, in the AKL layout registries under
+# Smudge, Nerps' sibling; rows pldvxzkou; / nrtsgyheia/
+# / qjmcwbf',. -- the same home and bottom rows as
+# Nerps, with p/v/x rotated on the top row -- with the
+# number row and "[]\\" left in their QWERTY spots) at
+# the same physical key positions as QWERTY, for the
+# same layout transform. Digits stay, but the scheme
+# and host letters move, so a transformed URL
+# ("yxx;r:..djnf;id,muf.;nxodbx") and word-form email
+# ("hnbd tux tud nx djnf;id tux muf") match no plain
+# pattern. The two layouts permute the same character
+# set, so each direction is the other's exact inverse
+# on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay
+# put ("P" while "p" moves to ";"), so a Nerts
+# transform after base64 encoding is lossy and is not
+# claimed. SSN digits and "-" stay put, so SSN forms
+# are already plain.
+_NERTS_ROWS = ("`1234567890-=", "pldvxzkou;[]\\",
+               "nrtsgyheia/", "qjmcwbf',.")
+
+_NERTS_TABLES = (_layout_table(_QWERTY_ROWS,
+                               _NERTS_ROWS),
+                 _layout_table(_NERTS_ROWS,
+                               _QWERTY_ROWS))
+
+
+def _nerts_variants(value: str) -> list:
+    """The value mapped QWERTY->Nerts and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _NERTS_TABLES]
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -2921,6 +3000,10 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_boo_variants(value[::-1]))
     seeds.extend(_hands_down_neu_variants(value))
     seeds.extend(_hands_down_neu_variants(value[::-1]))
+    seeds.extend(_nerps_variants(value))
+    seeds.extend(_nerps_variants(value[::-1]))
+    seeds.extend(_nerts_variants(value))
+    seeds.extend(_nerts_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -3009,6 +3092,10 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_boo_variants(text[::-1]))
         seeds.extend(_hands_down_neu_variants(text))
         seeds.extend(_hands_down_neu_variants(text[::-1]))
+        seeds.extend(_nerps_variants(text))
+        seeds.extend(_nerps_variants(text[::-1]))
+        seeds.extend(_nerts_variants(text))
+        seeds.extend(_nerts_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -3051,7 +3138,9 @@ def _decoded_variants(value: str) -> list:
                    *_qwpr_variants(value),
                    *_whorf_variants(value),
                    *_boo_variants(value),
-                   *_hands_down_neu_variants(value)):
+                   *_hands_down_neu_variants(value),
+                   *_nerps_variants(value),
+                   *_nerts_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
@@ -3123,8 +3212,8 @@ def find_identifier_values(record: dict) -> dict:
     Arensito-, Klausler-, ISRT-, Gallium-, Semimak JQ-,
     Recurva-, Soul-, Semimak-original-, Minimak-
     (4-, 8-, and 12-key variants), Asset-, Niro-,
-    RSTHD-, AdNW-, Qwpr-, Whorf-, Boo-, and Hands Down
-    Neu-layout forms in
+    RSTHD-, AdNW-, Qwpr-, Whorf-, Boo-, Hands Down
+    Neu-, Nerps-, and Nerts-layout forms in
     either
     direction,
     including a

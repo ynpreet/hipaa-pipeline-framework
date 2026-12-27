@@ -9362,6 +9362,81 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   permission and licence choice still Preet's call
   (both Dec 15 3:05 AM).
 
+- Dec 26, 2026 9:05 PM run: Nerps layout
+  value-scan (find_identifier_values in
+  hipaa_pipeline_framework/deidentification.py) --
+  identifiers typed on Nerps (AKL registries, under
+  Smudge; rows xldpvzkou; / nrtsgyheia/ / qjmcwbf',.,
+  number row and []\\ left in QWERTY spots) while the
+  system was set to QWERTY, or the reverse, now scan
+  through both layout mappings, incl. reversed,
+  base64/hex-of-layout, and layout-after-hex forms;
+  a transform after base64 encoding is lossy
+  (uppercase "P" stays put while "p" moves to ";")
+  and is not claimed. Probe before the fix: Nerps URL,
+  word-form email, and MAC in both directions all
+  returned no hit; after: all detect with the right
+  category. 2 new tests (suite now 577, all passing,
+  707.8s). Demo re-verified same run: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), runtime
+  10.42s, governed/quarantine/summary outputs
+  byte-identical; a Nerps word-form email in
+  diagnosis_code quarantines (safe_diagnosis_code
+  returns None) while a clean code governs. README
+  updated (Nerps line, test count 575 -> 577). Next
+  gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Nerts, do not match; Malt
+  has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App workflows
+  permission and licence choice still Preet's call
+  (both Dec 15 3:05 AM).
+
+
+- Dec 27, 2026 3:05 AM run: pending Nerps push
+  retried first and again did not land (service
+  restart during push-files; remote main verified
+  still at Hands Down Neu commit ef2d435, 575 tests).
+  Then Nerts layout forms added to the identifier
+  value scan (_nerts_variants in deidentification.py;
+  Nerts, in the AKL layout registries under Smudge,
+  Nerps' sibling; rows pldvxzkou; / nrtsgyheia/ /
+  qjmcwbf',. -- same home/bottom rows as Nerps, p/v/x
+  rotated on the top row -- with the number row and
+  []\\ left in QWERTY spots). Probe first confirmed
+  the Nerts URL in either direction, forward word-form
+  email, reversed form, and forward base64/hex-of-
+  layout all matched nothing; all match now (inverse
+  email, MAC, and transform-after-hex already matched
+  via the neighbouring Nerps mapping and are regression
+  cases only). A transform after base64 encoding is
+  lossy (uppercase "P" stays put while "p" moves to
+  ";") and is not claimed; SSN digits and "-" stay
+  put, so SSN forms are already plain. 2 new tests
+  (suite now 579, all passing in 713.8s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), runtime
+  10.65s, governed/quarantine/summary outputs
+  byte-identical, demo audit chain prev-links valid
+  over 10,000 entries, zero raw member IDs and zero
+  SSN-shaped strings in governed/quarantine outputs;
+  a Nerts word-form email in diagnosis_code
+  quarantines (safe_diagnosis_code returns None)
+  while a clean code governs. README updated (Nerts
+  line, test count 577 -> 579). Next gap: value scan
+  is still pattern-only (other keyboard layouts, e.g.
+  Megamak, do not match; Malt has no
+  standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App workflows
+  permission and licence choice still Preet's call
+  (both Dec 15 3:05 AM). Push of Nerps+Nerts
+  (deidentification.py, tests, README, PLAN) to be
+  attempted after the full suite passes; if it again
+  does not land, remote stays at 575 and the next run
+  retries the push first.
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

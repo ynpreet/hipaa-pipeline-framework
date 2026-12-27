@@ -13260,6 +13260,139 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+
+    def test_find_identifier_values_nerps_layout(self):
+        # A Nerps-layout identifier (Nerps, in the AKL
+        # layout registries under Smudge; typed on one
+        # layout while the system was set to the other)
+        # matches no plain pattern, so the scan also
+        # checks both Nerps mappings: URL, word-form
+        # email, and MAC in either direction, reversed
+        # layout, base64/hex-of-layout combinations, and
+        # a Nerps transform applied to a hex token after
+        # encoding in either direction. A transform
+        # after base64 encoding is lossy (uppercase
+        # "P" stays put while "p" moves to ";") and is
+        # not claimed.
+        for value, category in (
+                ('see yvv;r:..fz-miobom,djnf;id,upg.corov listed', 'url'),
+                ("see jddrf:''ch-vwlalv/kq;crwk/isg'tlfld listed", 'url'),
+                ('contact hnbd tuv tud nv djnf;id tuv muf please', 'email'),
+                ('contact x;ak eid eik ;d kq;crwk eid vic please', 'email'),
+                ('mac 00:1n:2w:3m:4t:5d seen', 'device_identifier'),
+                ('mac 00:1;:2n:3v:4e:5k seen', 'device_identifier'),
+                ('see voroc.gpu,di;fnjd,moboim-zf..:r;vvy listed', 'url'),
+                ('token aG5iZCB0dXYgdHVkIG52IGRqbmY7aWQgdHV2IG11Zg== noted', 'email'),
+                ('token eDthayBlaWQgZWlrIDtkIGtxO2Nyd2sgZWlkIHZpYw== noted', 'email'),
+                ('token 686e62642074757620747564206e7620646a6e663b696420747576206d7566 noted', 'email'),
+                ('token 783b616b206569642065696b203b64206b713b6372776b2065696420766963 noted', 'email'),
+                ('token 6n616d652d646s65406578616t706m652d636s6t noted', 'email'),
+                ('token 6;616k652k646m65406578616e706v652k636m6e noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_nerps_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                'vyd xkome wpulb suj hkf;r ucdp vyd inqz tug',
+                'djk zolvu nsiba miq xocrf itks djk w;yh eig',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'dnl kIHhrb21lIHdwdWxiIHN1aiBoa2Y7ciB1Y2RwIHZ5ZCBpbnF6IHR1Zw=='.replace(' ',''),
+                'ZGprIHpvbHZ1IG5zaWJhIG1pcSB4b2NyZiBpdGtzIGRqayB3O3loIGVpZw==',
+                '76796420786b6f6d65207770756c622073756a20686b663b7220756364702076796420696e717a20747567',
+                '646a6b207a6f6c7675206e73696261206d697120786f6372662069746b7320646a6b20773b796820656967',
+                '74686520717569636b2062726t776m20666t78206r756n7073206t76657220746865206l617r7920646t67',
+                '74686520717569636b2062726w776k20666w78206j756v7073206w766572207468656c617a7920646w67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
+
+    def test_find_identifier_values_nerts_layout(self):
+        # A Nerts-layout identifier (Nerts, in the AKL
+        # layout registries under Smudge, Nerps' sibling;
+        # typed on one layout while the system was set to
+        # the other) matches no plain pattern, so the scan
+        # also checks both Nerts mappings: URL and
+        # word-form email in either direction, MAC,
+        # reversed layout, base64/hex-of-layout
+        # combinations, and a Nerts transform applied to a
+        # hex token after encoding in either direction.
+        # The inverse email, MAC, and transform-after-hex
+        # forms already matched via the neighbouring
+        # Nerps mapping and are regression cases here. A
+        # transform after base64 encoding is lossy
+        # (uppercase "P" stays put while "p" moves to ";")
+        # and is not claimed.
+        for value, category in (
+                ('see yxx;r:..djnf;id,muf.;nxodbx listed', 'url'),
+                ("see jddqf:''kt;cqwk/vic'q;dlkad listed", 'url'),
+                ('contact hnbd tux tud nx djnf;id tux muf please', 'email'),
+                ('contact x;ak eid eik ;d kt;cqwk eid vic please', 'email'),
+                ('mac 00:1n:2w:3m:4t:5d seen', 'device_identifier'),
+                ('mac 00:1;:2n:3v:4e:5k seen', 'device_identifier'),
+                ('see fum xut di;fnjd xn dut xut dbnh listed', 'email'),
+                ('token aG5iZCB0dXggdHVkIG54IGRqbmY7aWQgdHV4IG11Zg== noted', 'email'),
+                ('token eDthayBlaWQgZWlrIDtkIGt0O2Nxd2sgZWlkIHZpYw== noted', 'email'),
+                ('token 686e62642074757820747564206e7820646a6e663b696420747578206d7566 noted', 'email'),
+                ('token 783b616b206569642065696b203b64206b743b6371776b2065696420766963 noted', 'email'),
+                ('token 6n616d65406578616t706m652d636s6t noted', 'email'),
+                ('token 6;616k65406578616e706v652k636m6e noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_nerts_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                'xyd pkome wvulb suj hkf;r ucdv xyd inqz tug',
+                'djk zolvu nsiba mit xocqf irks djk w;yh eig',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'eHlkIHBrb21lIHd2dWxiIHN1aiBoa2Y7ciB1Y2R2IHh5ZCBpbnF6IHR1Zw==',
+                'ZGprIHpvbHZ1IG5zaWJhIG1pdCB4b2NxZiBpcmtzIGRqayB3O3loIGVpZw==',
+                '78796420706b6f6d65207776756c622073756a20686b663b7220756364762078796420696e717a20747567',
+                '646a6b207a6f6c7675206e73696261206d697120786f6372662069746b7320646a6b20773b796820656967',
+                '74686520717569636b2062726t776m20666t78206r756n7073206t76657220746865206l617r7920646t67',
+                '74686520717569636b2062726w776k20666w78206j756v7073206w766572207468656c617a7920646w67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
