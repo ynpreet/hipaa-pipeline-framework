@@ -13663,6 +13663,75 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_crest_layout(self):
+        # A Crest-layout identifier (Crest, in the AKL
+        # layout registries under Oxey, after Sturdy;
+        # typed on one layout while the system was set to
+        # the other) matches no plain pattern, so the scan
+        # also checks both Crest mappings: URL and
+        # word-form email in either direction, MAC,
+        # reversed layout, base64/hex-of-layout
+        # combinations, and a Crest transform applied to
+        # a hex token after encoding in either direction.
+        # The forward base64-of-layout and forward
+        # transform-after-hex forms already matched via a
+        # neighbouring layout mapping and are regression
+        # cases here. A transform after base64 encoding is
+        # lossy (uppercase "Z" stays put while "z" moves to
+        # "'") and is not claimed.
+        for value, category in (
+                ('see pkkyr:;;fxchyaf.voh;yodkca listed', 'url'),
+                ("see mffhd:''kxlvhwk.aov'hosflw listed", 'url'),
+                ('contact ncbf sok sof ck fxchyaf sok voh please', 'email'),
+                ('contact uljk rof rok lf kxlvhwk rof aov please', 'email'),
+                ('mac 00:1c:2q:3v:4s:5f seen', 'device_identifier'),
+                ('mac 00:1l:2n:3a:4r:5k seen', 'device_identifier'),
+                ('see hov kos fayhcxf kc fos kos fbcn listed', 'email'),
+                ('token bm9wYiBzb2sgcmh1a3AgY2sgZnhjaHlhZiBzb2sgdm9o noted', 'email'),
+                ('token dWxqayByb2Ygcm9rIGxmIGt4bHZod2sgcm9mIGFvdg== noted', 'email'),
+                ('token 6e63626620736f6b20736f6620636b206678636879616620736f6b20766f68 noted', 'email'),
+                ('token 756c6a6b20726f6620726f6b206c66206b786c7668776b20726f6620616f76 noted', 'email'),
+                ('token 6c616f6520646t7420646t65206174206578616s706v6520646t7420636t6s noted', 'email'),
+                ('token 6l616k6520646e7420646e65206174206578616r706a6520646e7420636e6r noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_crest_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                "kpf wjuve qdolb tox njhyr omfd kpf ac'z sog",
+                'fmk bi;at nsoqj eox uivhd ocks fmk wlyp rog',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'a3BmIHdqdXZlIHFkb2xiIHRveCBuamh5ciBvbWZkIGtwZiBhYyd6IHNvZw==',
+                'Zm1rIGJpO2F0IG5zb3FqIGVveCB1aXZoZCBvY2tzIGZtayB3bHlwIHJvZw==',
+                'cGZhYW8gbG9kYXMga3B1ciB1ciBjIGtmcms=',
+                'bWt3d28gcW9zd3IgZm07ZCA7ZCBsIGZrZGY=',
+                '6b706620776a7576652071646f6c6220746f78206e6a687972206f6d6664206b7066206163277a20736f67',
+                '666d6b2062693b6174206e736f716a20656f78207569766864206f636b7320666d6b20776c797020726f67',
+                '74686520717569636q2062726t776f20666t78206c756s7073206t76657220746865206v617c7920646t67',
+                '74686520717569636n2062726e776k20666e78206l756r7073206e76657220746865206a617l7920646e67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
