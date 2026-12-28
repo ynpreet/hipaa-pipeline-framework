@@ -13531,6 +13531,70 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_aest_layout(self):
+        # An Aest-layout identifier (Aest, in the AKL
+        # layout registries under Smudge, after Sertain;
+        # typed on one layout while the system was set to
+        # the other) matches no plain pattern, so the scan
+        # also checks both Aest mappings: URL and
+        # word-form email in either direction, MAC,
+        # reversed layout, base64/hex-of-layout
+        # combinations, and an Aest transform applied to
+        # a hex token after encoding in either direction.
+        # A transform after base64 encoding is lossy
+        # (uppercase "Q" stays put while "q" moves to
+        # ".") and is not claimed.
+        for value, category in (
+                ("see nrrqa:zz;o'cqv;kupczq'rg;dr listed", 'url'),
+                ("see yjjog:''fzskobfqmxk'osjrfhj listed", 'url'),
+                ("contact tpnd ypr acgrn 'r ;o'cqv; ypr upc please", 'email'),
+                ('contact ;xyh nxj gkrjy sj fzskobf nxj mxk please', 'email'),
+                ("mac 00:1':2l:3u:4y:5; seen", 'device_identifier'),
+                ('mac 00:1s:2v:3m:4n:5f seen', 'device_identifier'),
+                ("see cpu rpy ;vqc'o; r' nrgca rpy dnpt listed", 'email'),
+                ('token dHBuZCB5cHIgYWNncm4gJ3IgO28nY3F2OyB5cHIgdXBj noted', 'email'),
+                ('token O3h5aCBueGogZ2tyankgc2ogZnpza29iZiBueGogbXhr noted', 'email'),
+                ('token 74706e642079707220616367726e202772203b6f276371763b2079707220757063 noted', 'email'),
+                ('token 3b787968206e786a20676b726a7920736a20667a736b6f6266206e786a206d786b noted', 'email'),
+                ("token 6'6e686;20646e7420736y697468206174206578616y706u6520646e7420636e6y noted", 'email'),
+                ('token 6s6,686f20646,7420736n697468206174206578616n706m6520646,7420636,6n noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_aest_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                "rn; .wgum lip,d epo twcqa pb;i rn; v'xh yps",
+                'jyf pcrm. vtxuh ,xz ;ckog xlft jyf bs/d nxi',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'cm47IC53Z3VtIGxpcCxkIGVwbyB0d2NxYSBwYjtpIHJuOyB2J3hoIHlwcw==',
+                'anlmIHBjcm0uIHZ0eHVoICx4eiA7Y2tvZyB4bGZ0IGp5ZiBicy9kIG54aQ==',
+                '726e3b202e7767756d206c69702c642065706f2074776371612070623b6920726e3b207627786820797073',
+                '6a7966207063726d2e207674787568202c787a203b636b6f6720786c6674206a79662062732f64206e7869',
+                "74686520717569636l2062726e776;20666e78206'756y7073206e76657220746865206u617'7920646e67",
+                '74686520717569636v2062726,776f20666,78206s756n7073206,76657220746865206m617;7920646,67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

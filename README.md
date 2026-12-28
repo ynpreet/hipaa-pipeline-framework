@@ -249,6 +249,11 @@ in this repo. Demos use synthetic data only.
   "gvv;r:..djsc;id,muc.;ukvsi",
   "yugp tuv rcovg sv djsc;id tuv muc"), incl. a Sertain
   transform applied to a hex token after encoding,
+  and Aest-layout forms in either direction
+  (Aest, AKL registries under Smudge;
+  "nrrqa:zz;o'cqv;kupczq'rg;dr",
+  "tpnd ypr acgrn 'r ;o'cqv; ypr upc"), incl. an Aest
+  transform applied to a hex token after encoding,
   phone, URL,
   IPv4 and IPv6 addresses — IPv6 candidates are
   validated with `ipaddress`, so times/ratios do not match — and
@@ -429,7 +434,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-583 stdlib-only tests (Dec 27, 2026, all passing): hash determinism and
+585 stdlib-only tests (Dec 27, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
