@@ -2593,6 +2593,45 @@ def _crest_variants(value: str) -> list:
     return [value.translate(table)
             for table in _CREST_TABLES]
 
+# Dvarf rows (Dvarf, in the AKL layout registries
+# under Oxey, after Crest; rows 'uowpqvdrf /
+# aieyglhtns / ,.;cjkmbxz -- with the number row,
+# "[]\\", and "/" left in their QWERTY spots) at the
+# same physical key positions as QWERTY, for the same
+# layout transform. Digits stay, but the scheme and
+# host letters move, so a transformed URL
+# ("lppfi:zzo.amfnox;rmzfrwpan") and word-form email
+# ("hako erp ero ap o.amfno erp ;rm") match no plain
+# pattern. The two layouts permute the same character
+# set, so each direction is the other's exact inverse
+# on lowercase text -- including on hex tokens.
+# Uppercase letters whose target is punctuation stay
+# put ("Q" while "q" moves to "'"), so a Dvarf
+# transform after base64 encoding is lossy and is not
+# claimed. SSN digits and "-" stay put, so SSN forms
+# are already plain.
+_DVARF_ROWS = ("`1234567890-=", "'uowpqvdrf[]\\",
+               "aieyglhtns/", ",.;cjkmbxz")
+
+_DVARF_TABLES = (_layout_table(_QWERTY_ROWS,
+                               _DVARF_ROWS),
+                 _layout_table(_DVARF_ROWS,
+                               _QWERTY_ROWS))
+
+
+def _dvarf_variants(value: str) -> list:
+    """The value mapped QWERTY->Dvarf and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _DVARF_TABLES]
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -3209,6 +3248,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_calemog_variants(value[::-1]))
     seeds.extend(_crest_variants(value))
     seeds.extend(_crest_variants(value[::-1]))
+    seeds.extend(_dvarf_variants(value))
+    seeds.extend(_dvarf_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -3311,6 +3352,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_calemog_variants(text[::-1]))
         seeds.extend(_crest_variants(text))
         seeds.extend(_crest_variants(text[::-1]))
+        seeds.extend(_dvarf_variants(text))
+        seeds.extend(_dvarf_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -3360,7 +3403,8 @@ def _decoded_variants(value: str) -> list:
                    *_sertain_variants(value),
                    *_aest_variants(value),
                    *_calemog_variants(value),
-                   *_crest_variants(value)):
+                   *_crest_variants(value),
+                   *_dvarf_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
