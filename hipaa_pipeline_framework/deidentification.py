@@ -2742,6 +2742,52 @@ def _hands_up_variants(value: str) -> list:
     return [value.translate(table)
             for table in _HANDS_UP_TABLES]
 
+# Sunntig rows (Sunntig, in the AKL layout registries
+# under Oxey, after Hands up, made for Swiss German;
+# rows zmlbp',ouü / hsntg.reia / kfwdvjcäyö -- with
+# the number row, "[]\\", and "/" left in their QWERTY
+# spots) at the same physical key positions as QWERTY,
+# for the same layout transform. Digits stay, but the
+# scheme and host letters move and "ü"/"ä"/"ö" enter
+# the alphabet while "q"/"x"/";" have no Sunntig key,
+# so a transformed URL (".ppüs:öörhjl-nulylfhcüilywucöühp.")
+# and word-form email ("rhjl nup nul hp lfhcüil nup wuc")
+# match no plain pattern. The QWERTY->Sunntig mapping
+# is injective on the QWERTY rows, so that direction
+# restores exactly -- including on hex tokens. The
+# reverse direction is lossy where the plain text
+# contains "q", "x", or ";" (each stays put while
+# "z", "f", or "a" lands on it), so a Sunntig->QWERTY
+# form containing those is not claimed; URL, word-form
+# email, and MAC forms without them still restore, as
+# does a transform after hex encoding in either
+# direction. Uppercase letters whose target is
+# punctuation stay put ("Y" while "y" moves to "'"),
+# so a Sunntig transform after base64 encoding is
+# lossy and is not claimed. SSN digits and "-" stay
+# put, so SSN forms are already plain.
+_SUNNTIG_ROWS = ("`1234567890-=", "zmlbp',ouü[]\\",
+                 "hsntg.reia/", "kfwdvjcäyö")
+
+_SUNNTIG_TABLES = (_layout_table(_QWERTY_ROWS,
+                                 _SUNNTIG_ROWS),
+                   _layout_table(_SUNNTIG_ROWS,
+                                 _QWERTY_ROWS))
+
+
+def _sunntig_variants(value: str) -> list:
+    """The value mapped QWERTY->Sunntig and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _SUNNTIG_TABLES]
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -3364,6 +3410,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_hands_right_variants(value[::-1]))
     seeds.extend(_hands_up_variants(value))
     seeds.extend(_hands_up_variants(value[::-1]))
+    seeds.extend(_sunntig_variants(value))
+    seeds.extend(_sunntig_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -3472,6 +3520,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_hands_right_variants(text[::-1]))
         seeds.extend(_hands_up_variants(text))
         seeds.extend(_hands_up_variants(text[::-1]))
+        seeds.extend(_sunntig_variants(text))
+        seeds.extend(_sunntig_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -3524,7 +3574,8 @@ def _decoded_variants(value: str) -> list:
                    *_crest_variants(value),
                    *_dvarf_variants(value),
                    *_hands_right_variants(value),
-                   *_hands_up_variants(value)):
+                   *_hands_up_variants(value),
+                   *_sunntig_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):

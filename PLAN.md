@@ -9742,6 +9742,42 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+- Dec 29, 2026 3:05 PM run: Sunntig layout forms in
+  the identifier value scan (_sunntig_variants in
+  deidentification.py; Sunntig, in the AKL layout
+  registries under Oxey, after Hands up, made for
+  Swiss German; rows zmlbp',ouü / hsntg.reia /
+  kfwdvjcäyö, with the number row, []\\ and / left
+  in QWERTY spots). Probe first confirmed the URL in
+  either direction, word-form email in either
+  direction, MAC in either direction, reversed form,
+  base64/hex-of-layout in either direction, and
+  transform-after-hex in either direction all matched
+  nothing; all match now. The reverse direction is
+  lossy where plain text contains "q"/"x"/";" (no
+  Sunntig key) and is not claimed for such forms; a
+  transform after base64 encoding is lossy (uppercase
+  "Y" stays put while "y" moves to "'") and is not
+  claimed; SSN digits and "-" stay put, so SSN forms
+  are already plain. 2 new tests (suite now 597, all
+  passing in 744.8s). Demo re-verified: 10,000 in ->
+  1,589 governed / 8,411 quarantined, reasons
+  unchanged (3,557 / 3,198 / 1,646 / 10), runtime
+  12.31s, governed/quarantine/summary outputs
+  byte-identical, audit.csv 10,001 lines, zero raw
+  member IDs in governed/quarantine/audit outputs;
+  a Sunntig word-form email in diagnosis_code
+  quarantines (safe_diagnosis_code returns None)
+  while a clean code governs. README updated
+  (Sunntig line, test count 595 -> 597). Next gap:
+  value scan is still pattern-only (other keyboard
+  layouts, e.g. CTGAP, do not match; Malt has no
+  standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
