@@ -9656,6 +9656,43 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+- Dec 29, 2026 3:05 AM run: Hands right layout
+  forms in the identifier value scan
+  (_hands_right_variants in deidentification.py;
+  Hands right, in the AKL layout registries under
+  Oxey, after Dvarf; rows vlcdkz'uoy / nrstgpheai /
+  qxwmjbf,.;, with the number row, []\\ and / left
+  in QWERTY spots). Probe first confirmed the
+  inverse URL, word-form email in either direction,
+  forward MAC, reversed form, base64/hex-of-layout
+  in either direction, and transform-after-hex in
+  either direction all matched nothing; all match
+  now (forward URL and inverse MAC already matched
+  via neighbouring layout mappings and are
+  regression cases only). A transform after base64
+  encoding is lossy (uppercase "U" stays put while
+  "u" moves to "'") and is not claimed; SSN digits
+  and "-" stay put, so SSN forms are already plain.
+  2 new tests (suite now 593, all passing in
+  735.3s). Demo re-verified: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 11.48s,
+  governed/quarantine/summary outputs
+  byte-identical, demo audit chain prev-links valid
+  over 10,000 entries, zero SSN-shaped strings in
+  governed/quarantine outputs; a Hands right
+  word-form email in diagnosis_code quarantines
+  (safe_diagnosis_code returns None) while a clean
+  code governs. README updated (Hands right line,
+  test count 591 -> 593). Next gap: value scan is
+  still pattern-only (other keyboard layouts, e.g.
+  Hands up, do not match; Malt has no
+  standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
