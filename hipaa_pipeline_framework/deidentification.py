@@ -494,7 +494,20 @@ IDENTIFIER_VALUE_CATEGORIES = tuple(
 # lookarounds keep a candidate from being carved out of a longer
 # alphanumeric/colon/hyphen run (a layout mapping of decoded
 # gibberish, "hTk-B::", must not manufacture a "B::" address),
-# while still allowing sentence punctuation after it. A bare
+# while still allowing sentence punctuation after it; the
+# token check in _contains_ipv6 likewise rejects a
+# candidate carved out of a longer token joined by
+# punctuation a layout mapping can produce (a Hands
+# up mapping of decoded gibberish, "tSz;F::", must not
+# manufacture an "F::" address, and a non-ASCII letter
+# a layout mapping produces, as in "üdE::", is still a
+# letter joining the token), while a semicolon used as
+# list punctuation ("host ::1; seen") still counts. A
+# single-hex-digit "::" form other than loopback "::1"
+# ("F::", "::F") never counts either: layout mappings of
+# decoded gibberish manufacture those constantly, and a
+# real address that compressed is not a plausible claims
+# value. A bare
 # "::" (no hex digits) never counts: it carries no identifier,
 # and a layout mapping manufactures it from hex "bb" (MTGAP
 # sends "b" to ":"), which would quarantine ordinary hashes.
@@ -504,9 +517,28 @@ _IPV6_CANDIDATE_RE = re.compile(
 
 
 def _contains_ipv6(value: str) -> bool:
-    for candidate in _IPV6_CANDIDATE_RE.findall(value):
-        if not any(c in "0123456789abcdefABCDEF"
-                   for c in candidate):
+    for match in _IPV6_CANDIDATE_RE.finditer(value):
+        candidate = match.group()
+        # A letter (including non-ASCII letters layout
+        # mappings produce) or joining punctuation next to
+        # the candidate makes it part of a longer token,
+        # not a standalone address (see above).
+        start, end = match.span()
+        if start >= 1 and value[start - 1].isalnum():
+            continue
+        if end < len(value) and value[end].isalnum():
+            continue
+        if (start >= 2 and value[start - 1] in ";,/'"
+                and value[start - 2].isalnum()):
+            continue
+        if (end + 1 < len(value) and value[end] in ";,/'"
+                and value[end + 1].isalnum()):
+            continue
+        hex_digits = [c for c in candidate
+                      if c in "0123456789abcdefABCDEF"]
+        if not hex_digits:
+            continue
+        if len(hex_digits) == 1 and candidate != "::1":
             continue
         try:
             ipaddress.IPv6Address(candidate)
@@ -2671,6 +2703,45 @@ def _hands_right_variants(value: str) -> list:
     return [value.translate(table)
             for table in _HANDS_RIGHT_TABLES]
 
+# Hands up rows (Hands up, in the AKL layout
+# registries under Oxey, after Hands right; rows
+# fyou,kwclp / hiea.dtsrn / bj'z;vmgxq -- with the
+# number row, "[]\\", and "/" left in their QWERTY
+# spots) at the same physical key positions as
+# QWERTY, for the same layout transform. Digits stay,
+# but the scheme and host letters move, so a
+# transformed URL ("d,,pi:qqojhmprox'lmqph,dyhk") and
+# word-form email ("thvo el, elo h, ojhmpro el, 'lm")
+# match no plain pattern. The two layouts permute the
+# same character set, so each direction is the other's
+# exact inverse on lowercase text -- including on hex
+# tokens. Uppercase letters whose target is
+# punctuation stay put ("T" while "t" moves to ","),
+# so a Hands up transform after base64 encoding is
+# lossy and is not claimed. SSN digits and "-" stay
+# put, so SSN forms are already plain.
+_HANDS_UP_ROWS = ("`1234567890-=", "fyou,kwclp[]\\",
+                  "hiea.dtsrn/", "bj'z;vmgxq")
+
+_HANDS_UP_TABLES = (_layout_table(_QWERTY_ROWS,
+                                  _HANDS_UP_ROWS),
+                    _layout_table(_HANDS_UP_ROWS,
+                                  _QWERTY_ROWS))
+
+
+def _hands_up_variants(value: str) -> list:
+    """The value mapped QWERTY->Hands up and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to match
+    an identifier pattern to count. Scan-only: mapped
+    text is never reported.
+    """
+    return [value.translate(table)
+            for table in _HANDS_UP_TABLES]
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -3291,6 +3362,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_dvarf_variants(value[::-1]))
     seeds.extend(_hands_right_variants(value))
     seeds.extend(_hands_right_variants(value[::-1]))
+    seeds.extend(_hands_up_variants(value))
+    seeds.extend(_hands_up_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -3397,6 +3470,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_dvarf_variants(text[::-1]))
         seeds.extend(_hands_right_variants(text))
         seeds.extend(_hands_right_variants(text[::-1]))
+        seeds.extend(_hands_up_variants(text))
+        seeds.extend(_hands_up_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -3448,7 +3523,8 @@ def _decoded_variants(value: str) -> list:
                    *_calemog_variants(value),
                    *_crest_variants(value),
                    *_dvarf_variants(value),
-                   *_hands_right_variants(value)):
+                   *_hands_right_variants(value),
+                   *_hands_up_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):

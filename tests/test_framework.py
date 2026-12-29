@@ -9602,10 +9602,18 @@ class TestIdentifierValueScan(unittest.TestCase):
     def test_find_identifier_values_colon_lookalikes_pass(self):
         # Colon-separated values that are neither IPv6 addresses
         # nor MAC addresses must not trip the scan: times, ratios.
-        for value in ("10:30:00", "1:2:3", "12:34"):
+        for value in ("10:30:00", "1:2:3", "12:34",
+                      # A layout mapping of decoded gibberish
+                      # must not carve an IPv6 address out of
+                      # a semicolon-joined token.
+                      "tSz;F::", "::F;zSt"):
             self.assertEqual(
                 find_identifier_values({"notes": f"at {value} done"}),
                 {}, value)
+        # A semicolon as list punctuation still counts.
+        self.assertEqual(
+            find_identifier_values({"notes": "host ::1; seen"}),
+            {"notes": ["ip_address"]})
 
     def test_find_identifier_values_mac_device_identifiers(self):
         # A MAC address is a device identifier under Safe Harbor
@@ -13855,6 +13863,72 @@ class TestIdentifierValueScan(unittest.TestCase):
                 '666a6b207a693b6574206e736f6361206d6f78206269766864206f716b7320666a6b20776c797020726f67',
                 '74686520717569636j2062726t776c20666t78206n756s7073206t76657220746865206w617n7920646t67',
                 '74686520717569636n2062726m776k20666m78206l756r7073206m76657220746865206e617l7920646m67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
+    def test_find_identifier_values_hands_up_layout(self):
+        # A Hands up-layout identifier (Hands up, in the
+        # AKL layout registries under Oxey, after Hands
+        # right; typed on one layout while the system was
+        # set to the other) matches no plain pattern, so
+        # the scan also checks both Hands up mappings:
+        # URL and word-form email in either direction,
+        # MAC, reversed layout, base64/hex-of-layout
+        # combinations, and a Hands up transform applied
+        # to a hex token after encoding in either
+        # direction. A transform after base64 encoding is
+        # lossy (uppercase "T" stays put while "t" moves
+        # to ",") and is not claimed.
+        for value, category in (
+                ("see d,,pi:qqojhmprox'lmqph,dyhk listed", 'url'),
+                ("see ajjpk:''d.fmpodgiem'pfjaufw listed", 'url'),
+                ("contact thvo el, elo h, ojhmpro el, 'lm please", 'email'),
+                ('contact xf;d hej hed fj d.fmpod hej iem please', 'email'),
+                ("mac 00:1h:2;:3':4e:5o seen", 'device_identifier'),
+                ('mac 00:1f:2z:3i:4h:5d seen', 'device_identifier'),
+                ("see ml' ,le orpmhjo ,h ole ,le ovht listed", 'email'),
+                ('token dGh2byBlbCwgZWxvIGgsIG9qaG1wcm8gZWwsICdsbQ== noted', 'email'),
+                ('token eGY7ZCBoZWogaGVkIGZqIGQuZm1wb2QgaGVqIGllbQ== noted', 'email'),
+                ('token 7468766f20656c2c20656c6f20682c206f6a686d70726f20656c2c20276c6d noted', 'email'),
+                ('token 78663b642068656a2068656420666a20642e666d706f642068656a2069656d noted', 'email'),
+                ("token 6h616o6520646a7420646a65206174206578616e706'6520646a7420636a6e noted", 'email'),
+                ('token 6f616d6520646q7420646q65206174206578616h706i6520646q7420636q6h noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_hands_up_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                ",do fwc's ;ulyv alj twmpi lzou ,do rhbk el.",
+                'jad /rsiy zleu; qe. xrmpk endl jad ofvw he,',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'LGRvIGZ3YydzIDt1bHl2IGFsaiB0d21waSBsem91ICxkbyByaGJrIGVsLg==',
+                'amFkIC9yc2l5IHpsZXU7IHFlLiB4cm1wayBlbmRsIGphZCBvZnZ3IGhlLA==',
+                'cGZhYW8gbG9kYXMga3B1ciB1ciBjIGtmcms=',
+                '74686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67',
+                '2c646f206677632773203b756c797620616c6a2074776d7069206c7a6f75202c646f207268626b20656c2e',
+                '6a6164202f72736979207a6c65753b2071652e2078726d706b20656e646c206a6164206f6676772068652c',
+                "74686520717569636;2062726a776o20666a78206h756e7073206a76657220746865206'617h7920646a67",
+                '74686520717569636z2062726q776d20666q78206f756h7073206q76657220746865206i617f7920646q67',
                 'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
                 'hash 07b029cbbcde8414 noted',
                 'separator :: noted',

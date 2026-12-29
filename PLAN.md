@@ -9693,6 +9693,55 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+
+- Dec 29, 2026 9:05 AM run: Hands up layout
+  forms in the identifier value scan
+  (_hands_up_variants in deidentification.py;
+  Hands up, in the AKL layout registries under
+  Oxey, after Hands right; rows fyou,kwclp /
+  hiea.dtsrn / bj'z;vmgxq, with the number row,
+  []\\ and / left in QWERTY spots). Probe first
+  confirmed the URL in either direction, word-form
+  email in either direction, MAC in either
+  direction, reversed form, base64/hex-of-layout
+  in either direction, and inverse
+  transform-after-hex all matched nothing; all
+  match now (forward transform-after-hex already
+  matched via a neighbouring layout mapping and is
+  a regression case only). A transform after base64
+  encoding is lossy (uppercase "T" stays put while
+  "t" moves to ",") and is not claimed; SSN digits
+  and "-" stay put, so SSN forms are already plain.
+  The first full-suite run caught a manufactured
+  IPv6 hit: a Hands up mapping of decoded gibberish
+  ("tSz;F::") carved an "F::" address out of a
+  longer token, so _contains_ipv6 now rejects
+  candidates joined to a longer token by a letter
+  (including non-ASCII letters layout mappings
+  produce) or joining punctuation, and
+  single-hex-digit "::" forms other than loopback
+  "::1"; a semicolon as list punctuation
+  ("host ::1; seen") still counts. 2 new tests
+  (suite now 595, all passing in 739.2s). Demo
+  re-verified: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), runtime 11.95s,
+  governed/quarantine/summary outputs
+  byte-identical, demo audit chain valid over
+  10,000 entries, zero raw member IDs and zero
+  SSN-shaped strings in governed/quarantine
+  outputs; a Hands up word-form email in
+  diagnosis_code quarantines (safe_diagnosis_code
+  returns None) while a clean code governs. README
+  updated (Hands up line, test count 593 -> 595).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts, e.g. Sunntig, do not match;
+  Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App
+  workflows permission and licence choice still
+  Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
