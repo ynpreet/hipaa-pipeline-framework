@@ -460,6 +460,15 @@ export safe to share outside the pipeline boundary, and
 the governed safe_harbor shape (optional fields generalized
 per-field, ungeneralizable fields blank).
 
+Verify an existing audit trail's hash chain without running the
+pipeline (prints only the verdict, entry count, and first broken
+index; exit 0 valid, 1 broken, 2 missing/unreadable — a missing
+trail never reads as a valid empty one):
+
+```bash
+python3 -m hipaa_pipeline_framework --verify-audit audit.jsonl
+```
+
 ## Tests
 
 ```bash
@@ -471,7 +480,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-599 stdlib-only tests (Dec 29, 2026, all passing): hash determinism and
+601 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

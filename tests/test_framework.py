@@ -7845,6 +7845,59 @@ class TestCli(unittest.TestCase):
             self.assertNotIn("Traceback", err.getvalue())
             self.assertIn("cannot write output", err.getvalue())
 
+    def test_cli_verify_audit_valid_and_tampered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            aud = Path(tmp) / "a.jsonl"
+            log = AuditLog(aud)
+            log.write("governed", "abc123")
+            log.write("quarantined", "redacted",
+                      QuarantineReason.BAD_DATE)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main(["--verify-audit", str(aud)])
+            self.assertEqual(code, 0)
+            self.assertIn("audit_valid=True entries=2 "
+                          "broken_at=None", out.getvalue())
+            self.assertNotIn("abc123", out.getvalue())
+            # Editing an earlier entry: exit 1, broken index
+            # named, contents still never printed.
+            lines = aud.read_text().splitlines()
+            edited = json.loads(lines[0])
+            edited["action"] = "quarantined"
+            lines[0] = json.dumps(edited)
+            aud.write_text("\n".join(lines) + "\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main(["--verify-audit", str(aud)])
+            self.assertEqual(code, 1)
+            self.assertIn("audit_valid=False entries=2 "
+                          "broken_at=0", out.getvalue())
+            self.assertNotIn("abc123", out.getvalue())
+
+    def test_cli_verify_audit_missing_and_combined_use(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # A missing trail is an error (2), never a valid
+            # empty verdict.
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = cli_main(
+                    ["--verify-audit", str(Path(tmp) / "nope.jsonl")])
+            self.assertEqual(code, 2)
+            self.assertIn("does not exist", err.getvalue())
+            # Combining verify with a pipeline run is a usage
+            # error, as is a pipeline run missing its outputs.
+            aud = Path(tmp) / "a.jsonl"
+            AuditLog(aud).write("governed", "abc123")
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as ctx:
+                    cli_main(["--verify-audit", str(aud),
+                              "--governed", str(Path(tmp) / "g.csv")])
+            self.assertEqual(ctx.exception.code, 2)
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as ctx:
+                    cli_main([str(Path(tmp) / "input.csv")])
+            self.assertEqual(ctx.exception.code, 2)
+
     def test_read_claims_csv_normalizes_space_t_seconds_month_name_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"

@@ -9812,6 +9812,36 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   GitHub App workflows permission and licence choice
   still Preet's call (both Dec 15 3:05 AM).
 
+- Dec 30, 2026 3:05 AM run: audit-chain verification
+  from the command line (`--verify-audit` in
+  hipaa_pipeline_framework/__main__.py) — a reviewer can
+  now check an existing audit trail's hash chain without
+  writing Python: prints only audit_valid / entries /
+  broken_at, never entry contents; exit 0 valid, 1
+  broken, 2 missing or unreadable (a missing trail is an
+  error, never a valid empty verdict, unlike the
+  library-level verify_chain); combining it with a
+  pipeline run, or a pipeline run missing its required
+  outputs, is a usage error (exit 2). Probe first
+  confirmed the flag did not exist (required-args
+  error). 2 new tests (suite now 601). Demo re-verified
+  same run: 10,000 in -> 1,589 governed / 8,411
+  quarantined, reasons unchanged (3,557 / 3,198 / 1,646
+  / 10), runtime 12.15s, governed/quarantine/summary
+  outputs byte-identical to pre-run outputs, audit.csv
+  10,001 lines, zero raw member IDs in
+  governed/quarantine/audit outputs; the demo's own
+  10,000-entry audit trail verifies clean through the
+  new flag (audit_valid=True, exit 0). README updated
+  (verify-audit quickstart, test count 599 -> 601).
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts do not match; Malt has no
+  standard-keyboard form); single-digit trailing-year
+  semantics still an open call; CI workflow still
+  blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15
+  3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
