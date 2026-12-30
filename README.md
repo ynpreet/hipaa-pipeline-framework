@@ -469,6 +469,16 @@ trail never reads as a valid empty one):
 python3 -m hipaa_pipeline_framework --verify-audit audit.jsonl
 ```
 
+Tally an existing audit trail by action and quarantine reason
+without running the pipeline (prints only counts; action/reason
+values outside the known allowlists fold into `other`, so entry
+contents never reach the output; exit 0 on success, 2
+missing/unreadable):
+
+```bash
+python3 -m hipaa_pipeline_framework --audit-summary audit.jsonl
+```
+
 ## Tests
 
 ```bash
@@ -480,7 +490,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-601 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
+603 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

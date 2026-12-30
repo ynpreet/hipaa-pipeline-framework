@@ -11,6 +11,12 @@ cannot be read):
 
     python3 -m hipaa_pipeline_framework --verify-audit audit.jsonl
 
+Or tally an existing audit trail by action and quarantine reason,
+without running the pipeline (exit 0 on success, 2 when the trail
+is missing or unreadable):
+
+    python3 -m hipaa_pipeline_framework --audit-summary audit.jsonl
+
 Reads raw claims rows, runs them through run_pipeline under the
 secure defaults (fail closed: any insecure config override refuses
 to run), and writes the de-identified outputs via the io module —
@@ -33,6 +39,13 @@ from .config import default_pipeline_config
 from .io import (read_claims_csv, write_audit_csv, write_governed_csv,
                  write_quarantine_csv, write_summary_json)
 from .pipeline import run_pipeline, summarize_run
+from .quality import QuarantineReason
+
+_KNOWN_ACTIONS = ("governed", "quarantined")
+_KNOWN_REASONS = (
+    QuarantineReason.MISSING_FIELD, QuarantineReason.BAD_DATE,
+    QuarantineReason.BAD_AMOUNT, QuarantineReason.DUPLICATE,
+    QuarantineReason.DEIDENTIFICATION_FAILED)
 
 
 def build_parser():
@@ -46,6 +59,12 @@ def build_parser():
                         help="verify an existing audit trail's hash "
                              "chain and exit (0 valid, 1 broken, "
                              "2 unreadable); runs no pipeline")
+    parser.add_argument("--audit-summary", default=None,
+                        metavar="AUDIT_JSONL",
+                        help="tally an existing audit trail by "
+                             "action and quarantine reason and "
+                             "exit (0 ok, 2 unreadable); runs no "
+                             "pipeline and prints no entry contents")
     parser.add_argument("--governed", default=None,
                         help="output CSV for governed records")
     parser.add_argument("--quarantine", default=None,
@@ -130,15 +149,63 @@ def _verify_audit(path):
     return 0 if result["valid"] else 1
 
 
+def _audit_summary(path):
+    """Tally one audit trail; 0 ok, 2 missing or unreadable.
+
+    Prints only counts. Action/reason values are tallied against
+    allowlists, with anything else folded into "other", so a
+    tampered trail cannot smuggle arbitrary strings (or member
+    hashes) into the output. A missing trail is an error, never
+    an all-zero tally, matching --verify-audit.
+    """
+    if not Path(path).is_file():
+        print(f"error: cannot read audit trail: {path} "
+              "does not exist", file=sys.stderr)
+        return 2
+    try:
+        entries = AuditLog(path).entries()
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read audit trail: {exc}",
+              file=sys.stderr)
+        return 2
+    by_action, by_reason = {}, {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            print("error: cannot read audit trail: "
+                  "entry is not a JSON object", file=sys.stderr)
+            return 2
+        action = entry.get("action")
+        action = action if action in _KNOWN_ACTIONS else "other"
+        by_action[action] = by_action.get(action, 0) + 1
+        reason = entry.get("reason")
+        if reason:
+            reason = (reason if reason in _KNOWN_REASONS
+                      else "other")
+            by_reason[reason] = by_reason.get(reason, 0) + 1
+    print(f"audit_total={len(entries)} "
+          f"by_action={dict(sorted(by_action.items()))} "
+          f"by_reason={dict(sorted(by_reason.items()))}")
+    return 0
+
+
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.verify_audit is not None:
+    if args.verify_audit is not None or \
+            args.audit_summary is not None:
+        flag = ("--verify-audit" if args.verify_audit is not None
+                else "--audit-summary")
+        if args.verify_audit is not None and \
+                args.audit_summary is not None:
+            parser.error("--verify-audit and --audit-summary "
+                         "cannot be combined")
         if any((args.input, args.governed, args.quarantine,
                 args.audit, args.audit_csv, args.summary_json)):
-            parser.error("--verify-audit cannot be combined "
+            parser.error(f"{flag} cannot be combined "
                          "with a pipeline run")
-        return _verify_audit(args.verify_audit)
+        if args.verify_audit is not None:
+            return _verify_audit(args.verify_audit)
+        return _audit_summary(args.audit_summary)
     missing = [name for name, value in (
         ("input", args.input), ("--governed", args.governed),
         ("--quarantine", args.quarantine),

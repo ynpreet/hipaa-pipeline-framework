@@ -7898,6 +7898,75 @@ class TestCli(unittest.TestCase):
                     cli_main([str(Path(tmp) / "input.csv")])
             self.assertEqual(ctx.exception.code, 2)
 
+    def test_cli_audit_summary_tallies_without_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            aud = Path(tmp) / "a.jsonl"
+            log = AuditLog(aud)
+            log.write("governed", "abc123")
+            log.write("governed", "def456")
+            log.write("quarantined", "redacted",
+                      QuarantineReason.BAD_DATE)
+            log.write("quarantined", "redacted",
+                      QuarantineReason.BAD_DATE)
+            log.write("quarantined", "redacted",
+                      QuarantineReason.DUPLICATE)
+            # A tampered entry's arbitrary action/reason folds
+            # into "other"; its strings never reach the output.
+            with open(aud, "a") as f:
+                f.write(json.dumps({
+                    "action": "leak-me@example.com",
+                    "member_hash": "abc123",
+                    "reason": "call 212-555-0142"}) + "\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main(["--audit-summary", str(aud)])
+            self.assertEqual(code, 0)
+            self.assertIn(
+                "audit_total=6 by_action={'governed': 2, "
+                "'other': 1, 'quarantined': 3} "
+                "by_reason={'duplicate': 1, 'other': 1, "
+                "'unparseable_date': 2}", out.getvalue())
+            for leaked in ("abc123", "def456",
+                           "leak-me@example.com", "212-555-0142"):
+                self.assertNotIn(leaked, out.getvalue())
+
+    def test_cli_audit_summary_missing_malformed_and_combined(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # Missing is an error (2), never an all-zero tally.
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = cli_main(
+                    ["--audit-summary",
+                     str(Path(tmp) / "nope.jsonl")])
+            self.assertEqual(code, 2)
+            self.assertIn("does not exist", err.getvalue())
+            # Malformed and non-object lines are errors, not
+            # tracebacks.
+            for content in ("not json\n", "[1, 2]\n"):
+                aud = Path(tmp) / "a.jsonl"
+                aud.write_text(content)
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    code = cli_main(["--audit-summary", str(aud)])
+                self.assertEqual(code, 2)
+                self.assertIn("cannot read audit trail",
+                              err.getvalue())
+                self.assertNotIn("Traceback", err.getvalue())
+            # Combining with a pipeline run, or with
+            # --verify-audit, is a usage error.
+            aud = Path(tmp) / "a.jsonl"
+            aud.write_text("")
+            AuditLog(aud).write("governed", "abc123")
+            for argv in (
+                    ["--audit-summary", str(aud),
+                     "--governed", str(Path(tmp) / "g.csv")],
+                    ["--audit-summary", str(aud),
+                     "--verify-audit", str(aud)]):
+                with redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as ctx:
+                        cli_main(argv)
+                self.assertEqual(ctx.exception.code, 2)
+
     def test_read_claims_csv_normalizes_space_t_seconds_month_name_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"
