@@ -14004,6 +14004,72 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_ctgap_layout(self):
+        # A CTGAP-layout identifier (CTGAP, in the AKL
+        # layout registries under Colby, after Sunntig;
+        # typed on one layout while the system was set
+        # to the other) matches no plain pattern, so the
+        # scan also checks both CTGAP mappings: URL and
+        # word-form email in either direction, MAC,
+        # reversed layout, base64/hex-of-layout
+        # combinations, and a CTGAP transform applied to
+        # a hex token after encoding in either direction.
+        # A transform after base64 encoding is lossy
+        # (uppercase "P" stays put while "p" moves to
+        # "/") and is not claimed.
+        for value, category in (
+                ("see yjj/n:..hrkl-tul,lbrd/il,mud./rjy listed", 'url'),
+                ("see jddwf:ppt;sk-mik/ky;cwek/ricpw;dj listed", 'url'),
+                ("contact hrkl tuj tul rj lbrd/il tuj mud please", 'email'),
+                ("contact t;sk mid mik ;d ky;cwek mid ric please", 'email'),
+                ("mac 00:1r:2v:3m:4t:5l seen", 'device_identifier'),
+                ("mac 00:1;:2x:3r:4m:5k seen", 'device_identifier'),
+                ("see dum jut li/drbl jr lut jut lkrh listed", 'email'),
+                ('token aHJrbCB0dWogdHVsIHJqIGxicmQvaWwgdHVqIG11ZA== noted', 'email'),
+                ('token dDtzayBtaWQgbWlrIDtkIGt5O2N3ZWsgbWlkIHJpYw== noted', 'email'),
+                ('token 68726b6c2074756a2074756c20726a206c6272642f696c2074756a206d7564 noted', 'email'),
+                ('token 743b736b206d6964206d696b203b64206b793b6377656b206d696420726963 noted', 'email'),
+                ("token 6r616l6520646s7420646s65206174206578616t706m6520646s7420636s6t noted", 'email'),
+                ('token 6;616k6520646u7420646u65206174206578616m706r6520646u7420636u6m noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_ctgap_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                'jyl qfome vcupk sub hfd/n uwlc jyl irzx tug',
+                'djk qolrn xaivs uiy tocwf ibka djk e;zh mig',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'anlsIHFmb21lIHZjdXBrIHN1YiBoZmQvbiB1d2xjIGp5bCBpcnp4IHR1Zw==',
+                'ZGprIHFvbHJuIHhhaXZzIHVpeSB0b2N3ZiBpYmthIGRqayBlO3poIG1pZw==',
+                'cGZhYW8gbG9kYXMga3B1ciB1ciBjIGtmcms=',
+                '74686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67',
+                '6a796c2071666f6d6520766375706b20737562206866642f6e2075776c63206a796c2069727a7820747567',
+                '646a6b20716f6c726e2078616976732075697920746f6377662069626b6120646a6b20653b7a68206d6967',
+                '74686520717569636v2062726s776l20666s78206r756t7073206s76657220746865206m617r7920646s67',
+                '74686520717569636x2062726u776k20666u78206;756m7073206u76657220746865206r617;7920646u67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
