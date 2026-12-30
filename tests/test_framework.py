@@ -7967,6 +7967,54 @@ class TestCli(unittest.TestCase):
                         cli_main(argv)
                 self.assertEqual(ctx.exception.code, 2)
 
+    def test_cli_show_config_defaults_and_mode_flags(self):
+        # Defaults preview: secure defaults, valid, exit 0.
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cli_main(["--show-config"])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        for line in ("encryption_at_rest=True",
+                     "audit_enabled=True",
+                     "quarantine_on_failure=True",
+                     "log_phi=False",
+                     "governed_export_mode=standard",
+                     "safe_harbor_value_scan=False",
+                     "config_valid=True"):
+            self.assertIn(line, text)
+        # Mode flags flow into the preview, as they would a run.
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cli_main(
+                ["--show-config",
+                 "--governed-export-mode", "safe_harbor",
+                 "--safe-harbor-value-scan",
+                 "--governed-date-mode", "year_only",
+                 "--quarantine-export-mode", "safe_harbor",
+                 "--quarantine-date-mode", "year_only"])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        for line in ("governed_export_mode=safe_harbor",
+                     "safe_harbor_value_scan=True",
+                     "governed_date_mode=year_only",
+                     "quarantine_export_mode=safe_harbor",
+                     "quarantine_date_mode=year_only",
+                     "config_valid=True"):
+            self.assertIn(line, text)
+
+    def test_cli_show_config_combined_use_is_usage_error(self):
+        # Combining with a pipeline run or another standalone
+        # mode is a usage error, never a silent preview.
+        for argv in (["--show-config", "input.csv"],
+                     ["--show-config", "--governed", "g.csv"],
+                     ["--show-config", "--verify-audit", "a.jsonl"],
+                     ["--show-config", "--audit-summary",
+                      "a.jsonl"]):
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as ctx:
+                    cli_main(argv)
+            self.assertEqual(ctx.exception.code, 2)
+
     def test_read_claims_csv_normalizes_space_t_seconds_month_name_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"

@@ -479,6 +479,18 @@ missing/unreadable):
 python3 -m hipaa_pipeline_framework --audit-summary audit.jsonl
 ```
 
+Preview the effective pipeline config — secure defaults plus any
+mode flags — without running the pipeline, so the
+encryption/audit/quarantine defaults and export modes can be
+confirmed before a run (exit 0 when the config validates, 1 when
+it does not; the preview and a run share one effective-config
+builder, so they cannot drift):
+
+```bash
+python3 -m hipaa_pipeline_framework --show-config \
+    --governed-export-mode safe_harbor --safe-harbor-value-scan
+```
+
 ## Tests
 
 ```bash
@@ -490,7 +502,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-603 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
+605 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

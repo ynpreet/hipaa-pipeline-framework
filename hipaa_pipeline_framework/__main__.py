@@ -17,6 +17,15 @@ is missing or unreadable):
 
     python3 -m hipaa_pipeline_framework --audit-summary audit.jsonl
 
+Or preview the effective pipeline config — secure defaults plus any
+mode flags given — without running the pipeline, so a reviewer can
+confirm encryption/audit/quarantine defaults and the export modes
+before a run (exit 0 when the config validates, 1 when it does
+not):
+
+    python3 -m hipaa_pipeline_framework --show-config \
+        [--governed-export-mode safe_harbor] [--safe-harbor-value-scan]
+
 Reads raw claims rows, runs them through run_pipeline under the
 secure defaults (fail closed: any insecure config override refuses
 to run), and writes the de-identified outputs via the io module —
@@ -35,7 +44,7 @@ import sys
 from pathlib import Path
 
 from .audit import AuditLog
-from .config import default_pipeline_config
+from .config import default_pipeline_config, validate_config
 from .io import (read_claims_csv, write_audit_csv, write_governed_csv,
                  write_quarantine_csv, write_summary_json)
 from .pipeline import run_pipeline, summarize_run
@@ -65,6 +74,11 @@ def build_parser():
                              "action and quarantine reason and "
                              "exit (0 ok, 2 unreadable); runs no "
                              "pipeline and prints no entry contents")
+    parser.add_argument("--show-config", action="store_true",
+                        help="print the effective pipeline config "
+                             "(secure defaults plus any mode flags) "
+                             "and exit (0 valid, 1 invalid); runs "
+                             "no pipeline")
     parser.add_argument("--governed", default=None,
                         help="output CSV for governed records")
     parser.add_argument("--quarantine", default=None,
@@ -188,24 +202,59 @@ def _audit_summary(path):
     return 0
 
 
+def _effective_config(args):
+    """Secure defaults plus the mode flags, as a run would use.
+
+    Shared by the pipeline run and --show-config so the preview
+    can never drift from what a run with the same flags does.
+    """
+    config = default_pipeline_config()
+    config["governed_date_mode"] = args.governed_date_mode
+    config["governed_export_mode"] = args.governed_export_mode
+    config["quarantine_date_mode"] = args.quarantine_date_mode
+    config["quarantine_export_mode"] = args.quarantine_export_mode
+    config["safe_harbor_value_scan"] = args.safe_harbor_value_scan
+    return config
+
+
+def _show_config(args):
+    """Print the effective config; 0 valid, 1 invalid.
+
+    Config values only — no record data exists in this mode.
+    The verdict line comes from validate_config, the same check
+    run_pipeline fails closed on, so a clean preview means the
+    same flags would pass the run's config gate.
+    """
+    config = _effective_config(args)
+    for key in sorted(config):
+        print(f"{key}={config[key]}")
+    problems = validate_config(config)
+    print(f"config_valid={not problems}")
+    for problem in problems:
+        print(f"error: {problem}", file=sys.stderr)
+    return 0 if not problems else 1
+
+
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.verify_audit is not None or \
-            args.audit_summary is not None:
-        flag = ("--verify-audit" if args.verify_audit is not None
-                else "--audit-summary")
-        if args.verify_audit is not None and \
-                args.audit_summary is not None:
-            parser.error("--verify-audit and --audit-summary "
-                         "cannot be combined")
+    standalone = [flag for flag, active in (
+        ("--verify-audit", args.verify_audit is not None),
+        ("--audit-summary", args.audit_summary is not None),
+        ("--show-config", args.show_config)) if active]
+    if standalone:
+        if len(standalone) > 1:
+            parser.error(" and ".join(standalone)
+                         + " cannot be combined")
         if any((args.input, args.governed, args.quarantine,
                 args.audit, args.audit_csv, args.summary_json)):
-            parser.error(f"{flag} cannot be combined "
+            parser.error(f"{standalone[0]} cannot be combined "
                          "with a pipeline run")
         if args.verify_audit is not None:
             return _verify_audit(args.verify_audit)
-        return _audit_summary(args.audit_summary)
+        if args.audit_summary is not None:
+            return _audit_summary(args.audit_summary)
+        return _show_config(args)
     missing = [name for name, value in (
         ("input", args.input), ("--governed", args.governed),
         ("--quarantine", args.quarantine),
@@ -226,13 +275,9 @@ def main(argv=None):
     try:
         _ensure_parent_dirs(outputs)
         audit = AuditLog(args.audit)
-        config = default_pipeline_config()
-        config["governed_date_mode"] = args.governed_date_mode
-        config["governed_export_mode"] = args.governed_export_mode
-        config["quarantine_date_mode"] = args.quarantine_date_mode
-        config["quarantine_export_mode"] = args.quarantine_export_mode
-        config["safe_harbor_value_scan"] = args.safe_harbor_value_scan
-        result = run_pipeline(records, config=config, audit_log=audit)
+        result = run_pipeline(records,
+                              config=_effective_config(args),
+                              audit_log=audit)
         write_governed_csv(args.governed, result["governed"])
         write_quarantine_csv(args.quarantine, result["quarantined"],
                              date_mode=args.quarantine_date_mode,

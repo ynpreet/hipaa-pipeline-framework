@@ -9876,6 +9876,35 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+- Dec 30, 2026 3:05 PM run: effective-config preview from
+  the command line (`--show-config` in
+  hipaa_pipeline_framework/__main__.py) — a reviewer can now
+  confirm the secure defaults (encryption/audit/quarantine on,
+  log_phi off) and the export modes a run would use, before
+  running it: prints sorted key=value config lines plus a
+  config_valid verdict from the same validate_config gate
+  run_pipeline fails closed on; exit 0 valid, 1 invalid;
+  mode flags flow into the preview, and preview and run now
+  share one _effective_config builder so they cannot drift;
+  combining it with a pipeline run, --verify-audit, or
+  --audit-summary is a usage error (exit 2). Probe first
+  confirmed the flag did not exist (unrecognized-arguments
+  error). 2 new tests (suite now 605, all passing in
+  746.8s). Demo re-verified same run: 10,000 in -> 1,589
+  governed / 8,411 quarantined, reasons unchanged (3,557 /
+  3,198 / 1,646 / 10), runtime 12.37s,
+  governed/quarantine/summary outputs byte-identical to
+  pre-run outputs, audit.csv 10,001 lines, zero raw member
+  IDs in governed/quarantine/audit outputs; the demo's own
+  10,000-entry audit trail still verifies clean
+  (audit_valid=True, exit 0). README updated (show-config
+  quickstart, test count 603 -> 605). Next gap: value scan
+  is still pattern-only (other keyboard layouts do not
+  match; Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI workflow
+  still blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
