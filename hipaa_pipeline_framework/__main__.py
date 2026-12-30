@@ -5,6 +5,12 @@ Usage: python3 -m hipaa_pipeline_framework input.csv \
     --audit audit.jsonl [--audit-csv audit.csv] \
     [--summary-json summary.json]
 
+Or verify an existing audit trail's hash chain, without running
+the pipeline (exit 0 when valid, 1 when broken, 2 when the trail
+cannot be read):
+
+    python3 -m hipaa_pipeline_framework --verify-audit audit.jsonl
+
 Reads raw claims rows, runs them through run_pipeline under the
 secure defaults (fail closed: any insecure config override refuses
 to run), and writes the de-identified outputs via the io module —
@@ -33,12 +39,18 @@ def build_parser():
     parser = argparse.ArgumentParser(
         prog="hipaa_pipeline_framework",
         description="Run a claims CSV through the governed pipeline.")
-    parser.add_argument("input", help="input claims CSV (raw rows)")
-    parser.add_argument("--governed", required=True,
+    parser.add_argument("input", nargs="?", default=None,
+                        help="input claims CSV (raw rows)")
+    parser.add_argument("--verify-audit", default=None,
+                        metavar="AUDIT_JSONL",
+                        help="verify an existing audit trail's hash "
+                             "chain and exit (0 valid, 1 broken, "
+                             "2 unreadable); runs no pipeline")
+    parser.add_argument("--governed", default=None,
                         help="output CSV for governed records")
-    parser.add_argument("--quarantine", required=True,
+    parser.add_argument("--quarantine", default=None,
                         help="output CSV for the quarantine report")
-    parser.add_argument("--audit", required=True,
+    parser.add_argument("--audit", default=None,
                         help="output JSONL audit trail")
     parser.add_argument("--audit-csv", default=None,
                         help="optional CSV export of the audit trail")
@@ -94,8 +106,46 @@ def _ensure_parent_dirs(paths):
             parent.mkdir(parents=True, exist_ok=True)
 
 
+def _verify_audit(path):
+    """Verify one audit trail; 0 valid, 1 broken, 2 unreadable.
+
+    A missing trail is an error here, not a valid empty one: a
+    reviewer asking to verify a file that is not there must not
+    get a clean result. Prints only the verdict, entry count, and
+    first broken index — never entry contents.
+    """
+    if not Path(path).is_file():
+        print(f"error: cannot read audit trail: {path} "
+              "does not exist", file=sys.stderr)
+        return 2
+    try:
+        result = AuditLog(path).verify_chain()
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read audit trail: {exc}",
+              file=sys.stderr)
+        return 2
+    print(f"audit_valid={result['valid']} "
+          f"entries={result['entries']} "
+          f"broken_at={result['broken_at']}")
+    return 0 if result["valid"] else 1
+
+
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.verify_audit is not None:
+        if any((args.input, args.governed, args.quarantine,
+                args.audit, args.audit_csv, args.summary_json)):
+            parser.error("--verify-audit cannot be combined "
+                         "with a pipeline run")
+        return _verify_audit(args.verify_audit)
+    missing = [name for name, value in (
+        ("input", args.input), ("--governed", args.governed),
+        ("--quarantine", args.quarantine),
+        ("--audit", args.audit)) if value is None]
+    if missing:
+        parser.error("the following arguments are required: "
+                     + ", ".join(missing))
     try:
         records = read_claims_csv(args.input)
     except (OSError, ValueError) as exc:
