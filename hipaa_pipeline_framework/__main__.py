@@ -26,6 +26,11 @@ not):
     python3 -m hipaa_pipeline_framework --show-config \
         [--governed-export-mode safe_harbor] [--safe-harbor-value-scan]
 
+Or print the package version, so a reviewer can record exactly
+which build produced an output or audit trail (exit 0):
+
+    python3 -m hipaa_pipeline_framework --version
+
 Reads raw claims rows, runs them through run_pipeline under the
 secure defaults (fail closed: any insecure config override refuses
 to run), and writes the de-identified outputs via the io module —
@@ -43,6 +48,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from . import __version__
 from .audit import AuditLog
 from .config import default_pipeline_config, validate_config
 from .io import (read_claims_csv, write_audit_csv, write_governed_csv,
@@ -79,6 +85,9 @@ def build_parser():
                              "(secure defaults plus any mode flags) "
                              "and exit (0 valid, 1 invalid); runs "
                              "no pipeline")
+    parser.add_argument("--version", action="store_true",
+                        help="print the package version and exit "
+                             "(0); runs no pipeline")
     parser.add_argument("--governed", default=None,
                         help="output CSV for governed records")
     parser.add_argument("--quarantine", default=None,
@@ -241,7 +250,8 @@ def main(argv=None):
     standalone = [flag for flag, active in (
         ("--verify-audit", args.verify_audit is not None),
         ("--audit-summary", args.audit_summary is not None),
-        ("--show-config", args.show_config)) if active]
+        ("--show-config", args.show_config),
+        ("--version", args.version)) if active]
     if standalone:
         if len(standalone) > 1:
             parser.error(" and ".join(standalone)
@@ -254,6 +264,9 @@ def main(argv=None):
             return _verify_audit(args.verify_audit)
         if args.audit_summary is not None:
             return _audit_summary(args.audit_summary)
+        if args.version:
+            print(f"hipaa-pipeline-framework {__version__}")
+            return 0
         return _show_config(args)
     missing = [name for name, value in (
         ("input", args.input), ("--governed", args.governed),

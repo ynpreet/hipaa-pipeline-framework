@@ -5,6 +5,8 @@ Building HIPAA-Ready Data Pipelines'. No employer data, no client
 details, no real patient data anywhere in this repo.
 """
 
+__version__ = "0.1.0"
+
 from .audit import AuditLog
 from .config import default_pipeline_config, is_secure, validate_config
 from .deidentification import (IDENTIFIER_VALUE_CATEGORIES,
@@ -25,6 +27,7 @@ from .pipeline import run_pipeline, summarize_run
 from .quality import QuarantineReason, validate_record
 
 __all__ = [
+    "__version__",
     "AUDIT_COLUMNS",
     "AuditLog",
     "GOVERNED_COLUMNS",

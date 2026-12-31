@@ -9905,6 +9905,35 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   still blocked on the GitHub App workflows permission and
   licence choice still Preet's call (both Dec 15 3:05 AM).
 
+
+- Dec 30, 2026 9:05 PM run: package version from the
+  command line (`--version` in
+  hipaa_pipeline_framework/__main__.py, `__version__` in
+  hipaa_pipeline_framework/__init__.py) — a reviewer can now
+  record exactly which build produced an output or audit
+  trail: prints `hipaa-pipeline-framework 0.1.0`, exit 0;
+  combining it with a pipeline run or another standalone
+  mode (--verify-audit, --audit-summary, --show-config) is
+  a usage error (exit 2), matching the other standalone
+  modes; a test pins `__version__` to pyproject.toml's
+  version so the two cannot drift. Probe first confirmed
+  the flag did not exist (unrecognized-arguments error).
+  2 new tests (suite now 607, all passing in 746.0s).
+  Demo re-verified same run: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged (3,557 / 3,198 /
+  1,646 / 10), wall time 12.75s,
+  governed/quarantine/summary outputs byte-identical to
+  pre-run outputs, audit.csv 10,001 lines, zero raw member
+  IDs in governed/quarantine/audit outputs; the demo's own
+  10,000-entry audit trail still verifies clean
+  (audit_valid=True, exit 0). README updated (version
+  quickstart, test count 605 -> 607). Next gap: value scan
+  is still pattern-only (other keyboard layouts do not
+  match; Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI workflow
+  still blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

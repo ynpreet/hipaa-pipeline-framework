@@ -491,6 +491,15 @@ python3 -m hipaa_pipeline_framework --show-config \
     --governed-export-mode safe_harbor --safe-harbor-value-scan
 ```
 
+Print the package version without running the pipeline, so a
+reviewer can record exactly which build produced an output or
+audit trail (exit 0; combining it with a pipeline run or another
+standalone mode is a usage error):
+
+```bash
+python3 -m hipaa_pipeline_framework --version
+```
+
 ## Tests
 
 ```bash
@@ -502,7 +511,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-605 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
+607 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

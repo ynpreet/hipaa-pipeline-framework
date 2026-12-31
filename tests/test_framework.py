@@ -7,6 +7,7 @@ Covers the three modules on synthetic data only — no real patient data.
 import csv
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ from hipaa_pipeline_framework import (  # noqa: E402
     QUARANTINE_SAFE_HARBOR_EXTRA_COLUMNS,
     QUARANTINE_YEAR_ONLY_COLUMNS,
     QuarantineReason,
+    __version__,
     date_to_year,
     default_pipeline_config,
     find_identifier_values,
@@ -8010,6 +8012,36 @@ class TestCli(unittest.TestCase):
                      ["--show-config", "--verify-audit", "a.jsonl"],
                      ["--show-config", "--audit-summary",
                       "a.jsonl"]):
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as ctx:
+                    cli_main(argv)
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_cli_version_matches_package_and_pyproject(self):
+        # --version prints the package version, exit 0, and the
+        # package version cannot drift from pyproject's.
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cli_main(["--version"])
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out.getvalue(),
+            f"hipaa-pipeline-framework {__version__}\n")
+        pyproject = (Path(__file__).resolve().parent.parent
+                     / "pyproject.toml").read_text()
+        match = re.search(r'^version = "([^"]+)"', pyproject,
+                          re.MULTILINE)
+        self.assertIsNotNone(match)
+        self.assertEqual(__version__, match.group(1))
+
+    def test_cli_version_combined_use_is_usage_error(self):
+        # Combining with a pipeline run or another standalone
+        # mode is a usage error, never a silent version print.
+        for argv in (["--version", "input.csv"],
+                     ["--version", "--governed", "g.csv"],
+                     ["--version", "--verify-audit", "a.jsonl"],
+                     ["--version", "--audit-summary", "a.jsonl"],
+                     ["--version", "--show-config"]):
             with redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as ctx:
                     cli_main(argv)
