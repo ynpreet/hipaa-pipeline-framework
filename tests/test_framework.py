@@ -14328,6 +14328,72 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_siuol_layout(self):
+        # A Siuol-layout identifier (Siuol, in the AKL
+        # layout registries under Boo, after Boo itself;
+        # typed on one layout while the system was set
+        # to the other) matches no plain pattern, so the
+        # scan also checks both Siuol mappings: URL and
+        # word-form email in either direction, MAC,
+        # reversed layout, base64/hex-of-layout
+        # combinations, and a Siuol transform applied to
+        # a hex token after encoding in either direction.
+        # A transform after base64 encoding is lossy
+        # (uppercase "Z" stays put while "z" moves to
+        # "'") and is not claimed.
+        for value, category in (
+                ("see bkkys:;;nrpl-tol,lwrfyal,vof;musuk listed", 'url'),
+                ("see fddns:''uljk-gok,kqlvnek,wov'c;s;d listed", 'url'),
+                ("contact nrpl tol rk lwrfyal tok vof please", 'email'),
+                ("contact uljk gok ld kqlvnek god wov please", 'email'),
+                ("mac 00:1r:2z:3v:4t:5l seen", 'device_identifier'),
+                ("mac 00:1l:2h:3w:4g:5k seen", 'device_identifier'),
+                ("see fov kot layfrwl kr lot lprn listed", 'email'),
+                ('token bnJwbCB0b2wgcmsgbHdyZnlhbCB0b2sgdm9m noted', 'email'),
+                ('token dWxqayBnb2sgbGQga3Fsdm5layBnb2Qgd292 noted', 'email'),
+                ('token 6e72706c20746f6c20726b206c77726679616c20746f6b20766f66 noted', 'email'),
+                ('token 756c6a6b20676f6b206c64206b716c766e656b20676f6420776f76 noted', 'email'),
+                ("token 6r616l6520646h65206174206578616t706v6520646h7420636h6t noted", 'email'),
+                ('token 6l616k6520646m65206174206578616g706w6520646m7420636m6g noted', 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+
+    def test_find_identifier_values_siuol_lookalikes_pass(self):
+        # Layout mapping must not manufacture hits from
+        # ordinary prose, dates, amounts, codes,
+        # ratios/times, or transformed encodings of
+        # harmless text: a mapped or decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'happy birthday to you',
+                "kbl xjuve zgocp how njfys omlg kbl ar'q tod",
+                'dfk yi;wt haoxj moq uivns ocka dfk elbp gor',
+                'ratio 1:2:3 and time 10:30:00 recorded',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==',
+                'a2JsIHhqdXZlIHpnb2NwIGhvdyBuamZ5cyBvbWxnIGtibCBhcidxIHRvZA==',
+                'ZGZrIHlpO3d0IGhhb3hqIG1vcSB1aXZucyBvY2thIGRmayBlbGJwIGdvcg==',
+                'cGZhYW8gbG9kYXMga3B1ciB1ciBjIGtmcms=',
+                '74686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67',
+                '6b626c20786a757665207a676f637020686f77206e6a667973206f6d6c67206b626c206172277120746f64',
+                '64666b2079693b77742068616f786a206d6f71207569766e73206f636b612064666b20656c627020676f72',
+                '74686520717569636z2062726h776l20666h78206r756t7073206h76657220746865206v617r7920646h67',
+                '74686520717569636h2062726m776k20666m78206l756g7073206m76657220746865206w617l7920646m67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'hash 07b029cbbcde8414 noted',
+                'separator :: noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

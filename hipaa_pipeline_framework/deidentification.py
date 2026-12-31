@@ -2828,6 +2828,46 @@ def _ctgap_variants(value: str) -> list:
     return [value.translate(table)
             for table in _CTGAP_TABLES]
 
+# Siuol rows (Siuol, in the AKL layout registries
+# under Boo, after Boo itself; rows xclgkqjuoy /
+# rsthdbneai / 'wvmzpf.,; -- with the number row and
+# "[]\\" left in their QWERTY spots and "/" on the
+# apostrophe key, the one punctuation mark the 30-key
+# rows displace) at the same physical key positions
+# as QWERTY, for the same layout transform. Digits
+# stay, but the scheme and host letters move, so a
+# transformed URL ("bkkys:;;nrpl-tol,lwrfyal,vof;musuk")
+# and word-form email ("nrpl tol rk lwrfyal tok vof")
+# match no plain pattern. The two layouts permute the
+# same character set, so each direction is the other's
+# exact inverse on lowercase text -- including on hex
+# tokens. Uppercase letters whose target is punctuation
+# stay put ("Z" while "z" moves to "'"), so a Siuol
+# transform after base64 encoding is lossy and is not
+# claimed. SSN digits and "-" stay put, so SSN forms
+# are already plain.
+_SIUOL_ROWS = ("`1234567890-=", "xclgkqjuoy[]\\",
+               "rsthdbneai/", "'wvmzpf.,;")
+
+_SIUOL_TABLES = (_layout_table(_QWERTY_ROWS,
+                               _SIUOL_ROWS),
+                 _layout_table(_SIUOL_ROWS,
+                               _QWERTY_ROWS))
+
+
+def _siuol_variants(value: str) -> list:
+    """The value mapped QWERTY->Siuol and back.
+
+    A layout-transformed identifier matches no plain
+    pattern, but one of these mappings restores it, so
+    the scan checks both. Ordinary prose does not
+    manufacture hits: the mapped text still has to
+    match an identifier pattern to count. Scan-only:
+    mapped text is never reported.
+    """
+    return [value.translate(table)
+            for table in _SIUOL_TABLES]
+
 # Base64 candidate tokens inside a value: standard or URL-safe
 # alphabet, padding optional. Bounded length and count so a huge
 # free-text field cannot make the scan decode unbounded input; an
@@ -3454,6 +3494,8 @@ def _decoded_variants(value: str) -> list:
     seeds.extend(_sunntig_variants(value[::-1]))
     seeds.extend(_ctgap_variants(value))
     seeds.extend(_ctgap_variants(value[::-1]))
+    seeds.extend(_siuol_variants(value))
+    seeds.extend(_siuol_variants(value[::-1]))
 
     def add_decoded(text):
         seeds.append(text)
@@ -3566,6 +3608,8 @@ def _decoded_variants(value: str) -> list:
         seeds.extend(_sunntig_variants(text[::-1]))
         seeds.extend(_ctgap_variants(text))
         seeds.extend(_ctgap_variants(text[::-1]))
+        seeds.extend(_siuol_variants(text))
+        seeds.extend(_siuol_variants(text[::-1]))
 
     for source in (value, _atbash(value),
                    *_caesar_shifts(value),
@@ -3620,7 +3664,8 @@ def _decoded_variants(value: str) -> list:
                    *_hands_right_variants(value),
                    *_hands_up_variants(value),
                    *_sunntig_variants(value),
-                   *_ctgap_variants(value)):
+                   *_ctgap_variants(value),
+                   *_siuol_variants(value)):
         for text in _base64_decoded_texts(source):
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
