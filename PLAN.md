@@ -9934,6 +9934,33 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   still blocked on the GitHub App workflows permission and
   licence choice still Preet's call (both Dec 15 3:05 AM).
 
+- Dec 31, 2026 3:05 AM run: input preflight from the
+  command line (`--check-input` in
+  hipaa_pipeline_framework/__main__.py) — a reviewer can now
+  check a claims CSV before a run without writing outputs:
+  prints only input_rows / extra_columns /
+  rows_missing_required counts, never record values or
+  extra-column names; uses the same reader a run uses, so a
+  clean preflight means the run's input gate passes; exit 0
+  readable, 2 missing or header lacking a required column;
+  combining it with a pipeline run or another standalone mode
+  is a usage error (exit 2). Probe first confirmed the flag
+  did not exist (unrecognized-arguments error). 2 new tests
+  (suite now 609, all passing in 744.8s). Demo re-verified
+  same run: 10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10), wall time
+  12.38s, governed/quarantine/summary outputs byte-identical
+  to pre-run outputs, audit.csv 10,001 lines, zero raw member
+  IDs in governed/quarantine/audit outputs; the demo's own
+  10,000-entry audit trail still verifies clean
+  (audit_valid=True, exit 0). README updated (check-input
+  quickstart, test count 607 -> 609). Next gap: value scan is
+  still pattern-only (other keyboard layouts do not match;
+  Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI workflow
+  still blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

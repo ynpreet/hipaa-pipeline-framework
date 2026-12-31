@@ -500,6 +500,16 @@ standalone mode is a usage error):
 python3 -m hipaa_pipeline_framework --version
 ```
 
+Preflight an input CSV without running the pipeline or writing
+any output — row count, extra-column count, and rows missing a
+required field, never any record value (exit 0 when the file
+reads cleanly, 2 when it is missing or its header lacks a
+required column):
+
+```bash
+python3 -m hipaa_pipeline_framework --check-input claims.csv
+```
+
 ## Tests
 
 ```bash
@@ -511,7 +521,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-607 stdlib-only tests (Dec 30, 2026, all passing): hash determinism and
+609 stdlib-only tests (Dec 31, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

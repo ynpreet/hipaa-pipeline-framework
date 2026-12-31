@@ -8047,6 +8047,62 @@ class TestCli(unittest.TestCase):
                     cli_main(argv)
             self.assertEqual(ctx.exception.code, 2)
 
+    def test_cli_check_input_counts_without_values(self):
+        # --check-input preflights a CSV: counts only, no record
+        # value (member ID, name) ever reaches stdout.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.csv"
+            path.write_text(
+                "member_id,service_date,claim_amount,patient_name\n"
+                "M-SECRET-1,2026-03-15,120.50,Secret Name\n"
+                "M-SECRET-2,,200.00,Other Name\n"
+                ",2026-03-16,310.00,Third Name\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli_main(["--check-input", str(path)])
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out.getvalue(),
+            "input_rows=3 extra_columns=1 "
+            "rows_missing_required=2\n")
+        self.assertNotIn("SECRET", out.getvalue())
+        self.assertNotIn("Name", out.getvalue())
+        # A header-only file still reports its extra columns.
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty.csv"
+            empty.write_text(
+                "member_id,service_date,claim_amount,notes\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(
+                    cli_main(["--check-input", str(empty)]), 0)
+            self.assertEqual(
+                out.getvalue(),
+                "input_rows=0 extra_columns=1 "
+                "rows_missing_required=0\n")
+        self.assertNotIn("notes", out.getvalue())
+
+    def test_cli_check_input_errors_and_combined_use(self):
+        # Missing file / header lacking a required column exit 2;
+        # combining with a run or another standalone mode is a
+        # usage error, never a silent preflight.
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.csv"
+            bad.write_text("member_id,service_date\nM-1,2026-03-15\n")
+            for target in (str(Path(tmp) / "nope.csv"), str(bad)):
+                with redirect_stderr(io.StringIO()):
+                    self.assertEqual(
+                        cli_main(["--check-input", target]), 2)
+        for argv in (["--check-input", "in.csv", "other.csv"],
+                     ["--check-input", "in.csv",
+                      "--governed", "g.csv"],
+                     ["--check-input", "in.csv", "--version"],
+                     ["--check-input", "in.csv", "--show-config"]):
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as ctx:
+                    cli_main(argv)
+            self.assertEqual(ctx.exception.code, 2)
+
     def test_read_claims_csv_normalizes_space_t_seconds_month_name_datetimes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.csv"
