@@ -31,6 +31,14 @@ which build produced an output or audit trail (exit 0):
 
     python3 -m hipaa_pipeline_framework --version
 
+Or preflight an input CSV without running the pipeline or writing
+any output — row count, extra-column count, and how many rows are
+missing a required field, never any record value (exit 0 when the
+file reads cleanly, 2 when it is missing or its header lacks a
+required column):
+
+    python3 -m hipaa_pipeline_framework --check-input claims.csv
+
 Reads raw claims rows, runs them through run_pipeline under the
 secure defaults (fail closed: any insecure config override refuses
 to run), and writes the de-identified outputs via the io module —
@@ -45,13 +53,14 @@ error.
 """
 
 import argparse
+import csv
 import sys
 from pathlib import Path
 
 from . import __version__
 from .audit import AuditLog
 from .config import default_pipeline_config, validate_config
-from .io import (read_claims_csv, write_audit_csv, write_governed_csv,
+from .io import (REQUIRED_COLUMNS, read_claims_csv, write_audit_csv, write_governed_csv,
                  write_quarantine_csv, write_summary_json)
 from .pipeline import run_pipeline, summarize_run
 from .quality import QuarantineReason
@@ -85,6 +94,12 @@ def build_parser():
                              "(secure defaults plus any mode flags) "
                              "and exit (0 valid, 1 invalid); runs "
                              "no pipeline")
+    parser.add_argument("--check-input", default=None,
+                        metavar="INPUT_CSV",
+                        help="preflight an input CSV and exit "
+                             "(0 readable, 2 missing or bad "
+                             "header); runs no pipeline, writes "
+                             "no output, prints no record values")
     parser.add_argument("--version", action="store_true",
                         help="print the package version and exit "
                              "(0); runs no pipeline")
@@ -211,6 +226,42 @@ def _audit_summary(path):
     return 0
 
 
+def _check_input(path):
+    """Preflight one input CSV; 0 readable, 2 missing/bad header.
+
+    Uses the same reader a run uses, so a clean preflight means
+    the run's input gate passes. Prints counts only: rows read,
+    columns beyond the required ones (their names are not echoed,
+    so a stray header cannot smuggle text into a log), and rows
+    with an empty required field, which would quarantine as
+    missing_required_field. No record value is ever printed.
+    """
+    try:
+        records = read_claims_csv(path)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read input: {exc}", file=sys.stderr)
+        return 2
+    # Header names come from the file itself, normalized the
+    # same way the reader normalizes them, so a header-only
+    # file still reports its extra columns.
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            header = next(csv.reader(f), [])
+    except OSError as exc:
+        print(f"error: cannot read input: {exc}", file=sys.stderr)
+        return 2
+    columns = {name.strip().lower() for name in header if name}
+    extra = columns.difference(REQUIRED_COLUMNS)
+    missing_rows = sum(
+        1 for record in records
+        if any(record.get(field) in (None, "")
+               for field in REQUIRED_COLUMNS))
+    print(f"input_rows={len(records)} "
+          f"extra_columns={len(extra)} "
+          f"rows_missing_required={missing_rows}")
+    return 0
+
+
 def _effective_config(args):
     """Secure defaults plus the mode flags, as a run would use.
 
@@ -251,6 +302,7 @@ def main(argv=None):
         ("--verify-audit", args.verify_audit is not None),
         ("--audit-summary", args.audit_summary is not None),
         ("--show-config", args.show_config),
+        ("--check-input", args.check_input is not None),
         ("--version", args.version)) if active]
     if standalone:
         if len(standalone) > 1:
@@ -264,6 +316,8 @@ def main(argv=None):
             return _verify_audit(args.verify_audit)
         if args.audit_summary is not None:
             return _audit_summary(args.audit_summary)
+        if args.check_input is not None:
+            return _check_input(args.check_input)
         if args.version:
             print(f"hipaa-pipeline-framework {__version__}")
             return 0
