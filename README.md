@@ -510,6 +510,12 @@ required column):
 python3 -m hipaa_pipeline_framework --check-input claims.csv
 ```
 
+A pipeline run refuses (exit 2, nothing read or written) when an
+output path names the input file or two output paths name the
+same file — aliases (`./claims.csv`), symlinks, and hard links
+included — so a mistyped flag cannot destroy the raw claims file
+or silently clobber one output with another.
+
 ## Tests
 
 ```bash
@@ -521,7 +527,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-609 stdlib-only tests (Dec 31, 2026, all passing): hash determinism and
+611 stdlib-only tests (Dec 31, 2026, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
@@ -552,7 +558,9 @@ writes hashes not raw IDs, audit CSV exports the trail rows,
 empty writes still write the header), and the CLI (de-identified
 outputs + summary on a real CSV, missing input exits 2, optional
 --summary-json writes the summary file and is absent when the flag
-is omitted, bad-header input exits 2 and writes no outputs), and
+is omitted, bad-header input exits 2 and writes no outputs,
+output paths naming the input or each other exit 2 and write
+nothing), and
 summary JSON export (round-trip of a real run summary and of
 an empty run, no raw identifiers in the file), and CSV header
 validation (missing required column and empty file both raise

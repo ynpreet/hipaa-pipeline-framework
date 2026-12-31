@@ -48,12 +48,17 @@ summary (counts, quarantine rate, per-reason tallies), never record
 data. Missing parent directories of the output files are created
 before the run starts, so a nested output path works without a
 prior mkdir; an unwritable output path still returns 2, with an
-error line instead of a traceback. Returns 2 on a usage or input
-error.
+error line instead of a traceback. An output path that resolves to
+the input file, or two output paths that resolve to the same file,
+are refused before anything is read or written (exit 2): pointing
+--governed at the input would otherwise destroy the raw claims
+file, and duplicate outputs would silently clobber each other.
+Returns 2 on a usage or input error.
 """
 
 import argparse
 import csv
+import os
 import sys
 from pathlib import Path
 
@@ -145,6 +150,31 @@ def build_parser():
                              "reviewer follow-up) or year-only "
                              "service_year for external sharing")
     return parser
+
+
+def _same_file(first, second):
+    """True when two paths name the same file.
+
+    Resolved-path equality catches aliases (``./in.csv`` vs
+    ``in.csv``, ``..`` segments, symlinks); samefile additionally
+    catches hard links, whose resolved paths differ. A path that
+    does not exist yet can only collide by resolved name.
+    """
+    if Path(first).resolve() == Path(second).resolve():
+        return True
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
+def _path_collision(named_paths):
+    """First pair of (label, path) naming one file, or None."""
+    for index, (label, path) in enumerate(named_paths):
+        for other_label, other_path in named_paths[index + 1:]:
+            if _same_file(path, other_path):
+                return label, other_label
+    return None
 
 
 def _ensure_parent_dirs(paths):
@@ -329,16 +359,30 @@ def main(argv=None):
     if missing:
         parser.error("the following arguments are required: "
                      + ", ".join(missing))
+    named_outputs = [("--governed", args.governed),
+                     ("--quarantine", args.quarantine),
+                     ("--audit", args.audit)]
+    if args.audit_csv:
+        named_outputs.append(("--audit-csv", args.audit_csv))
+    if args.summary_json:
+        named_outputs.append(("--summary-json", args.summary_json))
+    # Refuse before reading or writing anything: an output that
+    # names the input file would destroy the raw claims, and two
+    # outputs naming one file would clobber each other (the audit
+    # trail appends, the CSV/JSON writers truncate).
+    collision = _path_collision(
+        [("input", args.input)] + named_outputs)
+    if collision:
+        print(f"error: {collision[0]} and {collision[1]} name "
+              "the same file; refusing to overwrite",
+              file=sys.stderr)
+        return 2
     try:
         records = read_claims_csv(args.input)
     except (OSError, ValueError) as exc:
         print(f"error: cannot read input: {exc}", file=sys.stderr)
         return 2
-    outputs = [args.governed, args.quarantine, args.audit]
-    if args.audit_csv:
-        outputs.append(args.audit_csv)
-    if args.summary_json:
-        outputs.append(args.summary_json)
+    outputs = [path for _label, path in named_outputs]
     try:
         _ensure_parent_dirs(outputs)
         audit = AuditLog(args.audit)

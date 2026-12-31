@@ -9961,6 +9961,32 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   still blocked on the GitHub App workflows permission and
   licence choice still Preet's call (both Dec 15 3:05 AM).
 
+- Dec 31, 2026 9:05 AM run: CLI output-path collision guard
+  (`_path_collision` / `_same_file` in
+  hipaa_pipeline_framework/__main__.py) — a pipeline run now
+  refuses (exit 2, nothing read or written) when an output
+  path names the input file or two output paths name the same
+  file, aliases (`./claims.csv`), symlinks, and hard links
+  included. Probe first confirmed the destructive gap:
+  `--governed` pointing at the input ran clean (exit 0) and
+  replaced the raw claims file with the governed output, and
+  `--governed` == `--quarantine` silently clobbered one
+  output with the other. 2 new tests (suite now 611, all
+  passing in 782.5s). Demo re-verified same run: 10,000 in
+  -> 1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10),
+  governed/quarantine/summary outputs byte-identical to
+  pre-run outputs, audit.csv 10,001 lines, zero raw member
+  IDs in governed/quarantine/audit outputs; the demo's own
+  10,000-entry audit trail still verifies clean
+  (audit_valid=True, exit 0). README updated (collision-guard
+  note, test count 609 -> 611). Next gap: value scan is
+  still pattern-only (other keyboard layouts do not match;
+  Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI workflow
+  still blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

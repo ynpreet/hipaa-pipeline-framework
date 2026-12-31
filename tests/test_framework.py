@@ -14890,5 +14890,60 @@ class TestSafeHarborBlankOptionalFields(unittest.TestCase):
         self.assertEqual(row["birth_year"], "1930")
 
 
+class TestCliOutputPathCollisions(unittest.TestCase):
+    """An output naming the input (or another output) is refused.
+
+    Before this guard, --governed pointing at the input CSV ran
+    clean (exit 0) and replaced the raw claims file with the
+    governed output, and --governed == --quarantine silently
+    clobbered one output with the other.
+    """
+
+    def _write_input(self, tmp):
+        path = Path(tmp) / "input.csv"
+        path.write_text(
+            "member_id,service_date,claim_amount,diagnosis_code\n"
+            "M-100001,2026-03-15,10.00,E11\n")
+        return path
+
+    def test_output_naming_input_refused_and_input_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = self._write_input(tmp)
+            original = inp.read_text()
+            quar, aud = Path(tmp) / "q.csv", Path(tmp) / "a.jsonl"
+            # Alias form (./) of the input, and the audit trail
+            # (which appends) naming the input: both refused.
+            for governed, audit in (
+                    (str(Path(tmp) / "." / "input.csv"), str(aud)),
+                    (str(Path(tmp) / "g.csv"), str(inp))):
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    code = cli_main([str(inp), "--governed", governed,
+                                     "--quarantine", str(quar),
+                                     "--audit", audit])
+                self.assertEqual(code, 2)
+                self.assertIn("same file", err.getvalue())
+                self.assertEqual(inp.read_text(), original)
+                self.assertFalse(quar.exists())
+                self.assertFalse(aud.exists())
+
+    def test_duplicate_outputs_refused_and_nothing_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = self._write_input(tmp)
+            same = Path(tmp) / "same.csv"
+            same.write_text("sentinel\n")
+            aud = Path(tmp) / "a.jsonl"
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = cli_main([str(inp), "--governed", str(same),
+                                 "--quarantine", str(same),
+                                 "--audit", str(aud),
+                                 "--summary-json", str(aud)])
+            self.assertEqual(code, 2)
+            self.assertIn("same file", err.getvalue())
+            self.assertEqual(same.read_text(), "sentinel\n")
+            self.assertFalse(aud.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
