@@ -42,7 +42,9 @@ double-encoded), hex-encoded forms
 byte pairs, "\\x" escapes, and double-encoded), and
 base32-encoded forms ("NJQW4ZKAMV4GC3LQNRSS4Y3PNU======",
 incl. base32hex alphabet, lowercase, unpadded, and
-double-encoded), including a
+double-encoded), and base58-encoded forms
+("E8ucQ83yR94s3GJMCyFyRE", Bitcoin alphabet, incl.
+double-encoded and reversed-token forms), including a
 Caesar shift applied to a base64 or hex token after encoding,
 and Atbash-mirrored forms ("sggkh://vcznkov.xln",
 "qzmv wlg wlv zg vcznkov wlg xln"), including an Atbash
@@ -3043,6 +3045,78 @@ def _base32_decoded_texts(value: str, _depth: int = 0) -> list:
     return texts
 
 
+# Base58 candidate tokens inside a value: the Bitcoin alphabet
+# (no "0", "O", "I", or "l", so visually ambiguous characters
+# never appear). Bounded length and count like the other
+# candidates; an identifier base58-encodes to well under the
+# cap. A token only counts when it is canonical (re-encodes to
+# itself, leading "1"s for leading zero bytes) and decodes to
+# printable UTF-8 -- ordinary long words almost always decode
+# to binary, and anything that does decode still has to match
+# an identifier pattern before it counts as a hit.
+_BASE58_ALPHABET = (
+    "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+    "abcdefghijkmnopqrstuvwxyz")
+_BASE58_INDEX = {ch: i for i, ch in enumerate(_BASE58_ALPHABET)}
+_BASE58_CANDIDATE_RE = re.compile(
+    r"(?<![A-Za-z0-9])[1-9A-HJ-NP-Za-km-z]{12,128}"
+    r"(?![A-Za-z0-9])")
+
+
+def _base58_decoded_texts(value: str, _depth: int = 0) -> list:
+    """Printable texts that base58 candidate tokens decode to.
+
+    A token counts only if it is canonical base58 (Bitcoin
+    alphabet) decoding to printable UTF-8 text. A reversed
+    token is tried too, so a reversed base58 identifier scans
+    as what it decodes to. Decoding recurses one level, so
+    double-encoded identifiers unfold as well. Scan-only:
+    decoded text is never reported.
+    """
+    texts = []
+    for token in _BASE58_CANDIDATE_RE.findall(value)[:32]:
+        for form in (token, token[::-1]):
+            number = 0
+            for ch in form:
+                number = number * 58 + _BASE58_INDEX[ch]
+            leading = len(form) - len(form.lstrip("1"))
+            if number == 0:
+                raw = b"\x00" * leading
+            else:
+                raw = (b"\x00" * leading
+                       + number.to_bytes(
+                           (number.bit_length() + 7) // 8,
+                           "big"))
+            # Canonical check: re-encoding must reproduce the
+            # token exactly (rejects e.g. a leading "1" that
+            # does not stand for a zero byte).
+            check = 0
+            reencoded = ""
+            body = raw.lstrip(b"\x00")
+            if body:
+                check = int.from_bytes(body, "big")
+                while check:
+                    check, rem = divmod(check, 58)
+                    reencoded = _BASE58_ALPHABET[rem] + reencoded
+            if "1" * (len(raw) - len(body)) + reencoded != form:
+                continue
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            if len(text) < 6 or not all(
+                    ch.isprintable() or ch in " \t\r\n"
+                    for ch in text):
+                continue
+            if text not in texts:
+                texts.append(text)
+            if _depth == 0:
+                for nested in _base58_decoded_texts(text, 1):
+                    if nested not in texts:
+                        texts.append(nested)
+    return texts
+
+
 def _decoded_variants(value: str) -> list:
     """The value plus its decoded/Unicode-folded/reversed forms.
 
@@ -3086,6 +3160,15 @@ def _decoded_variants(value: str) -> list:
     transform of the value below, so a Caesar shift applied to
     a base32 token after encoding ("QMTZ4CNDPY4JF3OTQUVV4B3S"
     "QX======", Caesar-3 of the base32 email) unfolds too.
+    Base58-encoded forms seed the chain the same way
+    ("E8ucQ83yR94s3GJMCyFyRE", Bitcoin alphabet,
+    double-encoded and reversed-token forms), and one cross
+    level unfolds base58-of-base64/hex/base32 and
+    base64/hex/base32-of-base58 identifiers; the decode also
+    runs on every transform of the value below, so a Caesar
+    shift applied to a base58 token after encoding
+    ("H8xfT83bU94v3JMPFbIbUH", Caesar-3 of the base58
+    email) unfolds too.
     The base64/hex decode also runs on every Caesar shift of
     the value, so a shift applied to a base64/hex token after
     encoding ("dpIxCXEohJIwfJaoOpQyeT==", Caesar-3 of the
@@ -3752,17 +3835,31 @@ def _decoded_variants(value: str) -> list:
                 add_decoded(nested)
             for nested in _base32_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base58_decoded_texts(text):
+                add_decoded(nested)
         for text in _hex_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
                 add_decoded(nested)
             for nested in _base32_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base58_decoded_texts(text):
+                add_decoded(nested)
         for text in _base32_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
                 add_decoded(nested)
             for nested in _hex_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base58_decoded_texts(text):
+                add_decoded(nested)
+        for text in _base58_decoded_texts(source):
+            add_decoded(text)
+            for nested in _base64_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _hex_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base32_decoded_texts(text):
                 add_decoded(nested)
     variants = []
     seen = set()

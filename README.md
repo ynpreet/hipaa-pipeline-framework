@@ -38,8 +38,11 @@ in this repo. Demos use synthetic data only.
   byte pairs, "\x" escapes, and double-encoded), and
   base32-encoded forms ("NJQW4ZKAMV4GC3LQNRSS4Y3PNU======",
   incl. base32hex alphabet, lowercase, unpadded, and
-  double-encoded), incl. a
-  Caesar shift applied to a base64/hex/base32 token after encoding,
+  double-encoded), and base58-encoded forms
+  ("E8ucQ83yR94s3GJMCyFyRE", Bitcoin alphabet, incl.
+  double-encoded and reversed-token forms), incl. a
+  Caesar shift applied to a base64/hex/base32/base58 token
+  after encoding,
   and Atbash-mirrored forms ("sggkh://vcznkov.xln",
   "qzmv wlg wlv zg vcznkov wlg xln"), incl. a mirror applied
   to a base64/hex token after encoding, and QWERTY
@@ -535,7 +538,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-615 stdlib-only tests (Dec 31, 2026, all passing): hash determinism and
+617 stdlib-only tests (Jan 1, 2027, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
