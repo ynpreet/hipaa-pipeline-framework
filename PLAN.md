@@ -10119,6 +10119,40 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   still blocked on the GitHub App workflows permission and
   licence choice still Preet's call (both Dec 15 3:05 AM).
 
+
+- Jan 1, 2027 build block (3:05 PM run): base45-encoded
+  identifiers in the value scan (find_identifier_values /
+  safe_diagnosis_code in
+  hipaa_pipeline_framework/deidentification.py). Probe first:
+  base45 forms (RFC 9285 alphabet, which includes a space)
+  of an email, word-form email, URL, SSN, MAC, and phone,
+  plus double-encoded and reversed-token forms, all passed
+  the scan undetected, and a base45 email passed
+  safe_diagnosis_code unchanged. The scan now decodes
+  canonical base45 candidate runs (maximal alphabet runs,
+  triplet/pair range checks, re-encode check, bounded
+  length/count), including reversed-token and
+  double-encoded forms, one cross level with
+  base64/hex/base32/base58/base85 in both directions, and
+  a Caesar shift applied to a base45 token after encoding.
+  2 new tests (suite now 621, all passing in 759.8s). Demo
+  re-verified same run: 10,000 in -> 1,589 governed /
+  8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 14.02s,
+  governed/quarantine/summary outputs byte-identical to
+  pre-run outputs, audit.csv 10,001 lines, zero raw member
+  IDs or patient names in governed/quarantine/audit outputs;
+  the demo's own 10,000-entry audit trail still verifies
+  clean (audit_valid=True, exit 0). README updated (base45
+  line, test count 619 -> 621). Probe saved at
+  ~/workspace/eb1a-open-source/probe-base45-2027-01-01-1505.py.
+  Next gap: value scan is still pattern-only (other keyboard
+  layouts and other encodings, e.g. base62, do not match;
+  Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI workflow
+  still blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

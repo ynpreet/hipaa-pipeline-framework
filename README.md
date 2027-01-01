@@ -43,9 +43,12 @@ in this repo. Demos use synthetic data only.
   double-encoded and reversed-token forms), and
   base85-encoded forms ("YGH0=KxKGgZE$R5E@N+P" in the
   RFC 1924 alphabet, the Ascii85 form of the same email,
-  incl. double-encoded and reversed-token forms), incl. a
-  Caesar shift applied to a
-  base64/hex/base32/base58/base85 token after encoding,
+  incl. double-encoded and reversed-token forms), and
+  base45-encoded forms ("8KD1/DF68$9FQ$DTVD+%5+3E",
+  RFC 9285 alphabet, incl. double-encoded and
+  reversed-token forms), incl. a Caesar shift applied to a
+  base64/hex/base32/base58/base85/base45 token after
+  encoding,
   and Atbash-mirrored forms ("sggkh://vcznkov.xln",
   "qzmv wlg wlv zg vcznkov wlg xln"), incl. a mirror applied
   to a base64/hex token after encoding, and QWERTY
@@ -541,7 +544,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-619 stdlib-only tests (Jan 1, 2027, all passing): hash determinism and
+621 stdlib-only tests (Jan 1, 2027, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,
