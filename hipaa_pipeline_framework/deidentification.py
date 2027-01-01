@@ -42,9 +42,13 @@ double-encoded), hex-encoded forms
 byte pairs, "\\x" escapes, and double-encoded), and
 base32-encoded forms ("NJQW4ZKAMV4GC3LQNRSS4Y3PNU======",
 incl. base32hex alphabet, lowercase, unpadded, and
-double-encoded), and base58-encoded forms
+double-encoded), base58-encoded forms
 ("E8ucQ83yR94s3GJMCyFyRE", Bitcoin alphabet, incl.
-double-encoded and reversed-token forms), including a
+double-encoded and reversed-token forms), and
+base85-encoded forms ("YGH0=KxKGgZE$R5E@N+P" in the
+RFC 1924 alphabet, "C12!k5\\51KD/a<&/n8g:" in Ascii85,
+incl. double-encoded and reversed-token forms),
+including a
 Caesar shift applied to a base64 or hex token after encoding,
 and Atbash-mirrored forms ("sggkh://vcznkov.xln",
 "qzmv wlg wlv zg vcznkov wlg xln"), including an Atbash
@@ -3117,6 +3121,69 @@ def _base58_decoded_texts(value: str, _depth: int = 0) -> list:
     return texts
 
 
+# Base85 candidate tokens inside a value: two alphabets are in
+# common use -- RFC 1924 (Python base64.b85encode: digits,
+# letters, and !#$%&()*+-;<=>?@^_`{|}~) and Ascii85
+# (base64.a85encode: "!" through "u", which includes quotes,
+# commas, slashes, and backslash). Both alphabets are mostly
+# punctuation, so candidates are whitespace-delimited tokens
+# (surrounding quotes and trailing sentence punctuation are
+# also tried stripped), bounded in length and count like the
+# other candidates. A token only counts when it is canonical
+# in one alphabet (re-encodes to itself), carries a digit or
+# punctuation (so ordinary long words are not decoded at
+# all), and decodes to printable UTF-8 -- and anything that
+# does decode still has to match an identifier pattern
+# before it counts as a hit.
+_BASE85_TOKEN_RE = re.compile(r"\S{10,200}")
+_BASE85_CODECS = ((base64.b85decode, base64.b85encode),
+                  (base64.a85decode, base64.a85encode))
+
+
+def _base85_decoded_texts(value: str, _depth: int = 0) -> list:
+    """Printable texts that base85 candidate tokens decode to.
+
+    A token counts only if it is canonical base85 (RFC 1924
+    or Ascii85 alphabet) decoding to printable UTF-8 text.
+    A reversed token is tried too, so a reversed base85
+    identifier scans as what it decodes to. Decoding
+    recurses one level, so double-encoded identifiers
+    unfold as well. Scan-only: decoded text is never
+    reported.
+    """
+    texts = []
+    for token in _BASE85_TOKEN_RE.findall(value)[:32]:
+        forms = {token, token.strip("\"'"),
+                 token.rstrip(".,;"),
+                 token.strip("\"'").rstrip(".,;")}
+        for form in list(forms):
+            forms.add(form[::-1])
+        for form in forms:
+            if len(form) < 10 or len(form) % 5 == 1:
+                continue
+            if form.isalpha():
+                continue
+            for decode, encode in _BASE85_CODECS:
+                try:
+                    raw = decode(form)
+                    text = raw.decode("utf-8")
+                except (ValueError, UnicodeDecodeError):
+                    continue
+                if encode(raw).decode("ascii") != form:
+                    continue
+                if len(text) < 6 or not all(
+                        ch.isprintable() or ch in " \t\r\n"
+                        for ch in text):
+                    continue
+                if text not in texts:
+                    texts.append(text)
+                if _depth == 0:
+                    for nested in _base85_decoded_texts(text, 1):
+                        if nested not in texts:
+                            texts.append(nested)
+    return texts
+
+
 def _decoded_variants(value: str) -> list:
     """The value plus its decoded/Unicode-folded/reversed forms.
 
@@ -3168,7 +3235,17 @@ def _decoded_variants(value: str) -> list:
     runs on every transform of the value below, so a Caesar
     shift applied to a base58 token after encoding
     ("H8xfT83bU94v3JMPFbIbUH", Caesar-3 of the base58
-    email) unfolds too.
+    email) unfolds too. Base85-encoded forms seed the
+    chain the same way ("YGH0=KxKGgZE$R5E@N+P" in the
+    RFC 1924 alphabet and the Ascii85 form of the same
+    email, double-encoded and reversed-token forms
+    included), and one cross level unfolds
+    base85-of-base64/hex/base32/base58 and
+    base64/hex/base32/base58-of-base85 identifiers; the
+    decode also runs on every transform of the value
+    below, so a Caesar shift applied to a base85 token
+    after encoding ("BJK0=NaNJjCH$U5H@Q+S", Caesar-3 of
+    the RFC 1924 email) unfolds too.
     The base64/hex decode also runs on every Caesar shift of
     the value, so a shift applied to a base64/hex token after
     encoding ("dpIxCXEohJIwfJaoOpQyeT==", Caesar-3 of the
@@ -3837,6 +3914,8 @@ def _decoded_variants(value: str) -> list:
                 add_decoded(nested)
             for nested in _base58_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base85_decoded_texts(text):
+                add_decoded(nested)
         for text in _hex_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
@@ -3844,6 +3923,8 @@ def _decoded_variants(value: str) -> list:
             for nested in _base32_decoded_texts(text):
                 add_decoded(nested)
             for nested in _base58_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base85_decoded_texts(text):
                 add_decoded(nested)
         for text in _base32_decoded_texts(source):
             add_decoded(text)
@@ -3853,6 +3934,8 @@ def _decoded_variants(value: str) -> list:
                 add_decoded(nested)
             for nested in _base58_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base85_decoded_texts(text):
+                add_decoded(nested)
         for text in _base58_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
@@ -3860,6 +3943,18 @@ def _decoded_variants(value: str) -> list:
             for nested in _hex_decoded_texts(text):
                 add_decoded(nested)
             for nested in _base32_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base85_decoded_texts(text):
+                add_decoded(nested)
+        for text in _base85_decoded_texts(source):
+            add_decoded(text)
+            for nested in _base64_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _hex_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base32_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base58_decoded_texts(text):
                 add_decoded(nested)
     variants = []
     seen = set()

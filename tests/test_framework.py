@@ -14531,6 +14531,80 @@ class TestIdentifierValueScan(unittest.TestCase):
                 {}, value)
         self.assertEqual(safe_diagnosis_code("E11.9"), "E11.9")
 
+    def test_find_identifier_values_base85_encoded(self):
+        # A base85-encoded identifier (RFC 1924 or Ascii85
+        # alphabet) matches no plain pattern, so the scan
+        # also decodes canonical base85 candidate tokens:
+        # email/word-form email/URL/SSN/MAC/phone in both
+        # alphabets, reversed-token, double-encoded,
+        # base64/hex/base32/base58 cross-encoded in both
+        # directions, and a Caesar shift applied to a
+        # base85 token after encoding.
+        for value, category in (
+                ("token YGH0=KxKGgZE$R5E@N+P noted", 'email'),
+                ("token C12!k5\\51KD/a<&/n8g: noted", 'email'),
+                ("token YGH0=AYpVMWq4t2aBO8DWN&mJV{dH noted",
+                 'email'),
+                ("token XmoUNb2=|CWq4t2aBO8RV{dH noted", 'url'),
+                ("token BQS?8F#ks-AU%X#E,9)<@rH2 noted", 'url'),
+                ("token F)}kPG&L<YH#j) noted", 'ssn'),
+                ("token 0etO:1c6jC2`Ne noted", 'ssn'),
+                ("token FfckXWI8fsIx}WEG+{b5Vg noted",
+                 'device_identifier'),
+                ("token H8nLYF)}kPG&MFi noted", 'phone'),
+                ("token P+N@E5R$EZgGKxK=0HGY noted", 'email'),
+                ("token Sw~1PJxh2?M`v0^BvLg+Ku#-A noted",
+                 'email'),
+                ("token 6SU>>CGf?S0hXnf@6>kiDE)8i noted",
+                 'email'),
+                ("token WUdIMD1LeEtHZ1pFJFI1RUBOK1A= noted",
+                 'email'),
+                ("token VQofrT2(@9Wk*JIV@G&wOl?kfVo^Ok noted",
+                 'email'),
+                ("token 433132216b355c35314b442f613c262f6e38"
+                 "673a noted", 'email'),
+                ("token LFDUQMB5JN4EWR3HLJCSIURVIVAE4K2Q "
+                 "noted", 'email'),
+                ("token PD)W%G+IkRO;$8VLo-ZKPEu1-G+8rHPE|cUJ"
+                 "v}`= noted", 'email'),
+                ("token 2F9959BGCz6DLHX75ahEKudKJVTu noted",
+                 'email'),
+                ("token ML2b1Q8+VsQaLnpGe=5ILwQDdQbh noted",
+                 'email'),
+                ("token BJK0=NaNJjCH$U5H@Q+S noted", 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+        self.assertIsNone(safe_diagnosis_code(
+            "YGH0=KxKGgZE$R5E@N+P"))
+        self.assertIsNone(safe_diagnosis_code(
+            "C12!k5\\51KD/a<&/n8g:"))
+
+    def test_find_identifier_values_base85_lookalikes_pass(self):
+        # Base85 decoding must not manufacture hits from
+        # ordinary prose, long words, codes, or a base85
+        # encoding of harmless text: a decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'counterrevolutionaries discussed',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'token bZBKDadl~9Yan8BZ+C7WW^Z^PYISXJb0BYaWp'
+                'W^NXk{R5VS0HWWN&8 noted',
+                'token FD,5.EHPu*CER),Dg-(AAoDo:C3=B4F!,CEATA'
+                'o8BOr<&@=!2AA8c) noted',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+        self.assertEqual(safe_diagnosis_code("E11.9"), "E11.9")
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
