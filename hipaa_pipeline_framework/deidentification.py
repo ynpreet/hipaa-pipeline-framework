@@ -37,9 +37,12 @@ reversed forms ("moc.elpmaxe@enaj", "9876-54-321"),
 Caesar-shifted forms at any shift ("kwwsv://hadpsoh.frp",
 "00:1d:2e:3f:4g:5h" for a MAC, incl. ROT13), base64-encoded forms
 ("amFuZUBleGFtcGxlLmNvbQ==", incl. URL-safe, unpadded, and
-double-encoded), and hex-encoded forms
+double-encoded), hex-encoded forms
 ("6a616e65406578616d706c652e636f6d", incl. spaced/colon/hyphen
-byte pairs, "\\x" escapes, and double-encoded), including a
+byte pairs, "\\x" escapes, and double-encoded), and
+base32-encoded forms ("NJQW4ZKAMV4GC3LQNRSS4Y3PNU======",
+incl. base32hex alphabet, lowercase, unpadded, and
+double-encoded), including a
 Caesar shift applied to a base64 or hex token after encoding,
 and Atbash-mirrored forms ("sggkh://vcznkov.xln",
 "qzmv wlg wlv zg vcznkov wlg xln"), including an Atbash
@@ -2972,6 +2975,74 @@ def _hex_decoded_texts(value: str, _depth: int = 0) -> list:
     return texts
 
 
+# Base32 candidate tokens inside a value: the RFC 4648 standard
+# alphabet (A-Z2-7) and the base32hex alphabet (0-9A-V), padding
+# optional, either case. Bounded length and count like the base64
+# candidates. A token only counts when it is canonical (valid
+# unpadded length, correct padding, re-encodes to itself) and
+# carries a digit, padding, or 24+ characters, so ordinary words
+# -- which are all letters, unpadded, and usually short -- are
+# not decoded at all; anything that does decode still has to
+# match an identifier pattern before it counts as a hit.
+_BASE32_CANDIDATE_RES = (
+    (re.compile(r"(?<![A-Za-z0-9])[A-Za-z2-7]{8,512}={0,6}"
+                r"(?![A-Za-z0-9=])"),
+     base64.b32decode, base64.b32encode, "234567"),
+    (re.compile(r"(?<![A-Za-z0-9])[0-9A-Va-v]{8,512}={0,6}"
+                r"(?![A-Za-z0-9=])"),
+     base64.b32hexdecode, base64.b32hexencode, "0123456789"),
+)
+
+
+def _base32_decoded_texts(value: str, _depth: int = 0) -> list:
+    """Printable texts that base32 candidate tokens decode to.
+
+    A token counts only if it is canonical base32 (standard or
+    base32hex alphabet, padding optional, either case) decoding
+    to printable UTF-8 text -- ordinary long words are skipped
+    by the digit/padding/length gate above and almost always
+    decode to binary anyway, and anything that does decode
+    still has to match an identifier pattern before it counts
+    as a hit. A reversed token is tried too, so a reversed
+    base32 identifier scans as what it decodes to. Decoding
+    recurses one level, so double-encoded identifiers unfold
+    as well. Scan-only: decoded text is never reported.
+    """
+    texts = []
+    for pattern, decode, encode, digits in _BASE32_CANDIDATE_RES:
+        for token in pattern.findall(value)[:32]:
+            data = token.rstrip("=")
+            for form in (data, data[::-1]):
+                if len(form) % 8 not in (0, 2, 4, 5, 7):
+                    continue
+                if ("=" not in token and len(form) < 24
+                        and not any(ch in digits for ch in form)):
+                    continue
+                if not any(ch.isalpha() for ch in form):
+                    continue
+                padded = form.upper()
+                padded += "=" * (-len(padded) % 8)
+                try:
+                    raw = decode(padded)
+                    text = raw.decode("utf-8")
+                except (binascii.Error, ValueError,
+                        UnicodeDecodeError):
+                    continue
+                if encode(raw).decode("ascii") != padded:
+                    continue
+                if len(text) < 6 or not all(
+                        ch.isprintable() or ch in " \t\r\n"
+                        for ch in text):
+                    continue
+                if text not in texts:
+                    texts.append(text)
+                if _depth == 0:
+                    for nested in _base32_decoded_texts(text, 1):
+                        if nested not in texts:
+                            texts.append(nested)
+    return texts
+
+
 def _decoded_variants(value: str) -> list:
     """The value plus its decoded/Unicode-folded/reversed forms.
 
@@ -3006,6 +3077,15 @@ def _decoded_variants(value: str) -> list:
     pairs spaced/colon/hyphen-joined, "\\x" escapes,
     double-encoded, and reversed-token forms), and one cross
     level unfolds hex-of-base64 and base64-of-hex identifiers.
+    Base32-encoded forms seed the chain the same way
+    ("NJQW4ZKAMV4GC3LQNRSS4Y3PNU======", standard and
+    base32hex alphabets, lowercase, unpadded, double-encoded,
+    and reversed-token forms), and one cross level unfolds
+    base32-of-base64, base64-of-base32, base32-of-hex, and
+    hex-of-base32 identifiers; the decode also runs on every
+    transform of the value below, so a Caesar shift applied to
+    a base32 token after encoding ("QMTZ4CNDPY4JF3OTQUVV4B3S"
+    "QX======", Caesar-3 of the base32 email) unfolds too.
     The base64/hex decode also runs on every Caesar shift of
     the value, so a shift applied to a base64/hex token after
     encoding ("dpIxCXEohJIwfJaoOpQyeT==", Caesar-3 of the
@@ -3670,9 +3750,19 @@ def _decoded_variants(value: str) -> list:
             add_decoded(text)
             for nested in _hex_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base32_decoded_texts(text):
+                add_decoded(nested)
         for text in _hex_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base32_decoded_texts(text):
+                add_decoded(nested)
+        for text in _base32_decoded_texts(source):
+            add_decoded(text)
+            for nested in _base64_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _hex_decoded_texts(text):
                 add_decoded(nested)
     variants = []
     seen = set()

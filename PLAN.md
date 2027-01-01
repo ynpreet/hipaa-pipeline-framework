@@ -10022,6 +10022,38 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   workflows permission and licence choice still
   Preet's call (both Dec 15 3:05 AM).
 
+- Dec 31, 2026 build block (9:05 PM run): base32-encoded
+  identifiers in the value scan (find_identifier_values /
+  safe_diagnosis_code in
+  hipaa_pipeline_framework/deidentification.py). Probe first:
+  base32 and base32hex forms of an email, word-form email,
+  URL, SSN, and MAC all passed the scan undetected, and a
+  base32 email passed safe_diagnosis_code unchanged. The scan
+  now decodes canonical base32 candidate tokens (RFC 4648
+  standard and base32hex alphabets, either case, padding
+  optional; a token must carry a digit, padding, or 24+
+  characters and re-encode to itself, so ordinary words are
+  not decoded), including lowercase, unpadded, reversed-token,
+  and double-encoded forms, one cross level with base64/hex
+  in both directions, and a Caesar shift applied to a base32
+  token after encoding. 2 new tests (suite now 615, all
+  passing in 748.4s). Demo re-verified same run: 10,000 in
+  -> 1,589 governed / 8,411 quarantined, reasons unchanged
+  (3,557 / 3,198 / 1,646 / 10), runtime 13.08s,
+  governed/quarantine/summary outputs byte-identical to
+  pre-run outputs, audit.csv 10,001 lines, zero raw member
+  IDs or patient names in governed/quarantine/audit outputs;
+  the demo's own 10,000-entry audit trail still verifies
+  clean (audit_valid=True, exit 0). README updated (base32
+  line, test count 613 -> 615). Probe saved at
+  ~/workspace/eb1a-open-source/probe-base32-2026-12-31-2105.py.
+  Next gap: value scan is still pattern-only (other keyboard
+  layouts and other encodings, e.g. base58, do not match;
+  Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI workflow
+  still blocked on the GitHub App workflows permission and
+  licence choice still Preet's call (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links

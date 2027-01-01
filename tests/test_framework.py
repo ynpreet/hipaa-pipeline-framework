@@ -14394,6 +14394,81 @@ class TestIdentifierValueScan(unittest.TestCase):
                 find_identifier_values({"notes": value}),
                 {}, value)
 
+    def test_find_identifier_values_base32_encoded(self):
+        # A base32-encoded identifier (RFC 4648 standard or
+        # base32hex alphabet) matches no plain pattern, so the
+        # scan also decodes canonical base32 candidate tokens:
+        # email/word-form email/URL/SSN/MAC in either alphabet,
+        # lowercase, unpadded, reversed-token, double-encoded,
+        # base64/hex cross-encoded in both directions, and a
+        # Caesar shift applied to a base32 token after encoding.
+        for value, category in (
+                ("token NJQW4ZKAMV4GC3LQNRSS4Y3PNU====== noted",
+                 'email'),
+                ("token D9GMSPA0CLS62RBGDHIISORFDK====== noted",
+                 'email'),
+                ("token njqw4zkamv4gc3lqnrss4y3pnu====== noted",
+                 'email'),
+                ("token NJQW4ZKAMV4GC3LQNRSS4Y3PNU noted",
+                 'email'),
+                ("token NJQW4ZJAMRXXIIDEN5SSAYLUEBSXQYLNOBWGKI"
+                 "DEN52CAY3PNU====== noted", 'email'),
+                ("token NB2HI4DTHIXS6ZLYMFWXA3DFFZRW63JPOBQXI"
+                 "2LFNZ2A==== noted", 'url'),
+                ("token GEZDGLJUGUWTMNZYHE====== noted", 'ssn'),
+                ("token 64P36B9K6KMJCDPO74====== noted", 'ssn'),
+                ("token GAYDUMLBHIZGEORTMM5DIZB2GVSQ==== noted",
+                 'device_identifier'),
+                ("token UNP3Y4SSRNQL3CG4VMAKZ4WQJN noted",
+                 'email'),
+                ("token JZFFCVZULJFUCTKWGRDUGM2MKFHFEU2TGRMTGU"
+                 "COKU6T2PJ5HU6Q==== noted", 'email'),
+                ("token TkpRVzRaS0FNVjRHQzNMUU5SU1M0WTNQTlU9PT"
+                 "09PT0= noted", 'email'),
+                ("token MFWUM5K2KVBGYZKHIZ2GGR3YNRGG2TTWMJIT2"
+                 "PI= noted", 'email'),
+                ("token 4e4a5157345a4b414d56344743334c514e5253"
+                 "53345933504e553d3d3d3d3d3d noted", 'email'),
+                ("token GZQTMMJWMU3DKNBQGY2TOOBWGE3GINZQGZRTM"
+                 "NJSMU3DGNTGGZSA==== noted", 'email'),
+                ("token QMTZ4CNDPY4JF3OTQUVV4B3SQX====== noted",
+                 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+        self.assertIsNone(safe_diagnosis_code(
+            "NJQW4ZKAMV4GC3LQNRSS4Y3PNU======"))
+
+    def test_find_identifier_values_base32_lookalikes_pass(self):
+        # Base32 decoding must not manufacture hits from
+        # ordinary prose, long words, codes, or base32/base64/
+        # hex encodings of harmless text: a decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'counterrevolutionaries discussed',
+                'ABCDEFGHIJKLMNOP noted',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'token ORUGKIDROVUWG2ZAMJZG653OEBTG66BANJ2W24D'
+                'TEBXXMZLSEB2GQZJANRQXU6JAMRXWO=== noted',
+                'token EHK6A83HELKM6QP0C9P6UTRE41J6UU10D9QMQS3'
+                'J41NNCPBI41Q6GP90DHGNKU90CHNME== noted',
+                'dGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRo'
+                'ZSBsYXp5IGRvZw==',
+                '74686520717569636b2062726f776e20666f78206a756'
+                'd7073206f76657220746865206c617a7920646f67',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+        self.assertEqual(safe_diagnosis_code("E11.9"), "E11.9")
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}
