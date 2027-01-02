@@ -52,8 +52,11 @@ in this repo. Demos use synthetic data only.
   forms), and base36-encoded forms
   ("6aq6y5ayucfmuzlot6gl7idf1", digits/lowercase
   alphabet, case-insensitive, incl. double-encoded and
+  reversed-token forms), and base26-encoded forms
+  ("wzfmzsotrpfhiwqetgfniigmtyr", letters-only alphabet,
+  case-insensitive, incl. double-encoded and
   reversed-token forms), incl. a Caesar shift applied to a
-  base64/hex/base32/base58/base85/base45/base62/base36 token
+  base64/hex/base32/base58/base85/base45/base62/base36/base26 token
   after encoding,
   and Atbash-mirrored forms ("sggkh://vcznkov.xln",
   "qzmv wlg wlv zg vcznkov wlg xln"), incl. a mirror applied
@@ -550,7 +553,7 @@ pending upload — see PLAN.md) runs the same suite plus the
 synthetic demo on Python 3.9 and 3.12 for every push to `main` and
 every pull request.
 
-625 stdlib-only tests (Jan 2, 2027, all passing): hash determinism and
+627 stdlib-only tests (Jan 2, 2027, all passing): hash determinism and
 uniqueness, identifier stripping, Safe Harbor generalization
 (ZIP-3 incl. restricted prefixes, year-only dates, 90+ age
 aggregation, whole-record generalization without mutating the input,

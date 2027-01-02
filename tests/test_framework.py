@@ -14868,6 +14868,109 @@ class TestIdentifierValueScan(unittest.TestCase):
                 {}, value)
         self.assertEqual(safe_diagnosis_code("E11.9"), "E11.9")
 
+    def test_find_identifier_values_base26_encoded(self):
+        # A base26-encoded identifier matches no plain
+        # pattern, so the scan also decodes canonical
+        # base26 candidate tokens (letters-only alphabet,
+        # case-insensitive): email/word-form email/URL/
+        # SSN/MAC/phone in lower and upper case,
+        # reversed-token, double-encoded, base64/hex/
+        # base32/base58/base85/base45/base62/base36
+        # cross-encoded in both directions, and a Caesar
+        # shift applied to a base26 token after encoding.
+        for value, category in (
+                ("token wzfmzsotrpfhiwqetgfniigmtyr noted",
+                 'email'),
+                ("token WZFMZSOTRPFHIWQETGFNIIGMTYR noted",
+                 'email'),
+                ("token riyrtrmqsczbypfkiekpssayhkykfbmjnw"
+                 "gmizd noted", 'email'),
+                ("token RIYRTRMQSCZBYPFKIEKPSSAYHKYKFBMJNW"
+                 "GMIZD noted", 'email'),
+                ("token bfwawlxhhpjlwtcnsztkamfyvbgpehwkz "
+                 "noted", 'url'),
+                ("token BFWAWLXHHPJLWTCNSZTKAMFYVBGPEHWKZ "
+                 "noted", 'url'),
+                ("token calvhoxcbnsiazslbgb noted", 'ssn'),
+                ("token CALVHOXCBNSIAZSLBGB noted", 'ssn'),
+                ("token dylqnpshzjauxswtmceyjoykrwlpt noted",
+                 'device_identifier'),
+                ("token DYLQNPSHZJAUXSWTMCEYJOYKRWLPT noted",
+                 'device_identifier'),
+                ("token vwycqltalybkzwokwqva noted", 'phone'),
+                ("token VWYCQLTALYBKZWOKWQVA noted", 'phone'),
+                ("token rytmgiinfgteqwihfprtoszmfzw noted",
+                 'email'),
+                ("token kkvqnoayoqiftjwqqckgjoasodlrloppwje"
+                 "ugmocuhdqrq noted", 'email'),
+                ("token zcipcvrwusiklzthwjiqlljpwbu noted",
+                 'email'),
+                ("token gakkoaokmifqwkjvlwodkzaekygwptpdiro"
+                 "qovcmv noted", 'email'),
+                ("token yzarjxveiedtftlgqbmekdwzzjylzlpnnmc"
+                 "wpnaqpuebqloqnmnmcy noted", 'email'),
+                ("token bjykkjoswojsnwwvbwbbntrbtswikpfygun"
+                 "bsuikelunwytnhhqplhd noted", 'email'),
+                ("token bduvpwqpfogdcztxzddzqucngtaebfrrnhf"
+                 "pkn noted", 'email'),
+                ("token kiakaqsbntnepehvzjricwttekoqdcvixs "
+                 "noted", 'email'),
+                ("token dmjpqlcrpofgmjvslenjqkeyagztjkpfbxm"
+                 "ezijqr noted", 'email'),
+                ("token wbxskshcdehlqsuhrluvkcmmfvjbufurbj"
+                 "ovh noted", 'email'),
+                ("token bhbofqbeflbklkkljniqzvlpftyfocmurw"
+                 "xmryfbcgv noted", 'email'),
+                ("token d3pmbXpzb3RycGZoaXdxZXRnZm5paWdtdHly"
+                 " noted", 'email'),
+                ("token 777a666d7a736f747270666869777165746"
+                 "7666e6969676d747972 noted", 'email'),
+                ("token O55GM3L2ONXXI4TQMZUGS53RMV2GOZTONFU"
+                 "WO3LUPFZA==== noted", 'email'),
+                ("token H9azkcCqKAsE6scwnK8zorrFsdwVoE9XSSd"
+                 "p5 noted", 'email'),
+                ("token cY0=RdUJ1da&Ts7X?JmDbZ2I6X=!I|ba`? "
+                 "noted", 'email'),
+                ("token V4FV.CRLF24E1LEQ.C:ED4FE9WEW.CUEDH3"
+                 "DRWEO2 noted", 'email'),
+                ("token 1Sk8IGuUUJTVKg36hO3guaqUVzpbGKjyOrN"
+                 "ti noted", 'email'),
+                ("token 7n25s7l3dzp64pv564pcvki454tr8pw2tic"
+                 "ga2t8c2 noted", 'email'),
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {"notes": [category]}, value)
+        self.assertIsNone(safe_diagnosis_code(
+            "wzfmzsotrpfhiwqetgfniigmtyr"))
+
+    def test_find_identifier_values_base26_lookalikes_pass(self):
+        # Base26 decoding must not manufacture hits from
+        # ordinary prose, long words, codes, or a base26
+        # encoding of harmless text: a decoded text still
+        # has to match an identifier pattern to count.
+        for value in (
+                'patient seen at clinic, follow up in two weeks',
+                'PATIENT SEEN AT CLINIC TODAY',
+                'dose increased to 3.5 mg twice daily',
+                'the quick brown fox jumps over the lazy dog',
+                'internationalization characteristically',
+                'antidisestablishmentarianism discussed',
+                'supercalifragilisticexpialidocious',
+                'code AB12-CD34-EF56 assigned',
+                'service 2026-03-15 amount 1234.56',
+                'token srclkemnoznkxnojlicekgohlincgefyamg'
+                'acmu noted',
+                'token dsmgkbuspmpkjxcaqzgblxqdmsntyunilyk'
+                'fmgghqxfgmxpx noted',
+                'hash 9f86d081884c7d659a2feaa0c55ad015 noted',
+                'total 10000 records, 1589 governed',
+                ):
+            self.assertEqual(
+                find_identifier_values({"notes": value}),
+                {}, value)
+        self.assertEqual(safe_diagnosis_code("E11.9"), "E11.9")
+
     def test_safe_harbor_record_scan_values_fails_closed(self):
         record = {"state": "MA", "zip_code": "02125", "age": 94,
                   "notes": "call 617-555-0142, ssn 123-45-6789"}

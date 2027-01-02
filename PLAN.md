@@ -10218,6 +10218,39 @@ HIPAA-oriented pipeline building blocks for healthcare data engineering:
   still blocked on the GitHub App workflows permission and
   licence choice still Preet's call (both Dec 15 3:05 AM).
 
+- Jan 2, 2027 build block (9:05 AM run): base26-encoded
+  identifier detection added to the value scan
+  (hipaa_pipeline_framework/deidentification.py). Probe
+  first: base26 forms (letters-only alphabet, lower and
+  upper case) of an email, word-form email, URL, SSN,
+  MAC, and phone, plus double-encoded and reversed-token
+  forms, all passed the scan undetected. The scan now
+  decodes canonical base26 candidate tokens
+  (case-insensitive, re-encode check, bounded
+  length/count), including reversed-token and
+  double-encoded forms, one cross level with
+  base64/hex/base32/base58/base85/base45/base62/base36
+  in both directions, and a Caesar shift applied to a
+  base26 token after encoding. 2 new tests (suite now
+  627, all passing in 797.4s). Demo re-verified same
+  run: 10,000 in -> 1,589 governed / 8,411 quarantined,
+  reasons unchanged (3,557 / 3,198 / 1,646 / 10),
+  runtime 16.14s, governed/quarantine/summary outputs
+  byte-identical to pre-run outputs, audit.csv 10,001
+  lines, zero raw member IDs in governed/quarantine/
+  audit outputs; the demo's own 10,000-entry audit
+  trail still verifies clean (audit_valid=True, exit
+  0). README updated (base26 line, test count 625 ->
+  627). Probe saved at
+  ~/workspace/eb1a-open-source/probe-base26-2027-01-02-0905.py.
+  Next gap: value scan is still pattern-only (other
+  keyboard layouts and other encodings do not match;
+  Malt has no standard-keyboard form); single-digit
+  trailing-year semantics still an open call; CI
+  workflow still blocked on the GitHub App workflows
+  permission and licence choice still Preet's call
+  (both Dec 15 3:05 AM).
+
 ## Adoption evidence plan (from day one — adoption must predate filing)
 - PyPI download stats tracked monthly (trend, not snapshot)
 - GitHub dependents / "used by" watched; named adopters logged with links
