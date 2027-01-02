@@ -53,6 +53,9 @@ RFC 9285 alphabet, incl. double-encoded and
 reversed-token forms), and base62-encoded forms
 ("3EjiCE5PqBH2FWBbhjaGs9", digits/uppercase/lowercase
 and uppercase/lowercase/digits alphabets, incl.
+double-encoded and reversed-token forms), and
+base36-encoded forms ("6aq6y5ayucfmuzlot6gl7idf1",
+digits/lowercase alphabet, case-insensitive, incl.
 double-encoded and reversed-token forms),
 including a
 Caesar shift applied to a base64 or hex token after encoding,
@@ -3360,6 +3363,82 @@ def _base62_decoded_texts(value: str, _depth: int = 0) -> list:
     return texts
 
 
+# Base36 candidate tokens inside a value: the standard
+# digits-then-lowercase alphabet, case-insensitive (an
+# uppercase or mixed-case token decodes the same).
+# Bounded length and count like the other candidates; an
+# identifier base36-encodes to well under the cap. A
+# token only counts when it is canonical (re-encodes to
+# itself, ignoring case, leading "0" for leading zero
+# bytes) and decodes to printable UTF-8 -- ordinary long
+# words almost always decode to binary, and anything
+# that does decode still has to match an identifier
+# pattern before it counts as a hit.
+_BASE36_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
+_BASE36_INDEX = {ch: i for i, ch in enumerate(_BASE36_ALPHABET)}
+_BASE36_CANDIDATE_RE = re.compile(
+    r"(?<![A-Za-z0-9])[A-Za-z0-9]{12,160}(?![A-Za-z0-9])")
+
+
+def _base36_decoded_texts(value: str, _depth: int = 0) -> list:
+    """Printable texts that base36 candidate tokens decode to.
+
+    A token counts only if it is canonical base36
+    (case-insensitive) decoding to printable UTF-8 text.
+    A reversed token is tried too, so a reversed base36
+    identifier scans as what it decodes to. Decoding
+    recurses one level, so double-encoded identifiers
+    unfold as well. Scan-only: decoded text is never
+    reported.
+    """
+    texts = []
+    for token in _BASE36_CANDIDATE_RE.findall(value)[:32]:
+        for form in (token, token[::-1]):
+            lowered = form.lower()
+            number = 0
+            for ch in lowered:
+                number = number * 36 + _BASE36_INDEX[ch]
+            leading = len(lowered) - len(
+                lowered.lstrip(_BASE36_ALPHABET[0]))
+            if number == 0:
+                raw = b"\x00" * leading
+            else:
+                raw = (b"\x00" * leading
+                       + number.to_bytes(
+                           (number.bit_length() + 7) // 8,
+                           "big"))
+            # Canonical check: re-encoding must reproduce
+            # the token (ignoring case) exactly (rejects
+            # e.g. a leading "0" that does not stand for a
+            # zero byte).
+            reencoded = ""
+            body = raw.lstrip(b"\x00")
+            if body:
+                check = int.from_bytes(body, "big")
+                while check:
+                    check, rem = divmod(check, 36)
+                    reencoded = (
+                        _BASE36_ALPHABET[rem] + reencoded)
+            if (_BASE36_ALPHABET[0] * (len(raw) - len(body))
+                    + reencoded != lowered):
+                continue
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            if len(text) < 6 or not all(
+                    ch.isprintable() or ch in " \t\r\n"
+                    for ch in text):
+                continue
+            if text not in texts:
+                texts.append(text)
+            if _depth == 0:
+                for nested in _base36_decoded_texts(text, 1):
+                    if nested not in texts:
+                        texts.append(nested)
+    return texts
+
+
 def _decoded_variants(value: str) -> list:
     """The value plus its decoded/Unicode-folded/reversed forms.
 
@@ -3443,6 +3522,18 @@ def _decoded_variants(value: str) -> list:
     of the value below, so a Caesar shift applied to a
     base62 token after encoding
     ("3HmlFH5StEK2IZEekmdJv9", Caesar-3 of the base62
+    email) unfolds too. Base36-encoded forms seed the
+    chain the same way ("6aq6y5ayucfmuzlot6gl7idf1",
+    digits/lowercase alphabet, case-insensitive,
+    double-encoded and reversed-token forms included),
+    and one cross level unfolds
+    base36-of-base64/hex/base32/base58/base85/base45/base62
+    and
+    base64/hex/base32/base58/base85/base45/base62-of-base36
+    identifiers; the decode also runs on every transform
+    of the value below, so a Caesar shift applied to a
+    base36 token after encoding
+    ("6dt6b5dbxfipxcorw6jo7lgi1", Caesar-3 of the base36
     email) unfolds too.
     The base64/hex decode also runs on every Caesar shift of
     the value, so a shift applied to a base64/hex token after
@@ -4118,6 +4209,8 @@ def _decoded_variants(value: str) -> list:
                 add_decoded(nested)
             for nested in _base45_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base36_decoded_texts(text):
+                add_decoded(nested)
         for text in _hex_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
@@ -4131,6 +4224,8 @@ def _decoded_variants(value: str) -> list:
             for nested in _base85_decoded_texts(text):
                 add_decoded(nested)
             for nested in _base45_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base36_decoded_texts(text):
                 add_decoded(nested)
         for text in _base32_decoded_texts(source):
             add_decoded(text)
@@ -4146,6 +4241,8 @@ def _decoded_variants(value: str) -> list:
                 add_decoded(nested)
             for nested in _base45_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base36_decoded_texts(text):
+                add_decoded(nested)
         for text in _base58_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
@@ -4159,6 +4256,8 @@ def _decoded_variants(value: str) -> list:
             for nested in _base85_decoded_texts(text):
                 add_decoded(nested)
             for nested in _base45_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base36_decoded_texts(text):
                 add_decoded(nested)
         for text in _base85_decoded_texts(source):
             add_decoded(text)
@@ -4174,6 +4273,8 @@ def _decoded_variants(value: str) -> list:
                 add_decoded(nested)
             for nested in _base45_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base36_decoded_texts(text):
+                add_decoded(nested)
         for text in _base45_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
@@ -4188,6 +4289,8 @@ def _decoded_variants(value: str) -> list:
                 add_decoded(nested)
             for nested in _base85_decoded_texts(text):
                 add_decoded(nested)
+            for nested in _base36_decoded_texts(text):
+                add_decoded(nested)
         for text in _base62_decoded_texts(source):
             add_decoded(text)
             for nested in _base64_decoded_texts(text):
@@ -4201,6 +4304,24 @@ def _decoded_variants(value: str) -> list:
             for nested in _base85_decoded_texts(text):
                 add_decoded(nested)
             for nested in _base45_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base36_decoded_texts(text):
+                add_decoded(nested)
+        for text in _base36_decoded_texts(source):
+            add_decoded(text)
+            for nested in _base64_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _hex_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base32_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base58_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base85_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base45_decoded_texts(text):
+                add_decoded(nested)
+            for nested in _base62_decoded_texts(text):
                 add_decoded(nested)
     variants = []
     seen = set()
